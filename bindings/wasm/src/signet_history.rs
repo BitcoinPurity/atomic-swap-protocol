@@ -1,5 +1,6 @@
 use crate::{
     chain::{bytes, BrowserSignetHeaderPath},
+    network,
     swap::integer,
 };
 use bitcoin::{BlockHash, OutPoint, Txid};
@@ -102,7 +103,7 @@ impl BrowserSignetHistoryReview {
             purity_wire::parse_local_strict(request_json.as_bytes()).map_err(|_| invalid())?;
         let request: Request = serde_json::from_value(value.clone()).map_err(|_| invalid())?;
         if point.is_null()
-            || current.tip_height() <= SignetHeaderPath::CHECKPOINT_HEIGHT
+            || current.tip_height() <= current.network().checkpoint_height()
             || observed < current.tip_mtp()
             || now < observed
             || now > expires
@@ -128,7 +129,7 @@ impl BrowserSignetHistoryReview {
             let at = integer(&tip.observed_at_utc)?;
             if at < previous
                 || at > observed
-                || integer(&tip.tip_height)? <= SignetHeaderPath::CHECKPOINT_HEIGHT
+                || integer(&tip.tip_height)? <= current.network().checkpoint_height()
                 || bytes(&tip.segment_work, 32)?.len() != 32
                 || !identities.insert((&tip.tip_hash, &tip.observed_at_utc))
             {
@@ -356,7 +357,7 @@ impl BrowserSignetHistoryReview {
             floor = floor.max(1);
         }
         self.checked = now;
-        let mut summary = json!({"format":"purity-signet-history-review-v1","network":"signet","chain":self.chain.as_str(),
+        let mut summary = json!({"format":"purity-signet-history-review-v1","network":network::name(),"chain":self.chain.as_str(),
             "funding_txid":self.point.txid.to_string(),"funding_vout":self.point.vout.to_string(),"request_id":self.request_id,
             "tip_hash":self.current.tip_hash().to_string(),"tip_height":self.current.tip_height().to_string(),"tip_segment_work":hex::encode(self.current.segment_work().to_be_bytes()),
             "prior_tip_count":self.request.prior_tips.len().to_string(),"anchor_count":self.anchors.len().to_string(),"path_count":self.paths.len().to_string(),"block_count":self.blocks.len().to_string(),

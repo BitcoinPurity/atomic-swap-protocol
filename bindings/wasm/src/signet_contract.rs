@@ -1,5 +1,6 @@
 use crate::{
     chain::bytes,
+    network,
     recovery_contract::spend_semantics,
     risk::notice_binding,
     swap::integer,
@@ -124,7 +125,7 @@ pub(super) fn bind(
     if market["profiles"][chain]["id"] != leg.chain_profile {
         return Err(invalid());
     }
-    let summary = json!({"format":"purity-signet-contract-binding-v1","network":"signet","chain":chain,
+    let summary = json!({"format":"purity-signet-contract-binding-v1","network":network::name(),"chain":chain,
         "trade_id":agreement.validated().trade_id(),"agreement_id":agreement.validated().agreement_id(),
         "accept_event_id":agreement.accept_event_id(),"local_author_pubkey":actor,"leg":name,
         "chain_profile":leg.chain_profile,"asset_profile":leg.asset_profile,

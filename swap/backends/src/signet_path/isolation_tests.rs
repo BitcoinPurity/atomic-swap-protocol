@@ -69,6 +69,7 @@ fn indexed_isolation_checks_ordered_descendants_and_binds_both_branches() {
         ancestry: &steps,
         outpoint,
         policy: [10, 4, NOW, 200, 7200],
+        inclusion: None,
     };
     let observed = a.verify_indexed_input_isolation(&b, request).unwrap();
     assert_eq!(observed.outpoint, outpoint);
@@ -125,6 +126,7 @@ fn indexed_isolation_requires_both_coinbases_to_commit_to_the_root_height() {
         ancestry: &[],
         outpoint: OutPoint::new(root.compute_txid(), 0),
         policy: [10, 4, NOW, 200, 7200],
+        inclusion: None,
     };
     assert!(a.verify_indexed_input_isolation(&b, request).is_ok());
     let outpoint = OutPoint::new(elsewhere.compute_txid(), 0);
@@ -177,6 +179,7 @@ fn indexed_isolation_preserves_the_same_height_spend_budget() {
                 ancestry: &ancestry[..count],
                 outpoint,
                 policy: [100, 3, NOW, 200, 7200],
+                inclusion: None,
             },
         );
         if accepted {
@@ -201,6 +204,7 @@ fn indexed_isolation_requires_distinct_coinbases_a_mature_root_and_a_current_sna
         ancestry: &[],
         outpoint: OutPoint::new(root.compute_txid(), 0),
         policy: [100, 3, NOW, 200, 7200],
+        inclusion: None,
     };
     assert!(a.verify_indexed_input_isolation(&b, request).is_ok());
     let immature = indexed_path(ChainKind::Purity, ROOT + 98);
@@ -209,6 +213,7 @@ fn indexed_isolation_requires_distinct_coinbases_a_mature_root_and_a_current_sna
             &b,
             SignetIndexedIsolationRequest {
                 policy: [1, 3, NOW, 200, 7200],
+                inclusion: None,
                 ..request
             }
         )
@@ -224,10 +229,12 @@ fn indexed_isolation_requires_distinct_coinbases_a_mature_root_and_a_current_sna
         },
         SignetIndexedIsolationRequest {
             policy: [100, 3, NOW, 50, 7200],
+            inclusion: None,
             ..request
         },
         SignetIndexedIsolationRequest {
             policy: [100, 4, NOW, 200, 7200],
+            inclusion: None,
             ..request
         },
     ] {

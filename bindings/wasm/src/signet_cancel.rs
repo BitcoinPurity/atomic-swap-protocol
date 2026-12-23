@@ -2,6 +2,7 @@ use super::{
     decode, integer, invalid, public, selected, signet_chain, signet_funding_plan, signet_market,
     signet_swap_ownership, transaction, verify_signet_signed_funding, Context, Funding,
 };
+use crate::network;
 use bitcoin::{consensus::serialize, Amount, PublicKey, Transaction, TxOut, Witness};
 use purity_swap::{CancelIntent, CancelSignRequest};
 use serde::{Deserialize, Serialize};
@@ -181,7 +182,7 @@ impl Prepared {
             &serde_json::to_value(request).map_err(|_| invalid())?,
         )
         .map_err(|_| invalid())?;
-        let summary = json!({"format":"purity-signet-funding-cancel-template-v1","network":"signet","chain":chain,
+        let summary = json!({"format":"purity-signet-funding-cancel-template-v1","network":network::name(),"chain":chain,
             "trade_id":agreement.validated().trade_id(),"agreement_id":agreement.validated().agreement_id(),"leg":funding.leg,
             "local_author_pubkey":actor,"wallet_pubkey":owner.to_string(),"chain_profile":leg.chain_profile,"asset_profile":leg.asset_profile,
             "request_digest":digest,"frozen_at_utc":request.frozen_at_utc,"prepared_at_utc":request.now_utc,"termination":termination,"parameters":params,

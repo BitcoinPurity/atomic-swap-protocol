@@ -1,3 +1,4 @@
+use crate::network;
 use crate::signet_finality::BrowserSignetIsolatedSettlementReview;
 use crate::transactions::{decode, Context};
 use bitcoin::secp256k1::{Keypair, Message, PublicKey, Secp256k1, SecretKey};
@@ -110,7 +111,7 @@ fn resolution(review: &Value, known: &Value, at: u64) -> Option<Resolution> {
         "second"
     };
     if review["format"] != "purity-signet-isolated-settlement-review-v1"
-        || review["network"] != "signet"
+        || review["network"] != network::name()
         || review["decision"] != "passes_declared_signet_isolated_settlement_assumptions"
         || review["request_id"] != expected
         || review["trade_id"] != known["trade_id"]
@@ -165,7 +166,7 @@ fn unfunded_review(context: &str, known: &Value, abort_json: &str, at: u64) -> O
         return None;
     }
     Some(
-        json!({"format":UNFUNDED,"network":"signet","trade_id":known["trade_id"],"agreement_id":known["agreement_id"],
+        json!({"format":UNFUNDED,"network":network::name(),"trade_id":known["trade_id"],"agreement_id":known["agreement_id"],
         "accept_event_id":parse(context)?["accept"]["event_id"],"local_author_pubkey":actor,"local_leg":local_leg,
         "abort_event_id":event.id(),"abort_event_json":abort_json,"funding_cutoff_utc":cutoff.to_string(),
         "local_funding":"never_signed","checked_at_utc":at.to_string(),"expires_at_utc":at.checked_add(30)?.to_string()}),

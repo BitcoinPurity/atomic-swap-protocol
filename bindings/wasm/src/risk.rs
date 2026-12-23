@@ -1,5 +1,6 @@
 use crate::{
     chain::{bytes, BrowserOutpointScan},
+    network,
     script_scan::BrowserSignetScriptScan,
     swap::integer,
     transactions::{decode, signet_market_for_context, Context},
@@ -208,8 +209,7 @@ fn checked_chain_budget(
     risk: &ChainRisk,
     fee: u64,
 ) -> Result<u64, JsValue> {
-    if work[..24].iter().any(|b| *b != 0)
-        || fee == 0
+    if fee == 0
         || fee > leg.fee_cap
         || leg
             .amount
@@ -219,6 +219,10 @@ fn checked_chain_budget(
         || risk.require_replacement
     {
         return Err(invalid());
+    }
+    // Policies compare against a u64 minimum, which any larger work also meets.
+    if work[..24].iter().any(|b| *b != 0) {
+        return Ok(u64::MAX);
     }
     Ok(u64::from_be_bytes(
         work[24..].try_into().map_err(|_| invalid())?,
@@ -390,7 +394,7 @@ pub fn assess_signet_swap_reveal(
         },
     )?;
     result["format"] = json!("purity-signet-reveal-review-v1");
-    result["network"] = json!("signet");
+    result["network"] = json!(network::name());
     Ok(result.to_string())
 }
 

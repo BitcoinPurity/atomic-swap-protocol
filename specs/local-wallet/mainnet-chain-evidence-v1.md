@@ -34,7 +34,7 @@ For Bitcoin the required target changes only when the height is a multiple of 20
 
 For Purity the required target is `aserti3` relative to the anchor at height 961632, with the anchor's target as reference and the timestamp of height 961631 as anchor time. The exponent is `((T - T_anchor) - 600 * (H - 961632 + 1)) * 65536 / 86400`, where `T` and `H` are the timestamp and height of the preceding block, and the division truncates toward zero. The activation block is pinned by hash, so its target needs no separate rule.
 
-A path MAY be extended with later headers. Extension applies the same checks from the current tip. A reorganization is represented by a new path. Chain work is the sum of the work of the authenticated headers. The trusted-window import used by the Signet demo MUST be refused for mainnet.
+A path MAY be extended with later headers. Extension applies the same checks from the current tip. A reorganization is represented by a new path. Chain work is the sum of the work of the authenticated headers. The verifier keeps one authenticated header chain for each of the two chains and replaces it only with one that has more work. A window of retained headers is valid only when it connects to that chain, so an evidence record can be reopened after a page load only when the headers have been read again. The trusted-window import used by the Signet demo MUST be refused for mainnet.
 
 ## Inclusion proofs
 
@@ -53,6 +53,7 @@ One Electrum service per chain reports all facts. It cannot invent a confirmatio
 
 ## Network separation
 
+- One verifier instance serves one network. The first use fixes the network, and a later change MUST be refused.
 - Mainnet seeds derive under `m/707552'/0'`. Test networks keep `m/707552'/1'`.
 - Mainnet addresses use the `bc` prefix. Both chains use the same prefix, so the interface MUST name the chain next to every address.
 - The chain profiles, asset profiles and network context differ, so a signed order, take or accept from one network fails validation on another.

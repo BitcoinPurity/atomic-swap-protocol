@@ -1,3 +1,4 @@
+use crate::network;
 use crate::signet_finality::BrowserSignetIsolatedSettlementReview;
 use crate::transactions::Context;
 use purity_wire::{VerifiedEvent, VerifyTime};
@@ -82,7 +83,7 @@ pub(super) fn proof(
     body["second"] = points[1].clone();
     body["settled_time_mtp"] = json!(mtps[0].max(mtps[1]).to_string());
     let id = purity_wire::digest("Purity/Receipt/v1", &body).ok()?;
-    let mut result = json!({"format":"purity-signet-current-receipt-proof-v1","network":"signet","receipt_body":body,"receipt_id":id,
+    let mut result = json!({"format":"purity-signet-current-receipt-proof-v1","network":network::name(),"receipt_body":body,"receipt_id":id,
         "network_context":raw["order"]["network_context"],"local_author_pubkey":current["local_author_pubkey"],
         "isolated_settlement_request_id":current["request_id"],"accept_event_id":current["accept_event_id"],
         "first_tip":current["settlement"]["first"]["tip_hash"],"second_tip":current["settlement"]["second"]["tip_hash"],
@@ -160,7 +161,7 @@ pub fn validate_signet_receipt_pair_claim(
 ) -> Result<String, JsValue> {
     let now = number(&json!(now_utc)).ok_or_else(invalid)?;
     let [first, second] = claims(context, first, second, now).ok_or_else(invalid)?;
-    let mut value = json!({"format":"purity-signet-receipt-pair-claim-v1","network":"signet","receipt_id":first.value()["payload"]["receipt_id"],
+    let mut value = json!({"format":"purity-signet-receipt-pair-claim-v1","network":network::name(),"receipt_id":first.value()["payload"]["receipt_id"],
         "receipt_body":first.value()["payload"]["receipt_body"],"settlement_verified":false});
     authors(&mut value, &first, &second);
     flags(&mut value);

@@ -3,6 +3,11 @@ use wasm_bindgen::prelude::*;
 mod cancellation;
 mod chain;
 mod electrum;
+mod network;
+pub use network::{
+    add_mainnet_headers, mainnet_header_height, mainnet_header_window, select_public_network,
+    selected_public_network,
+};
 mod nostr;
 pub use cancellation::BrowserCancellationReview;
 pub use electrum::inspect_electrum_script_history;

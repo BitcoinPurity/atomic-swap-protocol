@@ -1,3 +1,4 @@
+use crate::network;
 use crate::swap::{integer, LocalAssetLimits};
 use crate::transactions::decode;
 use crate::wallet_orders::Entropy;
@@ -101,7 +102,7 @@ pub fn prepare_signet_take(
         draft,
         event_nonce,
         now_utc,
-        "signet",
+        network::name(),
     )
 }
 
@@ -176,7 +177,7 @@ pub fn prepare_signet_accept(
         draft,
         event_nonce,
         now_utc,
-        "signet",
+        network::name(),
     )?;
     for entry in state["entries"].as_array().ok_or_else(invalid)? {
         if let Some(raw) = entry["accept_json"].as_str() {

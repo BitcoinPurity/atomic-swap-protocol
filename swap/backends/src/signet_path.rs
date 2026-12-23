@@ -1,7 +1,11 @@
 mod isolation;
+mod mainnet;
 pub use isolation::{
-    SignetIndexedIsolationRequest, SignetInputIsolation, MAX_SIGNET_ANCESTRY_SPENDS,
+    IsolationInclusion, SignetIndexedIsolationRequest, SignetInputIsolation,
+    MAX_SIGNET_ANCESTRY_SPENDS,
 };
+use mainnet::Difficulty;
+pub use mainnet::{InclusionProof, PublicNetwork};
 
 use super::{ChainKind, Error, TipTransition};
 use bitcoin::{
@@ -17,9 +21,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::str::FromStr;
 use std::sync::Arc;
 
-const PURITY_FORK: u64 = 327_022;
-const BITCOIN_FIRST_HASH: &str = "00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a";
-const PURITY_FORK_HASH: &str = "00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20";
+const PURITY_FORK: u64 = PublicNetwork::Signet.activation_height();
 const MEDIAN_WINDOW: usize = 11;
 
 #[derive(Deserialize)]
@@ -34,15 +36,25 @@ struct ElectrumSignetWindow {
     block_times: Arc<BTreeMap<u64, (u64, u64)>>,
 }
 
-/// Retains chain positions and times reported by the selected Signet Electrum service.
+#[derive(Clone)]
+struct SignetPosition {
+    hash: BlockHash,
+    work: Work,
+    parent_mtp: u64,
+    header: Header,
+}
+
+/// Chain positions and times. Signet paths retain service reports; mainnet paths are authenticated.
 #[derive(Clone)]
 pub struct SignetHeaderPath {
     chain: ChainKind,
+    network: PublicNetwork,
+    difficulty: Option<Difficulty>,
     recent: VecDeque<Header>,
     height: u64,
     segment_work: Work,
     max_header_time: u32,
-    verified: Arc<Vec<(BlockHash, Work, u64)>>,
+    verified: Arc<Vec<SignetPosition>>,
     electrum_window: Option<ElectrumSignetWindow>,
 }
 
@@ -52,10 +64,11 @@ impl SignetHeaderPath {
     pub const MAX_ELECTRUM_POSITIONS: usize = 1024;
 
     pub fn activation_block_hash(chain: ChainKind) -> &'static str {
-        match chain {
-            ChainKind::Bitcoin => BITCOIN_FIRST_HASH,
-            ChainKind::Purity => PURITY_FORK_HASH,
-        }
+        PublicNetwork::Signet.activation_block_hash(chain)
+    }
+
+    pub fn network(&self) -> PublicNetwork {
+        self.network
     }
 
     /// Imports position and time data from an explicitly trusted Electrum index.
@@ -80,6 +93,8 @@ impl SignetHeaderPath {
         }
         let mut path = Self {
             chain,
+            network: PublicNetwork::Signet,
+            difficulty: None,
             max_header_time: recent
                 .iter()
                 .map(|header| header.time)
@@ -91,7 +106,6 @@ impl SignetHeaderPath {
             verified: Arc::default(),
             electrum_window: None,
         };
-        let mut positions = Vec::with_capacity(encoded.len() / 80);
         for bytes in encoded.chunks_exact(80) {
             let header: Header = deserialize(bytes).map_err(|_| Error::Response)?;
             let hash = header.block_hash();
@@ -105,14 +119,8 @@ impl SignetHeaderPath {
             if path.segment_work > Work::from_be_bytes([255; 32]) - work {
                 return Err(Error::Chain);
             }
-            path.segment_work = path.segment_work + work;
-            positions.push((hash, path.segment_work, path.tip_mtp()));
-            path.max_header_time = path.max_header_time.max(header.time);
-            path.height += 1;
-            path.recent.pop_front();
-            path.recent.push_back(header);
+            path.append(header);
         }
-        path.verified = Arc::new(positions);
         Ok(path)
     }
 
@@ -142,6 +150,8 @@ impl SignetHeaderPath {
         }
         Ok(Self {
             chain,
+            network: PublicNetwork::Signet,
+            difficulty: None,
             recent: window[1..].iter().copied().collect(),
             height,
             segment_work: signet_work_floor(height - Self::CHECKPOINT_HEIGHT),
@@ -234,12 +244,24 @@ impl SignetHeaderPath {
             }
             return window.positions.get(&height).copied().ok_or(Error::Chain);
         }
-        let index = height
-            .checked_sub(PURITY_FORK)
+        Ok(self.position(height)?.hash)
+    }
+
+    fn position_index(&self, height: u64) -> Result<usize, Error> {
+        height
+            .checked_sub(self.network.activation_height())
             .and_then(|offset| usize::try_from(offset).ok())
-            .ok_or(Error::Chain)?;
-        let (hash, _, _) = self.verified.get(index).ok_or(Error::Chain)?;
-        Ok(*hash)
+            .filter(|&index| index < self.positions().len())
+            .ok_or(Error::Chain)
+    }
+
+    /// The shared list can continue past the tip of a shortened path.
+    fn positions(&self) -> &[SignetPosition] {
+        &self.verified[..(self.height - self.network.checkpoint_height()) as usize]
+    }
+
+    fn position(&self, height: u64) -> Result<&SignetPosition, Error> {
+        Ok(&self.verified[self.position_index(height)?])
     }
 
     pub fn parent_mtp_at(&self, height: u64) -> Result<u64, Error> {
@@ -255,14 +277,7 @@ impl SignetHeaderPath {
             times.sort_unstable();
             return Ok(u64::from(times[MEDIAN_WINDOW / 2]));
         }
-        let index = height
-            .checked_sub(PURITY_FORK)
-            .and_then(|offset| usize::try_from(offset).ok())
-            .ok_or(Error::Chain)?;
-        self.verified
-            .get(index)
-            .map(|entry| entry.2)
-            .ok_or(Error::Chain)
+        Ok(self.position(height)?.parent_mtp)
     }
 
     pub fn median_time_past_at(&self, height: u64) -> Result<u64, Error> {
@@ -288,7 +303,7 @@ impl SignetHeaderPath {
     }
 
     pub fn transition_to(&self, next: &Self) -> Result<TipTransition, Error> {
-        if self.chain != next.chain {
+        if self.chain != next.chain || self.network != next.network {
             return Err(Error::Chain);
         }
         if self.electrum_window.is_some() || next.electrum_window.is_some() {
@@ -326,23 +341,23 @@ impl SignetHeaderPath {
                 added: next.height.saturating_sub(common),
             });
         }
-        let common = self
-            .verified
+        let (old, new) = (self.positions(), next.positions());
+        let common = old
             .iter()
-            .zip(next.verified.iter())
-            .take_while(|(old, new)| old.0 == new.0)
+            .zip(new)
+            .take_while(|(old, new)| old.hash == new.hash)
             .count();
-        if common == self.verified.len() && common == next.verified.len() {
+        if common == old.len() && common == new.len() {
             Ok(TipTransition::Unchanged)
-        } else if common == self.verified.len() {
+        } else if common == old.len() {
             Ok(TipTransition::Extended {
-                added: (next.verified.len() - common) as u64,
+                added: (new.len() - common) as u64,
             })
         } else {
             Ok(TipTransition::Reorganized {
-                fork_height: Self::CHECKPOINT_HEIGHT + common as u64,
-                removed: (self.verified.len() - common) as u64,
-                added: (next.verified.len() - common) as u64,
+                fork_height: self.network.checkpoint_height() + common as u64,
+                removed: (old.len() - common) as u64,
+                added: (new.len() - common) as u64,
             })
         }
     }
@@ -375,15 +390,11 @@ impl SignetHeaderPath {
             self.verified_block_hash(height)?;
             return Ok(signet_work_floor(self.height - height + 1));
         }
-        let index = height
-            .checked_sub(PURITY_FORK)
-            .and_then(|offset| usize::try_from(offset).ok())
-            .filter(|&index| index < self.verified.len())
-            .ok_or(Error::Chain)?;
+        let index = self.position_index(height)?;
         let before = if index == 0 {
             Work::from_be_bytes([0; 32])
         } else {
-            self.verified[index - 1].1
+            self.verified[index - 1].work
         };
         Ok(self.segment_work - before)
     }
@@ -490,3 +501,5 @@ mod tests {
 
 #[cfg(test)]
 mod isolation_tests;
+#[cfg(test)]
+mod mainnet_tests;

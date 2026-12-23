@@ -1,3 +1,4 @@
+use crate::network;
 use crate::{script_scan::BrowserSignetConfirmedSpend, signet_history::BrowserSignetHistoryReview};
 use purity_swap::{
     evaluate_settlement, SettlementChainEvidence, SettlementChainRisk, SettlementOutcome,
@@ -104,7 +105,7 @@ fn review_inputs(
             &request.policy.max_second_amount
         };
         if contract["format"] != "purity-signet-contract-spend-v1"
-            || contract["network"] != "signet"
+            || contract["network"] != network::name()
             || contract["spend_semantics"] != "agreed_htlc"
             || bound["leg"] != name
             || bound["local_author_pubkey"] != request.actor
@@ -234,7 +235,7 @@ impl BrowserSignetSettlementReview {
         let request_id =
             purity_wire::digest("Purity/SignetSettlementReview/v1", &raw).map_err(|_| invalid())?;
         Ok(Self {
-            summary: json!({"format":"purity-signet-settlement-review-v1","network":"signet","request_id":request_id,"trade_id":first["binding"]["trade_id"],"agreement_id":first["binding"]["agreement_id"],"accept_event_id":first["binding"]["accept_event_id"],"local_author_pubkey":request.actor,"outcome":outcome["outcome"],"first":first,"second":second,"history":{"first":first_history,"second":second_history},"policy":raw["policy"],"utc_lower":request.utc_lower,"utc_upper":request.utc_upper,"first_verified_reorg_floor":outcome["first_verified_reorg_floor"],"second_verified_reorg_floor":outcome["second_verified_reorg_floor"],"decision":"passes_declared_signet_settlement_assumptions","checked_at_utc":now_utc,"expires_at_utc":expires.to_string(),"source_authenticated":false,"history_completeness_proved":false,"funds_authorized":false,"broadcast_authorized":false,"secret_exposure_authorized":false,"recovery_reactivated":false,"inventory_release_authorized":false,"receipt_authorized":false}),
+            summary: json!({"format":"purity-signet-settlement-review-v1","network":network::name(),"request_id":request_id,"trade_id":first["binding"]["trade_id"],"agreement_id":first["binding"]["agreement_id"],"accept_event_id":first["binding"]["accept_event_id"],"local_author_pubkey":request.actor,"outcome":outcome["outcome"],"first":first,"second":second,"history":{"first":first_history,"second":second_history},"policy":raw["policy"],"utc_lower":request.utc_lower,"utc_upper":request.utc_upper,"first_verified_reorg_floor":outcome["first_verified_reorg_floor"],"second_verified_reorg_floor":outcome["second_verified_reorg_floor"],"decision":"passes_declared_signet_settlement_assumptions","checked_at_utc":now_utc,"expires_at_utc":expires.to_string(),"source_authenticated":false,"history_completeness_proved":false,"funds_authorized":false,"broadcast_authorized":false,"secret_exposure_authorized":false,"recovery_reactivated":false,"inventory_release_authorized":false,"receipt_authorized":false}),
             checked: now,
             expires,
             risk_review,
