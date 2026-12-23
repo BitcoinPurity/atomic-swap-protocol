@@ -48,7 +48,7 @@ script = '23'*32
 pending = '44'*32
 
 @contextmanager
-def fixture_call(chain, *, position_history=False):
+def fixture_call(chain, network='signet', *, position_history=False):
     rows = [activation[chain], *successors[chain]['successors']]
     moved = False
     def call(method, params):

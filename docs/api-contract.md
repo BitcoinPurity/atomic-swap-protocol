@@ -55,8 +55,10 @@ The browser’s local wallet validates and approves funds actions before using t
 
 The local web server opens `/electrum/mainnet/` only when both `--mainnet-electrum-bitcoin` and `--mainnet-electrum-purity` are given as `ssl://host:port`. The repository presets no mainnet service. The routes take the same requests as the Signet routes with these differences:
 
-- `window` is not available. `header-page` takes `chain`, `start` and `count` (at most 2016) and returns consecutive raw headers with the current tip.
-- Every confirmed transaction row carries `merkle`, an object with the zero-based `position` and the `branch` hashes returned by `blockchain.transaction.get_merkle`.
+- `window`, `positions`, `spend-time`, `ancestry`, `ancestry-walk`, `mempool` and the `ancestor_lookback` request are not available. The browser takes this data from authenticated headers and proven rows.
+- `header-page` takes `chain`, `start` and `count` (at most 2016) and returns consecutive raw headers with the current tip.
+- `outputs` rows carry no proof and are hints only. A coin must pass a proven read before it can fund a swap.
+- Every other confirmed transaction row carries `merkle`, an object with the zero-based `position` and the `branch` hashes returned by `blockchain.transaction.get_merkle`.
 - The gateway checks the block hash at the activation height before it serves a connection. The browser repeats this check.
 
 The gateway forwards data only. The browser verifies headers and Merkle branches under [mainnet chain evidence](../specs/local-wallet/mainnet-chain-evidence-v1.md).
