@@ -55,7 +55,7 @@ If the browser shows an older build, check which checkout the process serves and
 `npm run web:serve` enables the same-origin Electrum gateway for Bitcoin Core Signet and Bitcoin Purity Signet using the preset service for each chain. The tips endpoint should return a JSON object with `bitcoin` and `purity` heights.
 
 ~~~sh
-curl --fail --silent --show-error http://127.0.0.1:8080/electrum/signet/tips
+curl --fail --silent --show-error -H 'Sec-Fetch-Site: same-origin' http://127.0.0.1:8080/electrum/signet/tips
 ~~~
 
 For a local test of the static export, start with freshly built browser artifacts and stop the first web server before reusing port 8080. The staging command creates the output directory.
