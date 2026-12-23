@@ -1,0 +1,14 @@
+import {canonicalJson} from './canonical.js';
+import {BrowserSwapWatcher,type WatchVerifier} from './watcher.js';
+import type {BrowserChainBackend,SettlementParameters} from './chain-backend.js';
+import type {BrowserWriter} from './journal.js';
+export type PublicReceiptPairOptions={first_backend:BrowserChainBackend;second_backend:BrowserChainBackend;parameters:SettlementParameters;clock?:()=>string;signal?:AbortSignal;check?:()=>void;sourceGuard?:()=>Promise<void>};
+const fail=()=>Error('browser saved public receipt pair rejected');
+const uint=(v:unknown):bigint=>{if(typeof v!=='string'||!/^(0|[1-9][0-9]{0,19})$/.test(v)||BigInt(v)>0xffffffffffffffffn)throw fail();return BigInt(v);};
+export async function reviewSavedPublicReceiptPair(writer:BrowserWriter,w:WatchVerifier,o:PublicReceiptPairOptions):Promise<Readonly<Record<string,unknown>>>{
+ const clock=o.clock??(()=>String(Math.floor(Date.now()/1000))),first=o.first_backend,second=o.second_backend,parameters=structuredClone(o.parameters),check=o.check,signal=o.signal,sourceGuard=o.sourceGuard,started=performance.now(),at=clock(),epoch=writer.epoch;let last=uint(at);if(last>0xffffffffffffffffn-30n)throw fail();
+ const live=()=>{writer.check();check?.();const now=clock();if(uint(now)<last||uint(now)>uint(at)+30n||performance.now()-started>=30000||signal?.aborted||writer.epoch!==epoch)throw fail();last=uint(now);};live();await sourceGuard?.();live();const before=await writer.read();live();const s=before.snapshot,context=s.private_material.signed_context_json,actor=s.private_material.local_author_pubkey;if(typeof context!=='string'||typeof actor!=='string')throw fail();
+ const result=JSON.parse(await new BrowserSwapWatcher(writer,context,actor,w,{first,second},{clock}).withSettlementReview(parameters,async r=>{live();await sourceGuard?.();live();return r.review_saved_public_receipt_pair(JSON.stringify(s),clock());},signal)) as Record<string,unknown>;
+ live();await sourceGuard?.();live();const after=await writer.read();live();if(after.revision!==before.revision||canonicalJson(after.snapshot)!==canonicalJson(s)||result.format!=='purity-browser-saved-public-receipt-pair-v1'||result.local_author_pubkey!==actor||result.journal_revision!==before.revision||result.writer_epoch!==epoch||typeof result.maker_event_id!=='string'||!/^[0-9a-f]{64}$/.test(result.maker_event_id)||typeof result.taker_event_id!=='string'||!/^[0-9a-f]{64}$/.test(result.taker_event_id)||result.maker_event_id===result.taker_event_id||['funds_authorized','broadcast_authorized','secret_exposure_authorized','recovery_reactivated','inventory_release_authorized','receipt_authorized'].some(k=>result[k]!==false))throw fail();
+ const freeze=(v:unknown):void=>{if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}};freeze(result);return result;
+}

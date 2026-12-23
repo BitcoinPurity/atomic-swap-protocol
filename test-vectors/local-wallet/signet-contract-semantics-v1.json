@@ -1,0 +1,555 @@
+{
+  "warning": "PUBLIC SYNTHETIC KEYS AND INPUTS. NEVER BROADCAST. UNIT SEMANTICS ONLY: NOT SIGNET BLOCK INCLUSION, CONSENSUS OR SETTLEMENT EVIDENCE.",
+  "context": {
+    "order": {
+      "protocol": "purity-order",
+      "protocol_version": "1",
+      "message_type": "ORDER",
+      "network_context": "e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb",
+      "author_pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "created_at": "1792000000",
+      "expires_at": "1792000300",
+      "nonce": "00000000000000000000000000000000000000000000000000000000000003e8",
+      "extensions": [],
+      "payload": {
+        "context": {
+          "context_version": "1",
+          "market": "PUR/BTC",
+          "base_asset_profile": "9958563c15563722c2fc4b41b4367d39c9a7243601ddb3f59d22c25a1a51e15a",
+          "quote_asset_profile": "840dc09f977e0a95631432cf22539e6ea6d30d5ae46d057f22cca0bb4fc6b5ad",
+          "base_chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+          "quote_chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45"
+        },
+        "side": "SELL",
+        "price": {
+          "N": "100000",
+          "D": "1"
+        },
+        "amount": "100000000",
+        "min_fill": "10000000",
+        "initiator_party": "maker",
+        "capabilities": {
+          "swap_versions": [
+            "1"
+          ],
+          "template_ids": [
+            "p2wsh-sha256-cltv-v1"
+          ]
+        },
+        "contact": {
+          "owner_pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+          "encryption_pubkey": "ccfb6a1e962dc22dd34b5152487dacccfd3dbadd2ea045d3fd29cf47972ba435",
+          "mailbox_salt": "0000000000000000000000000000000000000000000000000000000000000079",
+          "recipient_key_id": "b429d0951b16990a35f2295d38c4e11ebe6c443f68bc54df1c1d164395f5a46e",
+          "recipient_mailbox": "eb43e9bd4c7b9d61bc3d236c7da864c84fcfd54716e512c8afc270688dde2884",
+          "transport_hints": [
+            "wss://relay.invalid"
+          ]
+        }
+      },
+      "event_id": "4b9b265e5484e0f37421bc0f61954df0fd25e67d1cf1316bf52b7edf9e3e91e1",
+      "signature": "ba9e44973c5445c581449d3da7085024271141998bc37a731056f83b0ce64ba51be681e01d865493de4ad2607b025cb01a062a7a2dcce874c2b4934704fdc54d"
+    },
+    "take": {
+      "protocol": "purity-order",
+      "protocol_version": "1",
+      "message_type": "TAKE",
+      "network_context": "e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb",
+      "author_pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+      "created_at": "1792000000",
+      "expires_at": "1792000300",
+      "nonce": "00000000000000000000000000000000000000000000000000000000000003e9",
+      "extensions": [],
+      "payload": {
+        "order_id": "4b9b265e5484e0f37421bc0f61954df0fd25e67d1cf1316bf52b7edf9e3e91e1",
+        "observed_revision": "0",
+        "fill_amount": "100000000",
+        "base_amount": "100000000",
+        "quote_amount": "100000",
+        "keysets": [
+          {
+            "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+            "redeem_pubkey": "036d2b085e9e382ed10b69fc311a03f8641ccfff21574de0927513a49d9a688a00",
+            "refund_pubkey": "026a245bf6dc698504c89a20cfded60853152b695336c28063b61c65cbd269e6b4"
+          },
+          {
+            "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+            "redeem_pubkey": "03d30199d74fb5a22d47b6e054e2f378cedacffcb89904a61d75d0dbd407143e65",
+            "refund_pubkey": "021697ffa6fd9de627c077e3d2fe541084ce13300b0bec1146f95ae57f0d0bd6a5"
+          }
+        ],
+        "destinations": [
+          {
+            "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+            "payout_script": "0014896007cb039c6648498ba434b2d0ed00837c1a35",
+            "refund_script": "00142fbd32c8dd59ee7c17e66cb6ebea7e9846c3040f"
+          },
+          {
+            "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+            "payout_script": "0014fcd35ddacad9f2d5be5e464639441c6065e6955d",
+            "refund_script": "0014b933285aef52826902abd32c3d70824346095d77"
+          }
+        ],
+        "contact": {
+          "owner_pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+          "encryption_pubkey": "18a2b463b3aac972f68e762974a577fcc11c5cc5bcbd467603bade68ff2dfb41",
+          "mailbox_salt": "000000000000000000000000000000000000000000000000000000000000007a",
+          "recipient_key_id": "15c4fbc959b207aebe93040aaa5e8142c6145642273de44c8f448c3debb79f47",
+          "recipient_mailbox": "2936346bbc6e50d0434cdbc6b9110cee78d265f6ebd692e23783c61751ba9d98",
+          "transport_hints": [
+            "wss://relay.invalid"
+          ]
+        },
+        "constraints": {
+          "swap_versions": [
+            "1"
+          ],
+          "template_ids": [
+            "p2wsh-sha256-cltv-v1"
+          ],
+          "min_lock_gap": "600",
+          "max_lock_gap": "7200",
+          "latest_first_funding_utc": "1792000400",
+          "latest_second_funding_utc": "1792000800",
+          "latest_reveal_utc": "1792001000",
+          "risk": {
+            "policy_version": "test-v1",
+            "clock_uncertainty_seconds": "2",
+            "chains": [
+              {
+                "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                "min_confirmations": "1",
+                "min_chainwork_delta": "0",
+                "mtp_advance_seconds": "10",
+                "mtp_lag_seconds": "10",
+                "confirmation_budget_seconds": "60",
+                "observation_budget_seconds": "60",
+                "reorg_margin_seconds": "60",
+                "fee_bump_margin_seconds": "60",
+                "required_observation": "confirmed-only",
+                "require_replacement": false
+              },
+              {
+                "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                "min_confirmations": "1",
+                "min_chainwork_delta": "0",
+                "mtp_advance_seconds": "10",
+                "mtp_lag_seconds": "10",
+                "confirmation_budget_seconds": "60",
+                "observation_budget_seconds": "60",
+                "reorg_margin_seconds": "60",
+                "fee_bump_margin_seconds": "60",
+                "required_observation": "confirmed-only",
+                "require_replacement": false
+              }
+            ]
+          },
+          "fees": [
+            {
+              "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+              "max_fee": "1000",
+              "min_net_amount": "90000",
+              "min_cpfp_reserve": "10000"
+            },
+            {
+              "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+              "max_fee": "1000",
+              "min_net_amount": "90000",
+              "min_cpfp_reserve": "10000"
+            }
+          ]
+        }
+      },
+      "event_id": "02b6d738593f4020e51f1abb3f9399317df54f04e230f7da3da4c47b16f6a063",
+      "signature": "a3dec32297d3e49036f368c57595b922ab715a4cc5f7aacc39ed252d79bad733e42aa0b4e9d40b36a40c9e01dfcb89aedabe8cd536311443ace6a492d4c0296f"
+    },
+    "accept": {
+      "protocol": "purity-order",
+      "protocol_version": "1",
+      "message_type": "ACCEPT",
+      "network_context": "e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb",
+      "author_pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "created_at": "1792000000",
+      "expires_at": "1792000300",
+      "nonce": "00000000000000000000000000000000000000000000000000000000000003ea",
+      "extensions": [],
+      "payload": {
+        "order_id": "4b9b265e5484e0f37421bc0f61954df0fd25e67d1cf1316bf52b7edf9e3e91e1",
+        "take_id": "02b6d738593f4020e51f1abb3f9399317df54f04e230f7da3da4c47b16f6a063",
+        "trade_id": "871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443",
+        "fill_amount": "100000000",
+        "price": {
+          "N": "100000",
+          "D": "1"
+        },
+        "settlement": {
+          "terms_version": "1",
+          "swap_version": "1",
+          "template_id": "p2wsh-sha256-cltv-v1",
+          "trade_id": "871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443",
+          "order_id": "4b9b265e5484e0f37421bc0f61954df0fd25e67d1cf1316bf52b7edf9e3e91e1",
+          "take_id": "02b6d738593f4020e51f1abb3f9399317df54f04e230f7da3da4c47b16f6a063",
+          "context": {
+            "context_version": "1",
+            "market": "PUR/BTC",
+            "base_asset_profile": "9958563c15563722c2fc4b41b4367d39c9a7243601ddb3f59d22c25a1a51e15a",
+            "quote_asset_profile": "840dc09f977e0a95631432cf22539e6ea6d30d5ae46d057f22cca0bb4fc6b5ad",
+            "base_chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+            "quote_chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45"
+          },
+          "maker_pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+          "taker_pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+          "initiator_party": "maker",
+          "first": {
+            "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+            "asset_profile": "9958563c15563722c2fc4b41b4367d39c9a7243601ddb3f59d22c25a1a51e15a",
+            "amount": "100000000",
+            "redeem_pubkey": "036d2b085e9e382ed10b69fc311a03f8641ccfff21574de0927513a49d9a688a00",
+            "refund_pubkey": "03d01115d548e7561b15c38f004d734633687cf4419620095bc5b0f47070afe85a",
+            "payout_script": "0014896007cb039c6648498ba434b2d0ed00837c1a35",
+            "refund_script": "0014dd100be7d9aea5721158ebde6d6a1fd8fff93bb1",
+            "refund_locktime": "1792007200",
+            "fee_cap": "1000",
+            "min_net_amount": "99999000",
+            "cpfp_reserve": "10000"
+          },
+          "second": {
+            "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+            "asset_profile": "840dc09f977e0a95631432cf22539e6ea6d30d5ae46d057f22cca0bb4fc6b5ad",
+            "amount": "100000",
+            "redeem_pubkey": "03774ae7f858a9411e5ef4246b70c65aac5649980be5c17891bbec17895da008cb",
+            "refund_pubkey": "021697ffa6fd9de627c077e3d2fe541084ce13300b0bec1146f95ae57f0d0bd6a5",
+            "payout_script": "0014362995a6e6922a04e0b832a80bc56c33709a42d2",
+            "refund_script": "0014b933285aef52826902abd32c3d70824346095d77",
+            "refund_locktime": "1792003600",
+            "fee_cap": "1000",
+            "min_net_amount": "99000",
+            "cpfp_reserve": "10000"
+          },
+          "secret_hash": "4bb06f8e4e3a7715d201d573d0aa423762e55dabd61a2c02278fa56cc6d294e0",
+          "secret_size": "32",
+          "deadlines": {
+            "first_funding_utc": "1792000400",
+            "second_funding_utc": "1792000800",
+            "latest_reveal_utc": "1792001000"
+          },
+          "risk": {
+            "policy_version": "test-v1",
+            "clock_uncertainty_seconds": "2",
+            "chains": [
+              {
+                "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                "min_confirmations": "1",
+                "min_chainwork_delta": "0",
+                "mtp_advance_seconds": "10",
+                "mtp_lag_seconds": "10",
+                "confirmation_budget_seconds": "60",
+                "observation_budget_seconds": "60",
+                "reorg_margin_seconds": "60",
+                "fee_bump_margin_seconds": "60",
+                "required_observation": "confirmed-only",
+                "require_replacement": false
+              },
+              {
+                "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                "min_confirmations": "1",
+                "min_chainwork_delta": "0",
+                "mtp_advance_seconds": "10",
+                "mtp_lag_seconds": "10",
+                "confirmation_budget_seconds": "60",
+                "observation_budget_seconds": "60",
+                "reorg_margin_seconds": "60",
+                "fee_bump_margin_seconds": "60",
+                "required_observation": "confirmed-only",
+                "require_replacement": false
+              }
+            ]
+          }
+        },
+        "agreement_id": "e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f",
+        "reservation_deadline": "1792000250"
+      },
+      "event_id": "ba1f8d032c0840df9da543ef6acbd3976036a29ff786354df0c778714be5b3d2",
+      "signature": "0eb8d6169a1b5fd1e2f294ccfce7853709def5d7e1cb866e13428cdb28e48a62cda3c0462d12ea02725c337fce74bcf3881fa958f02a1b587172871565130bcc"
+    },
+    "now_utc": "1792000001",
+    "asset_limits": {
+      "base_asset_profile": "9958563c15563722c2fc4b41b4367d39c9a7243601ddb3f59d22c25a1a51e15a",
+      "quote_asset_profile": "840dc09f977e0a95631432cf22539e6ea6d30d5ae46d057f22cca0bb4fc6b5ad",
+      "base_chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+      "quote_chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+      "base_decimals": "8",
+      "quote_decimals": "8",
+      "base_max_money": "2100000000000000",
+      "quote_max_money": "2100000000000000",
+      "base_dust": "546",
+      "quote_dust": "546"
+    }
+  },
+  "cases": [
+    {
+      "leg": "first",
+      "chain": "purity",
+      "actor": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "notice": {
+        "type": "notice",
+        "leg": "first",
+        "event": {
+          "protocol": "purity-swap",
+          "protocol_version": "1",
+          "message_type": "FUNDING_NOTICE",
+          "network_context": "e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb",
+          "author_pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+          "created_at": "1792000000",
+          "expires_at": "1792000300",
+          "nonce": "00000000000000000000000000000000000000000000000000000000000003f0",
+          "extensions": [],
+          "payload": {
+            "trade_id": "871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443",
+            "agreement_id": "e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f",
+            "leg": "first",
+            "txid": "c524544d03975b773e1ecff8209c6f7062f00101dac017b339dc4c53b9fce777",
+            "vout": "0",
+            "amount": "100000000",
+            "script_hash": "9ca0ddcff04c7bebfa4b48e0b456240f5fa65dec201931fe676f971fd7d5613c",
+            "ready_events": [
+              {
+                "protocol": "purity-swap",
+                "protocol_version": "1",
+                "message_type": "READY",
+                "network_context": "e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb",
+                "author_pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+                "created_at": "1792000000",
+                "expires_at": "1792000300",
+                "nonce": "00000000000000000000000000000000000000000000000000000000000003ee",
+                "extensions": [],
+                "payload": {
+                  "trade_id": "871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443",
+                  "agreement_id": "e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f",
+                  "sender_role": "Initiator",
+                  "observation_start": [
+                    {
+                      "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                      "height": "327022",
+                      "block_hash": "00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20"
+                    },
+                    {
+                      "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                      "height": "327022",
+                      "block_hash": "00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a"
+                    }
+                  ],
+                  "capabilities": [
+                    {
+                      "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                      "mempool": false,
+                      "history": "block-hint",
+                      "rbf": "Unknown"
+                    },
+                    {
+                      "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                      "mempool": false,
+                      "history": "block-hint",
+                      "rbf": "Unknown"
+                    }
+                  ]
+                },
+                "event_id": "45c3a0dbc8f4c4fa65cfd07abe04301b0e73c6d4fba6966c52e264d1e968fc94",
+                "signature": "8ebf783e054b9471bbd528f91d0cc2c48b45a46c6bf68a8ac68bd9cbd790ea9d526af8dfada34118f3e4867e34dab8757c78544d9205499843673f6870d3f2fe"
+              },
+              {
+                "protocol": "purity-swap",
+                "protocol_version": "1",
+                "message_type": "READY",
+                "network_context": "e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb",
+                "author_pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+                "created_at": "1792000000",
+                "expires_at": "1792000300",
+                "nonce": "00000000000000000000000000000000000000000000000000000000000003ef",
+                "extensions": [],
+                "payload": {
+                  "trade_id": "871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443",
+                  "agreement_id": "e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f",
+                  "sender_role": "Participant",
+                  "observation_start": [
+                    {
+                      "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                      "height": "327022",
+                      "block_hash": "00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20"
+                    },
+                    {
+                      "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                      "height": "327022",
+                      "block_hash": "00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a"
+                    }
+                  ],
+                  "capabilities": [
+                    {
+                      "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                      "mempool": false,
+                      "history": "block-hint",
+                      "rbf": "Unknown"
+                    },
+                    {
+                      "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                      "mempool": false,
+                      "history": "block-hint",
+                      "rbf": "Unknown"
+                    }
+                  ]
+                },
+                "event_id": "a19292e93225fcaa2da9d9e2a287534fab0ef79e07438c389424af06d52a5351",
+                "signature": "f8ad81c9c103edd13c76ed7de015574586678575d5848e8e40d51147214fcc99db0aa0c2ba14e078378e18e14f9ec96024309cb414857df8973a884c0cd8a15e"
+              }
+            ]
+          },
+          "event_id": "62e4f3ffca3518f8abab00da0faa8a2fc8f41b72da0ba96cb0d54abaed744e1b",
+          "signature": "bd03daec09c688a75824cfa53865c3d5340be55c25c840ede2e3c3bc7f6778ad86f2f6fcd9c6fa21a8a0e010c99905a7253e6eda0d1820281e463687acf80eea"
+        }
+      },
+      "frozen": {
+        "type": "frozen",
+        "request_json": "{\"leg\":\"first\",\"inputs\":[{\"txid\":\"4242424242424242424242424242424242424242424242424242424242424242\",\"vout\":\"1\",\"amount\":\"100101000\",\"script_pubkey\":\"0014fb975081d194c4d881855762d7440b1c985fb42e\"}],\"change_script\":\"0014fb975081d194c4d881855762d7440b1c985fb42e\",\"fee_sat\":\"1000\",\"local_fee_cap\":\"1000\",\"local_cpfp_reserve\":\"12000\",\"initiator_ready\":{\"protocol\":\"purity-swap\",\"protocol_version\":\"1\",\"message_type\":\"READY\",\"network_context\":\"e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb\",\"author_pubkey\":\"79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798\",\"created_at\":\"1792000000\",\"expires_at\":\"1792000300\",\"nonce\":\"00000000000000000000000000000000000000000000000000000000000003ee\",\"extensions\":[],\"payload\":{\"trade_id\":\"871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443\",\"agreement_id\":\"e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f\",\"sender_role\":\"Initiator\",\"observation_start\":[{\"chain_profile\":\"84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa\",\"height\":\"327022\",\"block_hash\":\"00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20\"},{\"chain_profile\":\"92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45\",\"height\":\"327022\",\"block_hash\":\"00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a\"}],\"capabilities\":[{\"chain_profile\":\"84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa\",\"mempool\":false,\"history\":\"block-hint\",\"rbf\":\"Unknown\"},{\"chain_profile\":\"92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45\",\"mempool\":false,\"history\":\"block-hint\",\"rbf\":\"Unknown\"}]},\"event_id\":\"45c3a0dbc8f4c4fa65cfd07abe04301b0e73c6d4fba6966c52e264d1e968fc94\",\"signature\":\"8ebf783e054b9471bbd528f91d0cc2c48b45a46c6bf68a8ac68bd9cbd790ea9d526af8dfada34118f3e4867e34dab8757c78544d9205499843673f6870d3f2fe\"},\"participant_ready\":{\"protocol\":\"purity-swap\",\"protocol_version\":\"1\",\"message_type\":\"READY\",\"network_context\":\"e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb\",\"author_pubkey\":\"c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5\",\"created_at\":\"1792000000\",\"expires_at\":\"1792000300\",\"nonce\":\"00000000000000000000000000000000000000000000000000000000000003ef\",\"extensions\":[],\"payload\":{\"trade_id\":\"871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443\",\"agreement_id\":\"e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f\",\"sender_role\":\"Participant\",\"observation_start\":[{\"chain_profile\":\"84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa\",\"height\":\"327022\",\"block_hash\":\"00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20\"},{\"chain_profile\":\"92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45\",\"height\":\"327022\",\"block_hash\":\"00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a\"}],\"capabilities\":[{\"chain_profile\":\"84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa\",\"mempool\":false,\"history\":\"block-hint\",\"rbf\":\"Unknown\"},{\"chain_profile\":\"92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45\",\"mempool\":false,\"history\":\"block-hint\",\"rbf\":\"Unknown\"}]},\"event_id\":\"a19292e93225fcaa2da9d9e2a287534fab0ef79e07438c389424af06d52a5351\",\"signature\":\"f8ad81c9c103edd13c76ed7de015574586678575d5848e8e40d51147214fcc99db0aa0c2ba14e078378e18e14f9ec96024309cb414857df8973a884c0cd8a15e\"}}",
+        "wallet_pubkey": "03a118042fcb4a57fa7d37e4d004220b8a20f091eadad77356f409676d4a839bb2",
+        "signed_tx_hex": "0200000000010142424242424242424242424242424242424242424242424242424242424242420100000000fdffffff0200e1f505000000002200209ca0ddcff04c7bebfa4b48e0b456240f5fa65dec201931fe676f971fd7d5613ca086010000000000160014fb975081d194c4d881855762d7440b1c985fb42e02483045022100ae1ffd0e58ddd0516476bd902c2209676045aabbe44890dd0387708a1918044c022076216bfabe15b01cc51e060884847ffb5751e35d9015d47793b3614e48049a06012103a118042fcb4a57fa7d37e4d004220b8a20f091eadad77356f409676d4a839bb200000000",
+        "frozen_at_utc": "1792000001"
+      },
+      "spends": {
+        "redeem": "0200000000010177e7fcb9534cdc39b317c0da0101f062706f9c20f8cf1e3e775b97034d5424c50000000000fdffffff0118ddf50500000000160014896007cb039c6648498ba434b2d0ed00837c1a350447304402207ef300c0cfb4621648993d41b11f854ce8065bfa451209e943de9ef57f4291d602204d196e68974343a07c565f1e5748763018063deb461128cd6c93c44386f040dc012007070707070707070707070707070707070707070707070707070707070707070101776382012088a8204bb06f8e4e3a7715d201d573d0aa423762e55dabd61a2c02278fa56cc6d294e08821036d2b085e9e382ed10b69fc311a03f8641ccfff21574de0927513a49d9a688a00ac670420dccf6ab1752103d01115d548e7561b15c38f004d734633687cf4419620095bc5b0f47070afe85aac6800000000",
+        "refund": "0200000000010177e7fcb9534cdc39b317c0da0101f062706f9c20f8cf1e3e775b97034d5424c50000000000fdffffff0118ddf50500000000160014dd100be7d9aea5721158ebde6d6a1fd8fff93bb103483045022100c22aecdddb1189b7349837b84ac5b25a48921b3769ad3b803135bedd6222d0f30220784ead99d1c37bc5e1b9619aca22429cc988d86e7136a280af4bf7ec68ca32e50100776382012088a8204bb06f8e4e3a7715d201d573d0aa423762e55dabd61a2c02278fa56cc6d294e08821036d2b085e9e382ed10b69fc311a03f8641ccfff21574de0927513a49d9a688a00ac670420dccf6ab1752103d01115d548e7561b15c38f004d734633687cf4419620095bc5b0f47070afe85aac6820dccf6a"
+      }
+    },
+    {
+      "leg": "second",
+      "chain": "bitcoin",
+      "actor": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+      "notice": {
+        "type": "notice",
+        "leg": "second",
+        "event": {
+          "protocol": "purity-swap",
+          "protocol_version": "1",
+          "message_type": "FUNDING_NOTICE",
+          "network_context": "e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb",
+          "author_pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+          "created_at": "1792000000",
+          "expires_at": "1792000300",
+          "nonce": "00000000000000000000000000000000000000000000000000000000000003f0",
+          "extensions": [],
+          "payload": {
+            "trade_id": "871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443",
+            "agreement_id": "e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f",
+            "leg": "second",
+            "txid": "e3af1e3c3293bff7a9ca21dfbd267be4ff0f5eb925e2b2ac6afdc4f507cc4aad",
+            "vout": "0",
+            "amount": "100000",
+            "script_hash": "0ea17fef49cfa653f950936d71e084be11fd2b4d0bc992c9838a97798cb3f7ff",
+            "ready_events": [
+              {
+                "protocol": "purity-swap",
+                "protocol_version": "1",
+                "message_type": "READY",
+                "network_context": "e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb",
+                "author_pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+                "created_at": "1792000000",
+                "expires_at": "1792000300",
+                "nonce": "00000000000000000000000000000000000000000000000000000000000003ee",
+                "extensions": [],
+                "payload": {
+                  "trade_id": "871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443",
+                  "agreement_id": "e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f",
+                  "sender_role": "Initiator",
+                  "observation_start": [
+                    {
+                      "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                      "height": "327022",
+                      "block_hash": "00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20"
+                    },
+                    {
+                      "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                      "height": "327022",
+                      "block_hash": "00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a"
+                    }
+                  ],
+                  "capabilities": [
+                    {
+                      "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                      "mempool": false,
+                      "history": "block-hint",
+                      "rbf": "Unknown"
+                    },
+                    {
+                      "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                      "mempool": false,
+                      "history": "block-hint",
+                      "rbf": "Unknown"
+                    }
+                  ]
+                },
+                "event_id": "45c3a0dbc8f4c4fa65cfd07abe04301b0e73c6d4fba6966c52e264d1e968fc94",
+                "signature": "8ebf783e054b9471bbd528f91d0cc2c48b45a46c6bf68a8ac68bd9cbd790ea9d526af8dfada34118f3e4867e34dab8757c78544d9205499843673f6870d3f2fe"
+              },
+              {
+                "protocol": "purity-swap",
+                "protocol_version": "1",
+                "message_type": "READY",
+                "network_context": "e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb",
+                "author_pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+                "created_at": "1792000000",
+                "expires_at": "1792000300",
+                "nonce": "00000000000000000000000000000000000000000000000000000000000003ef",
+                "extensions": [],
+                "payload": {
+                  "trade_id": "871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443",
+                  "agreement_id": "e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f",
+                  "sender_role": "Participant",
+                  "observation_start": [
+                    {
+                      "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                      "height": "327022",
+                      "block_hash": "00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20"
+                    },
+                    {
+                      "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                      "height": "327022",
+                      "block_hash": "00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a"
+                    }
+                  ],
+                  "capabilities": [
+                    {
+                      "chain_profile": "84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa",
+                      "mempool": false,
+                      "history": "block-hint",
+                      "rbf": "Unknown"
+                    },
+                    {
+                      "chain_profile": "92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45",
+                      "mempool": false,
+                      "history": "block-hint",
+                      "rbf": "Unknown"
+                    }
+                  ]
+                },
+                "event_id": "a19292e93225fcaa2da9d9e2a287534fab0ef79e07438c389424af06d52a5351",
+                "signature": "f8ad81c9c103edd13c76ed7de015574586678575d5848e8e40d51147214fcc99db0aa0c2ba14e078378e18e14f9ec96024309cb414857df8973a884c0cd8a15e"
+              }
+            ]
+          },
+          "event_id": "32067cfae0b05137082122e6335c9393d4bc73e2157c7e83ee38f8d95ec26df9",
+          "signature": "b8b8f23fafe6504a226154a1af76caac939153a50444833fe9c2d7d9002ed818cdf45c63ed254f8eb18f1fed98fd21183310ea54c75b4bdc6dc63d9983d6501d"
+        }
+      },
+      "frozen": {
+        "type": "frozen",
+        "request_json": "{\"leg\":\"second\",\"inputs\":[{\"txid\":\"4242424242424242424242424242424242424242424242424242424242424242\",\"vout\":\"1\",\"amount\":\"201000\",\"script_pubkey\":\"00141c4e548350c9212143262ddd46460cf23016608f\"}],\"change_script\":\"00141c4e548350c9212143262ddd46460cf23016608f\",\"fee_sat\":\"1000\",\"local_fee_cap\":\"1000\",\"local_cpfp_reserve\":\"12000\",\"initiator_ready\":{\"protocol\":\"purity-swap\",\"protocol_version\":\"1\",\"message_type\":\"READY\",\"network_context\":\"e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb\",\"author_pubkey\":\"79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798\",\"created_at\":\"1792000000\",\"expires_at\":\"1792000300\",\"nonce\":\"00000000000000000000000000000000000000000000000000000000000003ee\",\"extensions\":[],\"payload\":{\"trade_id\":\"871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443\",\"agreement_id\":\"e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f\",\"sender_role\":\"Initiator\",\"observation_start\":[{\"chain_profile\":\"84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa\",\"height\":\"327022\",\"block_hash\":\"00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20\"},{\"chain_profile\":\"92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45\",\"height\":\"327022\",\"block_hash\":\"00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a\"}],\"capabilities\":[{\"chain_profile\":\"84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa\",\"mempool\":false,\"history\":\"block-hint\",\"rbf\":\"Unknown\"},{\"chain_profile\":\"92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45\",\"mempool\":false,\"history\":\"block-hint\",\"rbf\":\"Unknown\"}]},\"event_id\":\"45c3a0dbc8f4c4fa65cfd07abe04301b0e73c6d4fba6966c52e264d1e968fc94\",\"signature\":\"8ebf783e054b9471bbd528f91d0cc2c48b45a46c6bf68a8ac68bd9cbd790ea9d526af8dfada34118f3e4867e34dab8757c78544d9205499843673f6870d3f2fe\"},\"participant_ready\":{\"protocol\":\"purity-swap\",\"protocol_version\":\"1\",\"message_type\":\"READY\",\"network_context\":\"e121d95ea873ae4a65075c87d2309eca5fc78471d96c4cdaf532272a6f1d08bb\",\"author_pubkey\":\"c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5\",\"created_at\":\"1792000000\",\"expires_at\":\"1792000300\",\"nonce\":\"00000000000000000000000000000000000000000000000000000000000003ef\",\"extensions\":[],\"payload\":{\"trade_id\":\"871d30258e9b14b04d93390e19015002b7af6359f33c518cffa8ed3a12fb9443\",\"agreement_id\":\"e7e7412d343784612c1251120df91e2bf49ef0f48c76f1aebd8e2e5f2020c46f\",\"sender_role\":\"Participant\",\"observation_start\":[{\"chain_profile\":\"84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa\",\"height\":\"327022\",\"block_hash\":\"00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20\"},{\"chain_profile\":\"92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45\",\"height\":\"327022\",\"block_hash\":\"00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a\"}],\"capabilities\":[{\"chain_profile\":\"84a1d2bdfc9cdec4f5446d100eeb5fc73472be3538325fe0953de3a24a7f66fa\",\"mempool\":false,\"history\":\"block-hint\",\"rbf\":\"Unknown\"},{\"chain_profile\":\"92d7b2eaf50405fb28a6e62ce3050dd9a6d9a2dd05c9e4781dc2047d103eac45\",\"mempool\":false,\"history\":\"block-hint\",\"rbf\":\"Unknown\"}]},\"event_id\":\"a19292e93225fcaa2da9d9e2a287534fab0ef79e07438c389424af06d52a5351\",\"signature\":\"f8ad81c9c103edd13c76ed7de015574586678575d5848e8e40d51147214fcc99db0aa0c2ba14e078378e18e14f9ec96024309cb414857df8973a884c0cd8a15e\"}}",
+        "wallet_pubkey": "034c37417e02cb98f2246a8538dc82f61730953451fa4ad14f7835c20d0ce865c3",
+        "signed_tx_hex": "0200000000010142424242424242424242424242424242424242424242424242424242424242420100000000fdffffff02a0860100000000002200200ea17fef49cfa653f950936d71e084be11fd2b4d0bc992c9838a97798cb3f7ffa0860100000000001600141c4e548350c9212143262ddd46460cf23016608f0247304402202e5ecc1f56acfd4c293478eb75051b92166b686445f1109e4445304a43dc54700220293db1d7cfa84ce6a0677973cc713a1e92f1beedece9227859792f2a9fbbfe910121034c37417e02cb98f2246a8538dc82f61730953451fa4ad14f7835c20d0ce865c300000000",
+        "frozen_at_utc": "1792000001"
+      },
+      "spends": {
+        "redeem": "02000000000101ad4acc07f5c4fd6aacb2e225b95e0fffe47b26bddf21caa9f7bf93323c1eafe30000000000fdffffff01b882010000000000160014362995a6e6922a04e0b832a80bc56c33709a42d2044730440220743a76bfce0860b1517a531a8076571422b44683a58dd7e4eb6c415cb91ad6be02203e032d1c1a04b289039edc158ab855b958d202acc73b6517cc9b928f87a9679d012007070707070707070707070707070707070707070707070707070707070707070101776382012088a8204bb06f8e4e3a7715d201d573d0aa423762e55dabd61a2c02278fa56cc6d294e0882103774ae7f858a9411e5ef4246b70c65aac5649980be5c17891bbec17895da008cbac670410cecf6ab17521021697ffa6fd9de627c077e3d2fe541084ce13300b0bec1146f95ae57f0d0bd6a5ac6800000000",
+        "refund": "02000000000101ad4acc07f5c4fd6aacb2e225b95e0fffe47b26bddf21caa9f7bf93323c1eafe30000000000fdffffff01b882010000000000160014b933285aef52826902abd32c3d70824346095d770348304502210090addcb8702178cb59296780052a46b7f9a5eb9c2fe51bb416993f6cb040fbf9022057b5933ac3ad33bf229e8fe3c967187781b762918ac3c6f9114fcbc79d1c861a0100776382012088a8204bb06f8e4e3a7715d201d573d0aa423762e55dabd61a2c02278fa56cc6d294e0882103774ae7f858a9411e5ef4246b70c65aac5649980be5c17891bbec17895da008cbac670410cecf6ab17521021697ffa6fd9de627c077e3d2fe541084ce13300b0bec1146f95ae57f0d0bd6a5ac6810cecf6a"
+      }
+    }
+  ]
+}

@@ -1,0 +1,258 @@
+:root {
+  color-scheme: dark;
+  font:
+    16px/1.6 system-ui,
+    sans-serif;
+  background: #111816;
+  color: #e5ede8;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  max-width: 1050px;
+  margin: auto;
+  padding: 40px 24px;
+}
+header {
+  padding: 24px 0;
+}
+.tag {
+  color: #9ee6bf;
+  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+}
+h1 {
+  font-size: 2.4rem;
+  font-weight: 550;
+  line-height: 1.2;
+}
+h2 {
+  font-size: 1.2rem;
+  font-weight: 550;
+}
+p,
+#setup-status,
+#backup-restore-status,
+#wallet-status,
+#recovery-status,
+footer {
+  color: #bac8c0;
+}
+#setup-status,
+#backup-restore-status,
+#wallet-status,
+#recovery-status {
+  margin-block: 1em;
+}
+.notice {
+  border-left: 3px solid #e9c989;
+  background: #28271f;
+  padding: 16px;
+  color: #f0ddae;
+}
+section {
+  margin-top: 24px;
+  padding: 24px;
+  border: 1px solid #364a3f;
+  border-radius: 10px;
+  background: #17231d;
+}
+label {
+  display: block;
+  margin: 14px 0 5px;
+}
+input,
+textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #647d6e;
+  border-radius: 5px;
+  background: #0e1712;
+  color: inherit;
+  font: inherit;
+}
+textarea,
+pre {
+  font-family: ui-monospace, monospace;
+  font-size: 0.86rem;
+}
+button {
+  margin: 14px 12px 0 0;
+  padding: 10px 16px;
+  border: 1px solid #80ba96;
+  border-radius: 5px;
+  background: #b1e4c3;
+  color: #13251b;
+  font: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+#signet-wallet-panel > summary:focus-visible,
+#signet-wallet-status:focus,
+details:has(> pre[role="region"][tabindex="0"]) > summary:focus-visible,
+details > pre[role="region"][tabindex="0"]:focus-visible,
+#signet-wallet-panel > section > pre[role="region"][tabindex="0"]:focus-visible,
+.risk-constraints > summary:focus-visible,
+.wallet-signing-dialog:has(> details > .recovery-approval-details) > h2:focus-visible,
+.wallet-signing-dialog > details > summary:focus-visible {
+  outline: 3px solid #eee5a2;
+  outline-offset: 3px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+pre,
+li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre {
+  max-height: 320px;
+  overflow: auto;
+}
+output {
+  display: block;
+  margin-top: 12px;
+}
+footer {
+  padding: 30px 0;
+  font-size: 0.9rem;
+}
+@media (max-width: 650px) {
+  body {
+    padding: 20px 12px;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  section {
+    padding: 16px;
+  }
+  h1 {
+    font-size: 1.9rem;
+  }
+}
+
+a {
+  color: #9ee6bf;
+}
+
+select {width:100%;padding:10px;border:1px solid #647d6e;border-radius:5px;background:#0e1712;color:inherit;font:inherit;}
+input[type="checkbox"] {width:auto;margin-right:8px;}
+select:focus-visible {outline:3px solid #eee5a2;outline-offset:3px;}
+dd {margin:4px 0 16px;overflow-wrap:anywhere;}
+.wallet-signing-dialog {width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);box-sizing:border-box;overflow:auto;border:1px solid #576d60;border-radius:8px;padding:20px;background:#17261e;color:#e0e9e2;}
+.wallet-signing-dialog::backdrop {background:rgb(0 0 0 / 65%);}
+.wallet-signing-dialog details p {overflow-wrap:anywhere;}
+.wallet-control-recovery-dialog {overscroll-behavior:contain;}
+.wallet-signing-dialog .recovery-approval-details {max-height:none;}
+#maker-order-id {overflow-wrap:anywhere;}
+#signet-market-selection {overflow-wrap:anywhere;}
+#signet-funding-overview, #signet-funding-peer-transaction {overflow-wrap:anywhere;}
+#signet-wallet-refund-candidate, #signet-wallet-redeem-candidate, #signet-wallet-redeem-history li {overflow-wrap:anywhere;}
+#signet-wallet-panel :is(label, input, select)[hidden] {display: none;}
+
+.signet-demo-mode {max-width: 1120px; padding: 1rem clamp(.75rem, 3vw, 2rem);}
+.signet-demo-mode > header {display: none;}
+.signet-demo-mode > footer {padding: .75rem 0; font-size: .8rem;}
+#signet-demo {padding: 0; margin: 0; border: 0; background: transparent;}
+#signet-demo [hidden] {display: none !important;}
+.demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+  row-gap: .3rem;
+  padding-block: .2rem .75rem;
+  border-bottom: 1px solid #3c5348;
+  margin-bottom: .9rem;
+}
+.demo-intro h1 {font-size: clamp(1.3rem, 4vw, 1.9rem); margin: 0;}
+.demo-intro p {margin: .2rem 0 0; font-size: .88rem;}
+.demo-intro span {margin-inline-start: .35rem;}
+#signet-demo-role {color: #a4efd1;}
+.demo-connection {display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; font-size: .85rem;}
+.demo-connection p, .demo-connection button {margin: 0;}
+.demo-layout {display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 1rem;}
+.demo-tools {display: grid; gap: .2rem;}
+.demo-tools button {
+  margin: 0;
+  padding: .42rem .65rem;
+  text-align: start;
+  color: #d4e6dd;
+  background: transparent;
+  border-color: transparent;
+}
+.demo-tools button[aria-current="page"] {color: #ecfff5; border-color: #659982; background: #254338;}
+.demo-tools button:not(:disabled):hover {background: #1c3329;}
+.demo-workbench-link {display: inline-block; padding: .65rem; font-size: .85rem;}
+.demo-main {min-width: 0;}
+.demo-current, #signet-demo .demo-panel {
+  margin: 0;
+  padding: .85rem clamp(.75rem, 2vw, 1.15rem);
+  border: 1px solid #3c5348;
+  border-radius: .65rem;
+  background: #17231d;
+  overflow-wrap: anywhere;
+}
+.demo-quote {margin: 0; font-size: .88rem; font-weight: 650; color: #a4efd1;}
+.demo-quote span {color: #bac8c0;}
+.demo-current h2, #signet-demo .demo-panel h2 {font-size: 1.18rem; line-height: 1.3; margin: .2rem 0;}
+.demo-current p:not(.demo-quote), .demo-panel-status p {margin: .32rem 0; font-size: .88rem;}
+.demo-current p:empty, .demo-panel-status :empty, .demo-panel-fields:empty,
+.demo-stage-actions:not(:has(button:not([hidden]))), #signet-demo-confirmations:empty {display: none;}
+#signet-demo-confirmations {display: flex; align-items: baseline; flex-wrap: wrap; gap: .15rem .55rem; margin: .32rem 0; font-size: .85rem;}
+#signet-demo-confirmations dd {margin: 0 .7rem 0 0;}
+#signet-demo-confirmations dt {font-weight: 600;}
+#signet-demo[data-view="progress"] .demo-bitcoin-redeem-confirmations {display: none;}
+.demo-stage-actions, .demo-panel-actions {display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem;}
+.demo-stage-actions button, .demo-panel-actions button, .demo-connection button {margin: 0; padding: .4rem .7rem; font-size: .88rem;}
+#signet-demo-workspace {margin-top: .6rem;}
+#signet-demo-workspace #signet-wallet-panel > summary {display: none;}
+.demo-panel-fields {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .3rem .6rem;}
+.demo-panel-fields label {margin: .3rem 0 .15rem; font-size: .88rem;}
+.demo-panel-fields :is(input:not([type="checkbox"]), select) {padding: .4rem; min-width: 0;}
+.demo-panel-fields > label {grid-column: 1 / -1;}
+.demo-panel-status ul {margin-block: .3rem; padding-inline-start: 1.15rem;}
+.demo-panel-status li button {margin-top: .3rem;}
+.demo-advanced {margin-top: .6rem; font-size: .9rem;}
+.demo-advanced > summary {color: #a4efd1; cursor: pointer;}
+#signet-demo #signet-wallet-setup dl {margin: .55rem 0; font-size: .85rem;}
+#signet-demo #signet-wallet-setup dl:not(:has(dd:not(:empty))) {display: none;}
+#signet-demo #signet-wallet-setup dd {margin: .12rem 0 .3rem;}
+#signet-demo-steps {list-style: none; padding: 0; margin: .55rem 0 0;}
+#signet-demo-steps li {padding: .5rem .75rem; border-bottom: 1px solid #344b3f;}
+#signet-demo-steps [aria-current="step"] {background: #254338; color: #ecfff5;}
+#signet-demo-steps .demo-done {color: #a4efd1;}
+@media (max-width: 640px) {
+  .signet-demo-mode {padding-block: .6rem;}
+  .demo-header {margin-bottom: .4rem; padding-bottom: .4rem;}
+  .demo-layout {grid-template-columns: minmax(0, 1fr); gap: .4rem;}
+  .demo-tools {grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .12rem;}
+  .demo-tools button {padding: .35rem .18rem; text-align: center; font-size: .82rem;}
+  .demo-workbench-link {padding: .2rem .15rem; font-size: .75rem;}
+}
+
+#discovery-orders li, #discovery-sources li, #discovery-selected { overflow-wrap: anywhere; }
+
+#take-id, #reject-event-id {overflow-wrap:anywhere;}
+fieldset {min-width:0;border:1px solid #364a3f;margin-top:16px;}
+
+#backup-restore-wallet-public {white-space:pre-wrap;overflow-wrap:anywhere;}
+#recovery-archive-summary, #backup-restore-history-summary {overflow-wrap:anywhere;}

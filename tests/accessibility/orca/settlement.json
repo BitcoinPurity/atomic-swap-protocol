@@ -1,0 +1,71 @@
+[
+  {
+    "module": "wallet-funding-transport-dialog",
+    "approve": "approveFundingDisclosure",
+    "title": "Disclose your signed funding transaction",
+    "warning": "The wallet received broadcast approval to submit the original transaction to Electrum",
+    "request": {
+      "operation": "DISCLOSE_SIGNED_FUNDING",
+      "sdk_operation": "BROADCAST_FUNDING",
+      "service_can_broadcast": true,
+      "expires_at_utc": "DEADLINE"
+    }
+  },
+  {
+    "module": "wallet-first-redeem-dialog",
+    "approve": "approveFirstRedeemReveal",
+    "title": "Reveal the secret and queue the original redeem transaction",
+    "warning": "Once the secret reaches a service or the network, it cannot be withdrawn",
+    "request": {
+      "operation": "REVEAL_SECRET",
+      "preparation": {
+        "secret_exposure_authorized": false,
+        "signature": {
+          "risk": { "utc_upper": "DEADLINE", "expires_at_utc": "DEADLINE" },
+          "template": { "txid": "public-test-transaction" }
+        }
+      }
+    }
+  },
+  {
+    "module": "wallet-first-redeem-dialog",
+    "approve": "approveFirstRedeemDisclosure",
+    "title": "Disclose your signed redeem transaction",
+    "warning": "It sends the transaction and its secret to the selected Electrum service only after separate broadcast approval",
+    "request": {
+      "operation": "DISCLOSE_SIGNED_FIRST_REDEEM",
+      "secret_will_be_public": true,
+      "service_can_broadcast": true,
+      "expires_at_utc": "DEADLINE",
+      "assessment": { "signature": { "risk": { "utc_upper": "DEADLINE", "expires_at_utc": "DEADLINE" } } }
+    }
+  },
+  {
+    "module": "wallet-participant-redeem-dialog",
+    "approve": "approveParticipantDisclosure",
+    "title": "Disclose Participant’s original redeem transaction",
+    "warning": "Only after independent approval of the broadcast will the transaction be sent to the selected Electrum service",
+    "request": {
+      "operation": "DISCLOSE_SIGNED_PARTICIPANT_REDEEM",
+      "secret_already_public": true,
+      "service_can_broadcast": true,
+      "knowledge_id": "public-test-knowledge",
+      "expires_at_utc": "DEADLINE",
+      "assessment": { "plan": { "knowledge_id": "public-test-knowledge" } }
+    }
+  },
+  {
+    "module": "wallet-refund-dialog",
+    "approve": "approveRefundDisclosure",
+    "title": "Disclose your signed refund transaction",
+    "warning": "The chain service can broadcast immediately after it receives the signed transaction",
+    "request": {
+      "operation": "DISCLOSE_SIGNED_REFUND",
+      "service_can_broadcast": true,
+      "txid": "public-test-transaction",
+      "wtxid": "public-test-witness",
+      "expires_at_utc": "DEADLINE",
+      "assessment": { "record": { "txid": "public-test-transaction", "wtxid": "public-test-witness" } }
+    }
+  }
+]

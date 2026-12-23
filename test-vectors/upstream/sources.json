@@ -1,0 +1,16 @@
+{
+  "bip340": {
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/200f9b26fe0a2f235a2af8b30c4be9f12f6bc9cb/bip-0340/test-vectors.csv",
+    "commit": "200f9b26fe0a2f235a2af8b30c4be9f12f6bc9cb",
+    "sha256": "34c9d1d9c3a88d524bc80778540dc43f8306ec249a7485293063c376db851c2d",
+    "license": "BSD-2-Clause",
+    "license_url": "https://github.com/bitcoin/bips/blob/200f9b26fe0a2f235a2af8b30c4be9f12f6bc9cb/bip-0340.mediawiki#copyright"
+  },
+  "jcs_appendix_b": {
+    "url": "https://www.rfc-editor.org/rfc/rfc8785.txt",
+    "source_sha256": "63d52294eb0e3f0014174288186d388b4ddbf2c67d1ce8af1d9726eb0c3ab240",
+    "extracted_vector_sha256": "4efd2174ba52a2cf25470f87448167daf955ac93ea9a0a98f5a3a0bb65b4bd4d",
+    "section": "Appendix B, Table 1",
+    "attribution": "RFC8785, A. Rundgren, B. Jordan, S. Erdtman, IETF Trust 2020; numerical test facts"
+  }
+}

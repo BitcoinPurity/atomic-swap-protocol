@@ -1,0 +1,15 @@
+import {test,expect} from '@playwright/test';
+import {createHash} from 'node:crypto';
+import canonicalize from 'canonicalize';
+import {fundingDispatchHistory} from '../helpers/browser-funding-dispatch.mjs';
+for(const side of ['BUY','SELL'])for(const party of ['maker','taker'])for(const leg of ['first','second'])for(const mode of ['full','frozen'])test(`Native ordinary funding history Chrome ${side} ${party} ${leg} ${mode}`,async({page})=>{
+ const h=await fundingDispatchHistory(side,party,leg,mode,2);h.snapshot.private_material.note={'10':'ten','2':'two','💧':'pair','\uE000':'bmp'};
+ const data={snapshot:h.snapshot,journal_revision:h.revision,writer_epoch:h.epoch},tag=createHash('sha256').update('Purity/BrowserFundingHistory/v1').digest(),digest=createHash('sha256').update(tag).update(tag).update(canonicalize(data)).digest('hex');
+ await page.goto('/');const r=await page.evaluate(async data=>{
+  const wasm=await import('/wasm/purity_wasm.js');await wasm.default();const before=JSON.stringify(data.snapshot),fn=wasm.validate_browser_funding_history,summary=JSON.parse(fn(before,data.journal_revision,data.writer_epoch)),bad=structuredClone(data.snapshot);bad.private_material.frozen_funding.review.inputs[0].opposite_root_depth='1';let rejected=false;try{fn(JSON.stringify(bad),data.journal_revision,data.writer_epoch);}catch{rejected=true;}
+  const {canonicalJson}=await import('/dist/canonical.js'),enc=new TextEncoder(),tag=new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('Purity/BrowserFundingHistory/v1'))),body=enc.encode(canonicalJson(data)),bytes=new Uint8Array(64+body.length);bytes.set(tag);bytes.set(tag,32);bytes.set(body,64);
+  return {summary,rejected,unchanged:JSON.stringify(data.snapshot)===before,browserDigest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')};
+ },data);
+ expect(r.summary.format).toBe('purity-browser-native-funding-history-v1');expect(r.summary.role).toBe(h.snapshot.state.role);expect(r.summary.leg).toBe(leg);expect(r.summary.trade_id).toBe(h.snapshot.trade_id);expect(r.summary.agreement_id).toBe(h.snapshot.agreement_id);expect(r.summary.local_author_pubkey).toBe(h.snapshot.private_material.local_author_pubkey);expect(r.summary.journal_revision).toBe(h.revision);expect(r.summary.writer_epoch).toBe(h.epoch);expect(r.summary.history_digest).toBe(digest);expect(r.browserDigest).toBe(digest);expect(r.rejected).toBe(true);expect(r.unchanged).toBe(true);
+ expect(r.summary.frozen_count).toBe('1');expect(r.summary.queue_count).toBe(mode==='full'?'1':'0');expect(r.summary.attempt_count).toBe(mode==='full'?'1':'0');expect(r.summary.delivery_count).toBe(mode==='full'?'1':'0');for(const k of ['funds_authorized','broadcast_authorized','secret_exposure_authorized','recovery_reactivated','inventory_release_authorized','receipt_authorized'])expect(r.summary[k]).toBe(false);expect(JSON.stringify(r.summary)).not.toContain('raw_hex');expect(JSON.stringify(r.summary)).not.toContain('signed_tx_hex');
+});

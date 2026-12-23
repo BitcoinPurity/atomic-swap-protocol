@@ -1,0 +1,30 @@
+import {createConsentWarning} from './wallet-funding-transport-dialog.js';
+import {keepApprovalTabFocus} from './wallet-approval-focus.js';
+import {signingUint} from './wallet-signing.js';
+import type {WalletControlRecoveryOptions,WalletControlRecoveryReconcileOptions} from './wallet-control-recovery.js';
+
+async function consent(title:string,note:string,rows:readonly (readonly [string,string])[],details:unknown,expiry:string|undefined,signal:AbortSignal):Promise<boolean>{
+ const now=BigInt(Math.floor(Date.now()/1000)),end=expiry===undefined?now+30n:signingUint(expiry);if(signal.aborted||now>=end)return false;
+ const dialog=document.createElement('dialog');dialog.className='wallet-signing-dialog wallet-control-recovery-dialog';dialog.setAttribute('aria-label',title);const h=document.createElement('h2');h.textContent=title;h.tabIndex=-1;h.setAttribute('autofocus','');dialog.append(h,createConsentWarning(dialog,note));
+ const dl=document.createElement('dl');for(const [label,value]of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;dl.append(dt,dd);}dialog.append(dl);
+ const more=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('p');summary.textContent='View the complete public record';body.textContent=JSON.stringify(details);more.append(summary,body);dialog.append(more);
+ const actions=document.createElement('div'),no=document.createElement('button'),yes=document.createElement('button');actions.className='actions';no.type=yes.type='button';no.textContent='Decline';yes.textContent='Approve '+title;actions.append(no,yes);dialog.append(actions);document.body.append(dialog);
+ return new Promise(resolve=>{const previous=document.activeElement;let done=false;const finish=(value:boolean)=>{if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);dialog.close();dialog.remove();if(previous instanceof HTMLElement&&previous.isConnected)previous.focus();resolve(value);},abort=()=>finish(false),timer=setTimeout(abort,Number(end-now>30n?30n:end-now)*1000);no.onclick=()=>finish(false);yes.onclick=()=>finish(!signal.aborted&&BigInt(Math.floor(Date.now()/1000))<end);dialog.oncancel=e=>{e.preventDefault();finish(false);};dialog.onclose=()=>finish(false);signal.addEventListener('abort',abort,{once:true});if(signal.aborted){finish(false);return;}keepApprovalTabFocus(dialog);dialog.showModal();h.focus({preventScroll:true});dialog.scrollTop=0;});
+}
+export const approveControlProof:WalletControlRecoveryOptions['approve_signature']=(q,signal)=>{
+ if(q.operation!=='SIGN_SWAP_RECOVERY_OWNERSHIP'||q.request.purpose!=='local-recovery-ownership')throw Error('Original transaction control certificate request invalid');
+ const body=JSON.parse(q.body_json);if(body.kind!=='browser-recovery-authorization-v1'||body.new_trades_allowed!==false)throw Error('The original transaction control certificate is invalid.');
+ return consent('Proof of original transaction control','Signing of the certificate of ownership only of one’s identity and two-legged public key. No control, funding, disclosure or broadcasting.; Two separate ratifications have followed. ',[['Original wallet',q.wallet_id],['Original Session',q.session_id],['Original bound',q.binding_id],['Original trade',q.request.trade_id],['Original',q.request.agreement_id],['Your role',q.request.role],['Identity and Two-legged Public Key',JSON.stringify(q.request.keys)],['Context',q.request.context],['Approval deadline (UTC seconds)',q.request.expires_at_utc]],body,q.request.expires_at_utc,signal);
+};
+export const approveControlRecovery:WalletControlRecoveryOptions['approve_recovery']=(q,signal)=>{
+ if(q.operation!=='APPROVE_RECOVERY'||q.keys_verified!==true||q.body.new_trades_allowed!==false)throw Error('The original transaction recovery review is invalid');
+ return consent('Restoring original transaction control','Approving current double-chain recovery review. There will be no lifting of the suspension and no start to observe, sign money transactions or broadcast; Submission is still subject to next independent ratification. ',[['Identified and double-legged public key',JSON.stringify(q.body.keys)],['Context',q.context],['Current double-chain review',JSON.stringify(q.body.review)],['Approval deadline (UTC seconds)',q.body.expires_at_utc]],q.body,q.body.expires_at_utc,signal);
+};
+export const approveControlCommit:WalletControlRecoveryOptions['approve_commit']=(q,signal)=>{
+ if(q.operation!=='COMMIT_SWAP_RECOVERY'||q.record.body.new_trades_allowed!==false)throw Error('The original transaction is not submitted valid');
+ return consent('Submit original transaction recovery record','Only original transaction control restoration records submitted with independent approval. No automatic start of observation, financing, exchange, refund, broadcasting or release of stocks; Every fund move still needs to be independently approved. ',[['Original wallet',q.wallet_id],['Original Session',q.session_id],['Original bound',q.binding_id],['Context',q.record.context],['Expected SDK subsequent revision',q.expected_revision],['Approval deadline (UTC seconds)',q.expires_at_utc]],q.record,q.expires_at_utc,signal);
+};
+export const approveControlReconcile:WalletControlRecoveryReconcileOptions['approve']=(q,signal)=>{
+ if(q.operation!=='RECONCILE_SWAP_RECOVERY')throw Error('The original transaction restoration request is invalid');
+ return consent('Recover the original transaction','The exact original submission in SDK has been reconciled. This time, only the wallet is completed, not resigned or submitted, no control activated and no funding authority granted; Observed by the 30 seconds window and de-signing signal from the original operation. ',[['Original wallet',q.wallet_id],['Original Session',q.session_id],['Original bound',q.binding_id],['Original nonce',q.nonce],['Context',q.context],['Validation of SDK revision',q.sdk_revision]],q,undefined,signal);
+};

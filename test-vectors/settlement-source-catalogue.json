@@ -1,0 +1,166 @@
+{
+  "format": "purity-settlement-source-catalogue-reference-v1",
+  "scope": "Synthetic public regtest sources captured before same-operation restore reuse; canonical whole-result hashes use independent canonicalize and Node SHA256.",
+  "cases": [
+    {
+      "side": "BUY",
+      "party": "maker",
+      "leg": "first",
+      "spend": false,
+      "now_utc": "1790000000",
+      "canonical_sha256": "e8bb86ebf133235559b805a40708545520666eea3a71ee28193fb2f2a40b6efb",
+      "state_digest": "1c7ef7997e24e709c2a0c813d5fb1b141203606598a4ec1114594575958b7ff3",
+      "source_digest": "c93d0934d0b66e09352fcae3dc05119915cd7cc34c17f6e2e7f982667cf8a6d4"
+    },
+    {
+      "side": "BUY",
+      "party": "maker",
+      "leg": "first",
+      "spend": true,
+      "now_utc": "1790000000",
+      "canonical_sha256": "760e5193971c47da600f5626a610696c9a83334b89a564e8a0a9a4a632bf052f",
+      "state_digest": "9e511107716ead6ac870e16f87fa1fc022f765f04c2b525a3fa6913464d790cd",
+      "source_digest": "19618c662b9c08e7ace99cd4e83a06c95682acdec3b212fd0156b42d9d128076"
+    },
+    {
+      "side": "BUY",
+      "party": "maker",
+      "leg": "second",
+      "spend": false,
+      "now_utc": "1790000000",
+      "canonical_sha256": "cf379cfafb63cfd0196a3d3833fccf2637340bf9c959e1e74191507330fa5a5a",
+      "state_digest": "4bbf2ea1601ca40f39579c05831261dd96e53a8a3087b11cb556d2295ee5b1f9",
+      "source_digest": "d4f5b9f203f59b03568105c524bd3c325f41c9bf2a2fc6de234f9d6b154e6293"
+    },
+    {
+      "side": "BUY",
+      "party": "maker",
+      "leg": "second",
+      "spend": true,
+      "now_utc": "1790000000",
+      "canonical_sha256": "4307b85f3e52ab457d5ac58a54f49c0857b6e81510166d0bd14158d4d56bc5fa",
+      "state_digest": "b0f70eec399870a8189626d379a85eb9095d60ac309c16e71381a7a5c19642d0",
+      "source_digest": "d0db51182a0c79e227dd1245bd5be7e6d26155fbe1eac2dfacdae6e99ad13e6d"
+    },
+    {
+      "side": "BUY",
+      "party": "taker",
+      "leg": "first",
+      "spend": false,
+      "now_utc": "1790000000",
+      "canonical_sha256": "2df74a736097140a0644032f294d590790a59514dfff5ac1e1dc8c1383236327",
+      "state_digest": "357331475fe8c12034b1897b3c968a69479a84ea41c3450232bc0ef40dd7b93a",
+      "source_digest": "955785105811f13beaa5bfbac3796f94c7080236df7c4bc8068f15c90fea4732"
+    },
+    {
+      "side": "BUY",
+      "party": "taker",
+      "leg": "first",
+      "spend": true,
+      "now_utc": "1790000000",
+      "canonical_sha256": "7c76da1ece086285634260127c779b97bb9784bf3d831a26149a8b89a79483f2",
+      "state_digest": "e4b5d648bea8439094aef3592c896d63688a31c2df2913129903343327361d5e",
+      "source_digest": "37f6224f4d35d0c69c12914ed6c4df2559ddf6d9262732c60db682260ce56c8a"
+    },
+    {
+      "side": "BUY",
+      "party": "taker",
+      "leg": "second",
+      "spend": false,
+      "now_utc": "1790000000",
+      "canonical_sha256": "4678ca7616ea4491b6a8ae9507c42620cacd5b01255c89cfbfec08a2bda22bf4",
+      "state_digest": "665c5f7dcb4a5015c06b67c4bc2bf5c8ccf5ab8d0963dad7b480d9e8d18d41bd",
+      "source_digest": "7996621ad711b8d9992729fa3e692e723c0515f0d07abe904048ef8a1aa401e7"
+    },
+    {
+      "side": "BUY",
+      "party": "taker",
+      "leg": "second",
+      "spend": true,
+      "now_utc": "1790000000",
+      "canonical_sha256": "96aea6d6aa520344adaa9345cd084d03df962acfe5b96ee25da15ef8535a90fd",
+      "state_digest": "ee1746629617bde6a9da536704d3521c93540830e9d92aa7df9920b318caed52",
+      "source_digest": "32a12c25b86a6d0fecd99422ebd67dab378e24f6b18ed05c0dc272f9d9c917c7"
+    },
+    {
+      "side": "SELL",
+      "party": "maker",
+      "leg": "first",
+      "spend": false,
+      "now_utc": "1790000000",
+      "canonical_sha256": "4f1b8d7af7f3fdb924b7eb2627d8268c94bef91ce8faadfae166c43bd118fcab",
+      "state_digest": "0afca6f9a905724a30f2e6b40be7c277d2b8b45561f22a7f84356baa1152ea0f",
+      "source_digest": "b428ee609b4fb9719b27358b352100b38e19086efe039e0509c29fc9154250f0"
+    },
+    {
+      "side": "SELL",
+      "party": "maker",
+      "leg": "first",
+      "spend": true,
+      "now_utc": "1790000000",
+      "canonical_sha256": "7e44b2b8fb60652b311efad982b70019748a8cec46c0e419b1186dd88b4d4b6e",
+      "state_digest": "5427a06e0d1f7a475c622373452786cdff14db75658228d3bbdae135f64e0a5b",
+      "source_digest": "2fef0464c0a1a9c9cabaf4958af5407dda1be6feb2aaa57074b710c8f1a1feee"
+    },
+    {
+      "side": "SELL",
+      "party": "maker",
+      "leg": "second",
+      "spend": false,
+      "now_utc": "1790000000",
+      "canonical_sha256": "1e602a316728a0afb0a37a0b255d926424326fec6464e3918a3f8d5dd4588bea",
+      "state_digest": "4cec45d98f89f2d12d779b75c05cecacab90c3ce9c99bdfcdfd407d1eef1995c",
+      "source_digest": "a9b9976750fde6ea503cf8eca40c423e14050e8bf2cb9325a1aaa9d1c7d22168"
+    },
+    {
+      "side": "SELL",
+      "party": "maker",
+      "leg": "second",
+      "spend": true,
+      "now_utc": "1790000000",
+      "canonical_sha256": "d7938c137ff2c948557c169caaeb0023e4ded21dabfc4f6b98e6fa88af94bb56",
+      "state_digest": "63d4fd6e137558642b383153144565c4d4a6ec2697883cb714ccd57319efea7e",
+      "source_digest": "e237b4ca1bd452529d57f2aaa46eefe8c1053cc66b9aeea121bad0a1f02a6ad4"
+    },
+    {
+      "side": "SELL",
+      "party": "taker",
+      "leg": "first",
+      "spend": false,
+      "now_utc": "1790000000",
+      "canonical_sha256": "bc3b1f44c5764f8b4abd894f4ef8291acecb459ac8f54cc5f7ccaa717c00e245",
+      "state_digest": "3e37f71086740fefc1efedbaf08f86b474602d6523c6c384d9d5a8921495444e",
+      "source_digest": "a316b94e01a9ee8949d60fca1683c7a5893c5a9d73ddc47ec6d27c6f28de52d7"
+    },
+    {
+      "side": "SELL",
+      "party": "taker",
+      "leg": "first",
+      "spend": true,
+      "now_utc": "1790000000",
+      "canonical_sha256": "6e314f29f0aa34ef9136103f689285cfad3116ec7b062ccd3f57facff56b2ca4",
+      "state_digest": "ebf44fd2157ba3c0cf04c3849a93a393e924b3fd934815a54bf0a6728fcb879f",
+      "source_digest": "d9c2575726c2ec26e468444172b833d65c1cdb0331934a27fa2cc15a72e7907f"
+    },
+    {
+      "side": "SELL",
+      "party": "taker",
+      "leg": "second",
+      "spend": false,
+      "now_utc": "1790000000",
+      "canonical_sha256": "e33ba579c40211b2d20b59bf0d142f8594b9791ccf08948f46ce120b3e480ecc",
+      "state_digest": "e57d5e56c0dcf75b130a0b3bd696d7803ce1b83c6f60053f360cb479c848153a",
+      "source_digest": "55cf4ae11930aab3d01772ff03a256e09886bea596a373def72b6d0de8ef9ac3"
+    },
+    {
+      "side": "SELL",
+      "party": "taker",
+      "leg": "second",
+      "spend": true,
+      "now_utc": "1790000000",
+      "canonical_sha256": "401326c83f6fe6f2337216fe19aea4adcc78ca8119718335b22ae2772c56da5b",
+      "state_digest": "2a169a459b8b1e9669c4d33f8312c50a58c0bbbba97990a9186304acef4fce76",
+      "source_digest": "09a08d14d5042ecd1eaba84c837ad51ed9aa956d08f2f9e1d93e71199683f85d"
+    }
+  ]
+}

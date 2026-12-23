@@ -1,0 +1,5 @@
+# purity-swap
+
+Experiment sans-I/O Core: P2WSH Template, `ValidatedAgreement` Clause structure and budget validation, `SignedAgreement` Validation of commitment to ORDER/TAKE/ACCEPT and binding on TAKE, Double signature of the same agreement READY Checking, unsecretally signing, funding template and input/searching zero signatures, all entry withdrawals with his/her signature change CPFP, state protection and risk budgeting. `Htlc::verify_signed_spend` Complete prevout from caller to check signed scripts, amounts, witnesses and BIP143 ECDSA signatures. It does not authenticate these prevout data from the chain. Callers still have to provide limits from credible asset/chain profile and perform price order layer and inventory checks. READY Protracted observation obligations, financial segregation and signer authorization are not yet available and cannot be released accordingly.
+
+Scope and residual acceptance [Task index](../../docs/tasks/README.md) See you in the way you run it. [Development guide](../../docs/development.md).

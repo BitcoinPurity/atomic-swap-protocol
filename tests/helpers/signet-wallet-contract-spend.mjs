@@ -1,0 +1,31 @@
+import {installSignetWalletCancellation} from './signet-wallet-cancel.mjs';
+export async function installWalletContractSpend(page,options={}) {
+ const {peerSecond=false,...fundingOptions}=options;await installSignetWalletCancellation(page,fundingOptions);
+ if(peerSecond)await page.evaluate(async()=>{
+  const h=window.fundingHarness;if(h.party!==h.initiator)throw Error('second notice fixture requires first funder');
+  for(const chain of ['bitcoin','purity']){const r=h.readers[chain],get=r.getVerifiedSnapshot.bind(r);r.getVerifiedSnapshot=async signal=>Object.assign(await get(signal),{height:'327132',tip_hash:(chain==='bitcoin'?'55':'66').repeat(32)});}
+  const add=async signed=>{h.funds[signed.template.txid]={chain:signed.template.chain,txid:signed.template.txid,wtxid:signed.wtxid,vout:'0',amount_sat:signed.template.htlc_amount,script_pubkey:h.watch.ownership[signed.template.leg].script_pubkey,creation_height:'327131',creation_block_hash:'44'.repeat(32),confirmations:'2',is_coinbase:false,chain_status:'no_confirmed_spend',spend:null};};
+  const firstReader=h.readers[h.original.template.chain],hint=firstReader.getOutpointStatusHints.bind(firstReader);firstReader.getOutpointStatusHints=async(...args)=>(await hint(...args)).map(v=>args[1]===h.original.template.txid?{...v,mempool_utxo:v.chain_utxo,spending_txid:null}:v);
+  await add(h.original);await h.wallet.observeSwapWatch(h.trade,h.readers);const first=await h.wallet.stageSwapFundingNotice(h.trade,'300'),other=h.party==='maker'?'taker':'maker',wallet=h.wallets[other];await wallet.recordSwapPeerFundingNotice(h.trade,first.inner_event_json);
+  const ready=await wallet.getSwapReady(h.trade),peer=await wallet.getSwapPeerReady(h.trade),id=(other==='maker'?'31':'32').repeat(32),locator={root_height:'327022',root_vout:'0',outpoint_txid:id,outpoint_vout:'0',ancestry:[{height:'327029',txid:id,next_vout:'0'}]},chain=h.watch.ownership.second.chain;
+  const preview=await wallet.prepareFunding(chain,h.readers,[locator],h.inputPolicy,{context:h.contexts[other],leg:'second',...h.fees,initiator_ready:JSON.parse(peer.inner_event_json),participant_ready:JSON.parse(ready.event_json)});await wallet.freezeFunding(preview);const signed=await wallet.stageFundingSignature(preview,h.policy,()=>true,{first_notice:JSON.parse(first.inner_event_json),creation_height:'327131'});await add(signed);await wallet.observeSwapWatch(h.trade,h.readers);const notice=await wallet.stageSwapFundingNotice(h.trade,'300');await h.wallet.recordSwapPeerFundingNotice(h.trade,notice.inner_event_json);
+ });
+ await attachWalletContractSpendReader(page);
+}
+export async function attachWalletContractSpendReader(page) {
+ await page.evaluate(async()=>{
+  const h=window.fundingHarness;if(typeof h.wallet.reviewSwapContractSpend!=='function')throw Error('missing reviewSwapContractSpend');
+  h.contractMode={branch:'redeem',bad:null,onProof:null};h.contractCalls=[];
+  h.contractJournal=async()=>{const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('purity-signet-wallet-v1');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});try{return await new Promise((resolve,reject)=>{const t=db.transaction('funding','readonly'),s=t.objectStore('funding'),k=s.getAllKeys(),v=s.getAll();t.oncomplete=()=>resolve(k.result.map((key,i)=>[key,{iv:v.result[i].iv??null,ciphertext:v.result[i].ciphertext?Array.from(new Uint8Array(v.result[i].ciphertext)):null}]));t.onabort=()=>reject(t.error);});}finally{db.close();}};
+  for(const chain of ['bitcoin','purity']){
+   const reader=h.readers[chain];
+   reader.withConfirmedSpend=async(tip,script,start,point,use,signal)=>{
+    signal?.throwIfAborted();reader.assertCurrentSnapshot(tip);const leg=['first','second'].find(l=>h.watch.ownership[l].chain===chain),terms=h.watch.ownership[leg],locktime=h.contexts[h.party].accept.payload.settlement[leg].refund_locktime,at=String(Math.floor(Date.now()/1000));
+    let summary={format:'purity-signet-confirmed-spend-v1',network:'signet',chain,script_pubkey:script,start_height:start,funding_txid:point.txid,funding_wtxid:point.wtxid,funding_vout:point.vout,amount_sat:terms.amount_sat,creation_height:String(BigInt(tip.height)-1n),creation_block_hash:'33'.repeat(32),funding_confirmations:'2',spend_txid:'91'.repeat(32),spend_wtxid:'92'.repeat(32),spend_height:tip.height,spend_block_hash:tip.tip_hash,spend_confirmations:'1',spend_chainwork_delta:h.mode.work,parent_mtp:h.contractMode.branch==='refund'?String(BigInt(locktime)+1n):tip.mtp,tip_hash:tip.tip_hash,tip_height:tip.height,tip_chainwork:h.mode.work,observed_at_utc:tip.observed_at_utc,checked_at_utc:at,expires_at_utc:String(BigInt(at)+30n),spend_semantics:'unchecked',funds_authorized:false,broadcast_authorized:false,secret_exposure_authorized:false,recovery_reactivated:false,inventory_release_authorized:false,receipt_authorized:false};
+    const proof={finish(now){return JSON.stringify({...summary,checked_at_utc:now});},review_contract(context,actor,binding,now){h.contractCalls.push({context:JSON.parse(context),actor,binding:JSON.parse(binding),point});if(h.contractMode.bad==='native')throw Error('modeled opaque Native proof rejected HTLC');const bound=JSON.parse(h.w.verify_signet_contract_binding(chain,context,actor,binding,now)),result={...summary,checked_at_utc:now,format:'purity-signet-contract-spend-v1',spend_semantics:'agreed_htlc',binding:bound,spend:{branch:h.contractMode.branch,agreed_payment:true,secret_publicly_observed:h.contractMode.branch==='redeem',refund_mature:h.contractMode.branch==='refund'}};
+      if(h.contractMode.bad==='point')result.funding_txid='ff'.repeat(32);if(h.contractMode.bad==='binding')result.binding.agreement_id='ff'.repeat(32);if(h.contractMode.bad==='payment')result.spend.agreed_payment=false;if(h.contractMode.bad==='secret')result.spend.secret_publicly_observed=false;if(h.contractMode.bad==='raw')result.raw='00';if(h.contractMode.bad==='flags')result.receipt_authorized=true;if(h.contractMode.bad==='unknown')result.spend.branch='unknown';if(h.contractMode.bad==='mtp'){result.parent_mtp=locktime;result.spend.refund_mature=true;}return JSON.stringify(result);}};
+    await h.contractMode.onProof?.();const result=await use(proof,Object.freeze(summary),signal);signal?.throwIfAborted();reader.assertCurrentSnapshot(tip);return result;
+   };
+  }
+ });
+}

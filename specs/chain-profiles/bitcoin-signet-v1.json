@@ -1,0 +1,21 @@
+{
+  "profile_version": "1",
+  "chain": "bitcoin",
+  "network": "signet",
+  "runtime_enabled": true,
+  "identity": {
+    "genesis_hash": "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6",
+    "anchor_height": "327022",
+    "anchor_hash": "00000007deafc2100a30b01024a48470df1a73bd5c957df746cc173d7ee9dc2a"
+  },
+  "decimals": "8",
+  "max_money": "2100000000000000",
+  "capabilities": [
+    "bip113",
+    "bip34",
+    "cltv",
+    "p2wpkh",
+    "p2wsh",
+    "sha256"
+  ]
+}

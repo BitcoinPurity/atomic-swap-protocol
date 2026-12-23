@@ -1,0 +1,11 @@
+{
+  "warning": "Digest primitive only. These IDs are not valid Native evidence or public chain proofs.",
+  "tag": "Purity/SignetIsolatedSettlement/v1",
+  "body": {
+    "settlement_request_id": "1111111111111111111111111111111111111111111111111111111111111111",
+    "funding_isolation_request_id": "2222222222222222222222222222222222222222222222222222222222222222",
+    "created_at_utc": "1792404000"
+  },
+  "canonical_utf8": "{\"created_at_utc\":\"1792404000\",\"funding_isolation_request_id\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"settlement_request_id\":\"1111111111111111111111111111111111111111111111111111111111111111\"}",
+  "expected_request_id": "6b5666de734346c77cfc4a1d821b1956ed451e94331c6ff217485783132c9937"
+}

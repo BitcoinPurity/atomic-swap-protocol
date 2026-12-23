@@ -1,0 +1,19 @@
+# Browser mempool descendant package hint v1
+
+This experimental regtest transport is a prerequisite for browser refund/cancel/redeem replacement and CPFP policy. It MUST NOT itself approve, sign, create a candidate, publish controls, send funds, clear recovery isolation or authorize replacement. The chosen node is an untrusted policy/data source, not a globally authoritative mempool or confirmed-chain proof. Mainnet MUST remain disabled.
+
+## Fixed service operation
+
+POST /v1/query MUST accept exactly `{op:"mempool_package",txid}` with a valid Bitcoin-like txid. It MUST NOT expose arbitrary RPC, wallet/admin methods, descendant raw transactions or signing keys. The existing Origin, regtest/anchor, semaphore, input/response limits and experimental-1/profile/regtest envelope apply unchanged.
+
+The service MUST check the configured regtest identity and cross-check tip hash/height/MTP/chainwork with its header. Version MUST be positive u32 and fullrbf boolean MUST be read locally. It MUST obtain a positive canonical mempool sequence and the bounded member set, and require the requested parent be present. The service MUST read getmempoolentry and getmempooldescendants(txid,true) twice; the parent-plus-descendant set and base fees MUST be consistent at both reads. Finally it MUST repeat members/sequence, node version, fullrbf and tip; changes, absent parent, malformed data or unavailable RPC MUST fail, not return an empty or zero-cost package.
+
+Actual package fees MUST be computed by checked exact integer parsing of fees.base for the parent and every returned descendant. The parent fee MUST be positive; child base fees MAY be zero. fees.descendant and fees.modified contain mining-priority deltas and MUST NOT supply this total. Every descendant ID MUST be canonical lowercase txid, MUST differ from the parent, and MUST be present in the observed mempool. Parent descendantcount MUST equal descendants.len+1. Total count MUST be 1..256 and total fee MUST be >= parent base fee and <=2100000000000000. Fractional satoshis, negatives, numeric strings, overflows, incomplete counts and larger packages MUST fail. The existing native legacy package observation is not changed by this new public operation.
+
+Result fields are exactly `{source,txid,tip_hash,tip_height,tip_mtp,tip_chainwork,node_version,mempool_sequence,rbf,base_fee_sat,package_fee_sat,package_count,funds_authorized,broadcast_authorized}`. source MUST equal core_mempool_package_hint. All numeric fields MUST be canonical decimal strings. rbf is always or unknown; false fullrbf MUST map to unknown and MUST NOT assert reliable replacement. Both authority flags MUST be false. This result does not prove that the parent is a valid refund, spends a negotiated outpoint, or has a consensus-valid signature.
+
+## Product browser reader
+
+BrowserChainBackend.getMempoolPackageHint(snapshot,txid,signal?) MUST use an owned genuine snapshot, exactly matching service envelope/profile/chain/tip, strict schema and integer bounds. It MUST check its verified snapshot UTC freshness, nonrewind, cancellation and bounded deadline before, during and after requests; the tip MUST still match after the query. Returned data MUST be immutable and MUST NOT expose a funds or replacement capability.
+
+A subsequent replacement coordinator MUST combine this hint with native negotiated exact outpoint/template/signature checks, positive confirmed chain UTXO, exact current conflict raw/txid, full-RBF/local minimum-increment policy, stable tip/sequence, new fee caps, current admission test, fresh explicit approval and dedicated encrypted persistence before any publication. A package hint, JSON permission field or unavailable other chain MUST NOT substitute those gates. Package changes after approval or signing require a fresh review; no fee fallback or automatic retry is implied by this API.

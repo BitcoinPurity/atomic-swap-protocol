@@ -1,0 +1,21 @@
+# Experimental browser peer ABORT intake
+
+This is a local browser API and persistence contract, not a new wire version. The existing [swap ABORT](README.md) and shared PRIVATE envelope remain authoritative.
+
+## Verification
+
+`open_browser_peer_abort(context,local_author,outer,key,now_utc)` MUST authenticate the signed agreement, local identity, pinned X25519 key ID, peer author, network context, recipient mailbox, HPKE AAD, both signatures and current expiry with zero future tolerance. It MUST reject non-ABORT inner types, wrong trade/agreement, self or unrelated authors. `phase`, `reason_code` and `known_transactions` are advisory claims; omissions MUST NOT prove an unfunded trade or a completed refund.
+
+`validate_browser_peer_abort(context,local_author,inner,now_utc)` MUST verify the complete canonical inner event and the same party/market/agreement binding without a private encryption key. It is used at current UTC during intake, and at the original inner `created_at` for historical recovery. Historical signature validity MUST NOT grant new actions or renew an expired message. Each result contains exactly format=purity-browser-peer-abort-v1, trade_id, agreement_id, local_author_pubkey, peer_pubkey, local_role, inner_event_id, inner_event_json, funds_authorized=false, secret_exposure_authorized=false. Opening additionally returns outer_event_id. Inner JSON is canonical signed bytes. Swap private disposition additionally returns the authenticated inner message_type for demultiplexing.
+
+## Persistence and transport
+
+`recordPrivatePeerAbort(outer,key,source)` MUST run inside an active writer-owned watcher callback, including an already paused/isolated watcher. Source is exactly relay_url/subscription_id/cursor; endpoint rules are loopback WS or certificate-verified WSS, and ASCII limits are 64/128 characters for subscription/cursor. At most eight source relay URLs are tracked. Validation and source quota MUST precede control mutation.
+
+The first accepted event MUST be stored in private_material.private_peer_abort as the opening result plus original outer_event_json, first_source, received_at_utc. The reception time MUST be within both signed validity windows. Inner and outer signature/identity/context, event IDs, full evidence shape and source MUST be historically revalidated before restored watcher chain IO; historical validity windows use the saved reception, not the current clock. Recovery MUST NOT require the encryption key just to revalidate signed evidence.
+
+PEER_ABORT, paused watch, isolated Native control, immutable first evidence and runtime.private_abort_sources[relay_url] progress MUST commit together. No outbox changes or acknowledgement are produced. Generic private-material immutability and the ordered [pause provenance](browser-recovery-authorization.md) MUST preserve the first event. The same inner event under a fresh outer envelope MAY update transport progress; a different inner ABORT MUST be rejected. Identical event/source progress MUST be side-effect-free. A failed write MUST leave the durable checkpoint unchanged and fence subsequent watcher mutation; it does not assert network delivery or counterparty asset safety.
+
+`pollPrivateControl(key,relay,options)` shares the bounded subscribe-before-snapshot, complete snapshot/live boundary, strict frame and decrypt-before-demultiplex pipeline of private READY. It MAY run while paused/isolated to receive ABORT. A current authenticated, correctly bound READY received while paused MUST be ignored without state activation; unsupported control types MUST fail safely. A first ABORT MUST be dispatched before any attempt to decode it as READY. Existing pollPrivateReady retains its active-only entry condition but MUST route ABORT inside an already entered session. Cold recovery MUST never subscribe or send automatically.
+
+This API MUST NOT derive inventory release, settlement, refund availability, swap restart or secret permission from a peer ABORT, and MUST retain all prior funding, candidates, READY, outbox, exposure and chain observation duties. ABORT_ACK creation/publication, full browser control transport and protected watch-risk resumption remain separate unfinished milestones.

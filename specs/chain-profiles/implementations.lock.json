@@ -1,0 +1,46 @@
+{
+  "bitcoin": {
+    "version": "31.1",
+    "checksum_url": "https://bitcoincore.org/bin/bitcoin-core-31.1/SHA256SUMS",
+    "checksum_manifest_sha256": "e63028d0bb33d22c847479d73866be8c1142246911765c005efbf611b645e706",
+    "release_signature_verified": true,
+    "binary_verified": true,
+    "runtime_tested": true,
+    "verified_builder_key_repository": "bitcoin-core/guix.sigs",
+    "builder_key_commit": "d4e6b81ad69288c7d333f5e3ceae47a8ab064aee",
+    "valid_signer_fingerprints": [
+      "152812300785C96444D3334D17565732E08E5E41",
+      "CFB16E21C950F67FA95E558F2EEB9F5CC09526C1"
+    ],
+    "verified_archive": "bitcoin-31.1-arm64-apple-darwin.tar.gz",
+    "verified_archive_sha256": "16a097c09fbd7eb78b240ce1dae123663ea2e5e377cfd6a951e71e227e23cf2f",
+    "trust_note": "Builder public keys pinned from official repository over HTTPS; no independent out-of-band identity certification.",
+    "runtime_scope": "isolated regtest primitives"
+  },
+  "purity": {
+    "commit": "501cff308d6fc2db7b0b70cd9484401837117874",
+    "source_inspected": true,
+    "runtime_tested": true,
+    "rpc_baseline": "29.4",
+    "tested_local_binary_sha256": "738440acc03739f230c7c72e7a7d7b0b8bd77e87acd8e2a916e098fc198a84ec",
+    "runtime_scope": "local RPC 29.4 binary, isolated regtest primitives; source-to-binary reproducibility not attested",
+    "local_rebuilds": [
+      {
+        "date": "2026-10-25",
+        "source_commit": "501cff308d6fc2db7b0b70cd9484401837117874",
+        "source_archive_sha256": "5c1257b832d0bdc1e61e5d3113d4146b295446b993f6257030a56a351a96412f",
+        "binary_sha256": "6a594f75a4daf8dd1f9d0793d408fb90eb3da97315d904c8f802c7226d83c61b",
+        "display_version": "v1.0.0rc4",
+        "rpc_version": 290400,
+        "source_archive_and_tree_verified": true,
+        "original_binary_bitwise_reproduction_claimed": false,
+        "independent_reproducible_build_attestation_claimed": false,
+        "normal_tests_passed": 89,
+        "live_backend_tests_passed": 5,
+        "htlc_result_items": 8,
+        "scope": "Isolated local regtest backend and HTLC primitives; not full Phase 8 acceptance or mainnet approval.",
+        "evidence": "298c286d2d422864e7d7f5908a3160fd112a882a:docs/reviews/evidence/phase8-owned-core-rebuild-2026-10-25/manifest.json"
+      }
+    ]
+  }
+}

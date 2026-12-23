@@ -1,0 +1,18 @@
+import {readFileSync} from 'node:fs';
+import {installCancelReplacement} from './signet-cancel-replacement.mjs';
+export async function installCancelFamily(page,options={}) {
+  const {prepared=false,...base}=options;await installCancelReplacement(page,base);
+  await page.route('**/tests/helpers/signet-cancel-family-model.mjs',route=>route.fulfill({contentType:'text/javascript',body:readFileSync(new URL('./signet-cancel-family-model.mjs',import.meta.url),'utf8')}));
+  await page.evaluate(async prepared=>{
+    const h=window.fundingHarness;if(typeof h.wallet.reconcileSwapFundingCancelCandidates!=='function'||typeof h.wallet.getSwapFundingCancelCandidateObservations!=='function')throw Error('missing complete cancellation family observation');
+    const first=await h.replace();h.replacementMode.complete=!prepared;const id=h.wallet.id;h.wallet.close();let uncertain;
+    h.wallet=await h.W.open(id,h.unlock,{...h.w,sign_signet_funding_cancel(...args){if(h.timeline.at(-1)!=='prepared')throw Error('family fixture signed before intent');h.cancelCalls.sign++;h.replacementSigning=true;const value=h.w.sign_signet_funding_cancel(...args);uncertain=JSON.parse(value);return value;}});h.wallets[h.party]=h.wallet;
+    await h.replace(first.request_digest,{...h.replacementParameters,fee_sat:'9000'}).catch(e=>{if(!prepared)throw e;});h.replacementMode.complete=true;
+    const packet=await h.wallet.exportRecoveryBackup(new Uint8Array(32).fill(44)),bytes=hex=>Uint8Array.from(hex.match(/../g),x=>parseInt(x,16)),encoder=new TextEncoder(),material=await crypto.subtle.importKey('raw',new Uint8Array(32).fill(44),'HKDF',false,['deriveKey']),key=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:bytes(packet.id),info:encoder.encode('Purity/SignetWallet/v1/purity-signet-wallet-recovery-v1')},material,{name:'AES-GCM',length:256},false,['decrypt']),clear=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(packet.iv),additionalData:encoder.encode(JSON.stringify(['Purity/SignetWallet/v1',packet.format,packet.id,packet.bitcoin_anchor,packet.purity_anchor]))},key,bytes(packet.ciphertext)));let rows;try{rows=JSON.parse(new TextDecoder().decode(clear.subarray(32)));}finally{clear.fill(0);}
+    const root=rows.find(([s])=>s.startsWith('funding-cancel/'))[1],journal=rows.find(([s])=>s.startsWith('cancel-replacement/'))[1],original=rows.find(([s])=>s.startsWith('signed/'))[1],metadata=await h.wallet.getSwapFundingCancelCandidates(h.trade);
+    const mutate=hex=>{const a=bytes(hex);a[a.length-10]^=1;return Array.from(a,n=>n.toString(16).padStart(2,'0')).join('');};
+    const candidates=[root,...journal.entries.map(e=>e.record)].map((r,i)=>{const c=r.candidate_json?JSON.parse(r.candidate_json):uncertain,other=mutate(c.signed_tx_hex);return {meta:metadata[i],raw:c.signed_tx_hex,actual_wtxid:c.wtxid,other,other_wtxid:h.w.signet_funding_mempool_wtxid(other,c.txid)};});const publicWallet=await h.wallet.getPublic(),chain=h.root.chain,local=h.watch.ownership.local_leg;
+    h.familyFixture={chain,activation:publicWallet[chain].activation_block_hash,anchor:h.watch[local],contract:h.watch.ownership[local].script_pubkey,return_script:h.root.return_script,candidates,original:h.original,funding_raw:original.signed_tx_hex,funding_other:mutate(original.signed_tx_hex),funding_other_wtxid:h.w.signet_funding_mempool_wtxid(mutate(original.signed_tx_hex),h.original.template.txid)};
+    const {makeCancelFamilyReader}=await import('/tests/helpers/signet-cancel-family-model.mjs');h.familyMode={};h.familyReader=makeCancelFamilyReader(h.familyFixture,h.familyMode);h.observeFamily=()=>h.wallet.reconcileSwapFundingCancelCandidates(h.trade,h.familyReader);
+  },prepared);
+}

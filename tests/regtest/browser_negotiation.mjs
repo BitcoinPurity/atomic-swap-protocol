@@ -1,0 +1,26 @@
+import {expect} from '@playwright/test';
+import {bindingMaterial} from '../helpers/swap-binding.mjs';
+
+export async function runBrowserNegotiation(pages,c,{keep_book=false,relay_urls=['ws://127.0.0.1:18877/ws','ws://127.0.0.1:18878/ws']}={}){
+ const partyPages={maker:pages[c.order.payload.initiator_party==='maker'?'Initiator':'Participant'],taker:pages[c.order.payload.initiator_party==='taker'?'Initiator':'Participant']},urls=relay_urls;
+ for(const p of Object.values(partyPages)){await p.goto('/');await expect(p.locator('#connect')).toBeEnabled();await p.locator('#relays').fill(urls.join('\n'));await p.locator('#connect').click();await expect(p.locator('#connections li')).toHaveCount(2);await expect(p.locator('#status')).toContainText('Connected to 2 relays');}
+ await partyPages.maker.locator('#event').fill(JSON.stringify(c.order));await partyPages.maker.locator('#publish').click();await expect(partyPages.taker.locator('#events')).toContainText(c.order.event_id);
+ const discovery={maker_relays:2,taker_relays:2,order_seen:true};
+ for(const [party,p] of Object.entries(partyPages))await p.evaluate(async({c,party,material})=>{
+  const w=await import('/wasm/purity_wasm.js');await w.default();const {BrowserMakerOrderJournal:M}=await import('/dist/order-journal.js'),{BrowserTakerIntentJournal:T}=await import('/dist/taker-intent.js'),{BrowserNegotiationPublisher:P}=await import('/dist/negotiation-transport.js'),{BrowserPrivateReceiver:R}=await import('/dist/private-relay.js');
+  if(party==='taker'){const order=await new Promise((resolve,reject)=>{const q=indexedDB.open('purity-public-events-v1',1);q.onerror=reject;q.onsuccess=()=>{const db=q.result,t=db.transaction('events'),r=t.objectStore('events').get(c.order.event_id);r.onsuccess=()=>resolve(r.result);r.onerror=reject;t.oncomplete=()=>db.close();};});if(!order||JSON.parse(w.validate_event(JSON.stringify(order),String(Math.floor(Date.now()/1000)))).event_id!==c.order.event_id)throw Error('discovered order unavailable');c.order=order;}
+  const key=n=>n.toString(16).padStart(64,'0'),actor=c[party==='maker'?'order':'take'].author_pubkey,limits=JSON.stringify(c.asset_limits),clock=()=>String(Math.floor(Date.now()/1000)),options={clock,timeout_ms:2000},source={order_json:JSON.stringify(c.order),...(party==='taker'?{take_json:JSON.stringify(c.take)}:{}),asset_limits_json:limits,local_author_pubkey:actor},source_json=JSON.stringify(source);
+  const book=party==='maker'?await M.create(source.order_json,limits,actor,new Uint8Array(32).fill(81),w,options):await T.create(source_json,JSON.stringify(c.order.payload.initiator_party==='taker'?{secret_hex:'07'.repeat(32)}:{}),new Uint8Array(32).fill(82),w,options);
+  window.negotiation={book,w,c,actor,party,material,source_json,options,key,publisher:new P(book,w,options),receiver:new R(w,clock),peer_received:[],private_transport:[]};
+ },{c,party,material:bindingMaterial(c,party==='maker')});
+ await partyPages.taker.evaluate(async urls=>{const e=negotiation;for(const [i,url] of urls.entries())e.private_transport.push((await e.publisher.publish(e.c.take.event_id+':TAKE',e.key(2),url,{republish:i!==0})).status);},urls);
+ await partyPages.maker.evaluate(async urls=>{const e=negotiation;for(const url of urls){const r=await e.receiver.receiveOrder(e.source_json,e.key(21),url,async(candidate,outer,source,check)=>{check();const v=await e.book.accept(candidate.inner_event_json,JSON.stringify(e.c.accept));check();return {changed:!v.duplicate};},{timeout_ms:700,check(){}});e.peer_received.push(r.changed);}},urls);
+ await partyPages.maker.evaluate(async urls=>{const e=negotiation;for(const [i,url] of urls.entries())e.private_transport.push((await e.publisher.publish(e.c.accept.event_id+':ACCEPT',e.key(1),url,{republish:i!==0})).status);},urls);
+ await partyPages.taker.evaluate(async urls=>{const e=negotiation;for(const url of urls){const r=await e.receiver.receiveOrder(e.source_json,e.key(22),url,async(candidate,outer,source,check)=>{const v=await e.book.recordReply(outer,e.key(22),source,{check});return {changed:!v.duplicate};},{timeout_ms:700,check(){}});e.peer_received.push(r.changed);}},urls);
+ const actors={};
+ for(const [party,p] of Object.entries(partyPages))actors[party]=await p.evaluate(async keep_book=>{
+  const e=negotiation;await e.book.read();e.swap=await e.book.createSwap(e.c.accept.event_id+':ACCEPT',JSON.stringify(e.material),new Uint8Array(32).fill(e.party==='maker'?21:22),e.w);if(!keep_book)e.book.close();
+  return e.swap.withWriter(async writer=>{const s=(await writer.read()).snapshot;e.context_json=s.private_material.signed_context_json;e.binding=structuredClone(s.private_material.negotiation_binding);return {actor_pubkey:e.actor,source_id:s.private_material.negotiation_binding.source_id,role:s.state.role,context_json:e.context_json,ready_before:s.state.ready_sent,funding_before:s.state.funding_released,secret_exposure_before:s.state.secret_exposure_possible,recovery_only_before:s.state.recovery_only,private_transport:e.private_transport,peer_received:e.peer_received};});
+ },keep_book);
+ return {format:'purity-browser-core-negotiation-v1',order_id:c.order.event_id,take_id:c.take.event_id,accept_id:c.accept.event_id,trade_id:c.accept.payload.trade_id,agreement_id:c.accept.payload.agreement_id,discovery,actors};
+}

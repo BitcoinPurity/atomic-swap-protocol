@@ -1,0 +1,24 @@
+[package]
+name = "purity-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+purity-wire = { path = "../../shared/wire" }
+purity-order-protocol = { path = "../../order-protocol" }
+purity-chain-backends = { path = "../../swap/backends", default-features = false }
+purity-swap = { path = "../../swap/core" }
+wasm-bindgen = "0.2"
+serde_json = { workspace = true, features = ["raw_value"] }
+serde.workspace = true
+bitcoin.workspace = true
+hex.workspace = true
+zeroize = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.3", features = ["wasm_js"] }
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }

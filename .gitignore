@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+__pycache__/
+.venv/
+target/
+
+web/wasm/
+web/dist/
+playwright-report/
+test-results/
+fuzz/corpus/
+fuzz/artifacts/
+fuzz/coverage/

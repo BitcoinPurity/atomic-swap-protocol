@@ -1,0 +1,14 @@
+import {loadTradingPage} from '../helpers/browser-load-navigation.mjs';
+import {test,expect} from '@playwright/test';
+import {walletWatchServers} from '../helpers/wallet-watch-server.mjs';
+import {provisionTwoWalletUI,prepareAndBroadcastUI,publishNoticeUI,withWalletWatchBoundaryUI} from '../helpers/wallet-two-leg-ui.mjs';
+let service;test.beforeAll(async()=>{service=await walletWatchServers();});test.afterAll(async()=>service.close());
+test('session funding input addresses are labelled separately for both chains',async({page})=>{await loadTradingPage(page);for(const id of ['funding-bitcoin-address','funding-purity-address'])await expect(page.locator('#'+id)).toHaveCount(1);});
+for(const side of ['BUY','SELL'])for(const party of ['maker','taker'])test(`actual two owned wallet pages ${side}/${party} keep original watches through both funding legs and notices`,async({page,context})=>{
+ test.setTimeout(240000);const f=await provisionTwoWalletUI(page,context,service,side,party),firstParty=f.parties[party],secondParty=f.parties[party==='maker'?'taker':'maker'],secondChain=f.firstChain==='bitcoin'?'purity':'bitcoin';
+ const first=await prepareAndBroadcastUI(f.firstPage,firstParty,f.parties.context,service),firstBroadcast=service.fundingCalls.filter(q=>q.op==='electrum_funding_broadcast');expect(firstBroadcast).toHaveLength(1);const mined=await withWalletWatchBoundaryUI([f.firstPage,f.secondPage],()=>service.mineFunding(f.firstChain,firstBroadcast[0].raw,first));await publishNoticeUI(f.firstPage,f.secondPage);
+ await f.secondPage.locator('#funding-first_funding_height').fill(mined.height);
+ const second=await prepareAndBroadcastUI(f.secondPage,secondParty,f.parties.context,service),allBroadcast=service.fundingCalls.filter(q=>q.op==='electrum_funding_broadcast');expect(allBroadcast).toHaveLength(2);await withWalletWatchBoundaryUI([f.firstPage,f.secondPage],()=>service.mineFunding(secondChain,allBroadcast[1].raw,second));
+ await publishNoticeUI(f.secondPage,f.firstPage);for(const p of [f.firstPage,f.secondPage]){await expect(p.locator('#wallet-watch-status')).toContainText('both original contracts');await p.locator('#funding-read').click();await expect(p.locator('#funding-history li')).toHaveCount(1);await expect(p.locator('#funding-history')).toContainText('signed');await p.locator('#funding-disclosures').click();await expect(p.locator('#funding-disclosure-history li')).toHaveCount(1);await expect(p.locator('#funding-disclosure-history')).toContainText('BROADCAST_FUNDING');await expect(p.locator('#funding-prepare')).toBeDisabled();await p.getByRole('button',{name:'Stop foreground monitoring of both chains',exact:true}).click();await expect(p.locator('#wallet-watch-status')).toContainText('Stopped');await p.getByRole('button',{name:'Lock wallet',exact:true}).click();for(const asset of ['bitcoin','purity'])await expect(p.locator('#funding-'+asset+'-address')).toBeEmpty();}
+ await f.pages.taker.close();
+});

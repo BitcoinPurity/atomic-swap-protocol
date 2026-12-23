@@ -1,0 +1,41 @@
+# Browser cancellation inventory preparation and approval
+
+REQ-006 / TASK-009. Experimental regtest only. This is a separate positive-evidence path for CancelConfirmed, extending the existing [maker inventory record](browser-inventory-resolution.md). It MUST NOT be confused with paired redeem/refund preparation or [unreleased abort](browser-unreleased-inventory.md). Pure preparation, ownership proof and read-only consent MUST retain all six false action flags. Actual protected inventory persistence remains a separate required gate.
+
+## Opaque Native preparation
+
+`BrowserCancellationReview.inventory_resolution_request(ledger_json, binding_json, now_utc)` MUST require a live opaque cancellation review with verified supplied-record history. It MUST use the original strict Context and actual confirmed candidate/input conflict authenticated by [the cancellation verifier](browser-cancellation-review.md). Raw JSON assertions, unknown history or the mere absence of original funding MUST NOT construct a request.
+
+The maker ledger MUST validate its complete historical predecessor and contain the exact ORDER/TAKE/ACCEPT of the review. The local actor MUST be that maker; its role MUST select the correct own leg/profile from the signed settlement. The three recovery keys MUST be derived from that same Context. This interface validates caller-supplied binding counters/digests/nonce under the existing six-field contract; it does not prove a caller is a fenced writer or prove complete journal source authentication.
+
+The request MUST retain the existing inventory body/domain/record shape, with resolution=CancelConfirmed and review equal to the complete current Native cancellation assessment. Maker identity plus both chain branch signatures MUST cover the same Purity/BrowserInventoryResolution/v1 tagged JCS body digest. The public body MUST contain no private keys, secret, transaction bytes or journal plaintext. All six action flags MUST remain false. Deadline MUST be no later than issue UTC + 30 seconds and the original Native expiry.
+
+Before request or preparation, Native MUST re-evaluate CancellationPolicy at the current UTC interval, including clock uncertainty and original observation age, even when the opaque handle's simpler freshness check still passes. Root checked_at_utc and utc_lower/utc_upper MUST reflect that current interval; expiry MUST NOT renew on an existing handle. The generic public summary API retains its original capture semantics.
+
+`prepare_inventory_resolution(ledger_json, record_json, now_utc)` MUST require a current live opaque review, the complete original Context, exact chain/outpoint/cancellation/risk/history commitments and a valid three-key signed record. It MUST reject changed predecessors, foreign makers, invalid signatures, unsupported fields, expiry or changed evidence. The original record deadline MUST remain binding even if a newly sampled opaque handle expires later. UTC evaluation fields may advance. Cancellation observed_at_utc may advance after a fresh read at the same path, but MUST NOT move backward; all non-time commitments MUST remain exact. Existing paired reviews retain their own per-leg timestamp rules.
+
+Preparation MUST return only a derived ledger and duplicate marker with all six permissions false. An identical already-applied record MAY replay idempotently under a valid current review. It MUST NOT write storage, sign, publish, broadcast or grant inventory authority.
+
+## Historical local record
+
+Historical replay MUST recognize this cancellation review discriminant separately from paired and unreleased formats. It MUST enforce its exact field set, maker/context/accept/own-leg/profile identity, canonical hashes/counts, nonempty unique non-null input conflicts, current-policy declaration and verified history scope/digest. Cancel height MUST be positive and no greater than tip height; confirmation count MUST equal tip height minus cancel height plus one. Verified reorg floor MUST not exceed declared depth; unanchored observations MUST have a positive floor. Policy and evidence MUST pass the existing cancellation risk evaluator at the signed interval. Unknown or mismatched fields MUST fail even if the maker re-signs them.
+
+Ledger replay MUST retain exact predecessor accounting, body/domain digest, all three signatures and original historical validity under the existing Resolution entry rules. CancelConfirmed releases only the original fill reservation and MUST preserve remaining amount and prior order closure status. Historical signatures attest the maker's earlier local decision; replay MUST NOT claim current chain validity, source completeness, global finality, ownership fencing or anti-rollback. These records MUST remain local and MUST NOT become public fills or receipts.
+
+## Independent read-only approval
+
+`prepareBrowserCancellationInventoryApprovalSession(writer, order_reader, verifier, options)` MUST derive Context, maker actor, complete snapshot digest, actual supplied-reader revisions/epoch and complete maker predecessor. Its maker reader MUST declare a strict warm flag and no funds authority. These reader checks MUST NOT be advertised as genuine protected-owner authentication.
+
+Options MUST capture both backend references, exact candidate context, location, policy, proof/consent callbacks and clock before awaits; location/policy MUST be cloned. A fresh CSPRNG nonce MUST bind the unsigned body. The producer MUST derive [the complete journal cancellation source](browser-journal-cancellation-review.md) and re-run its current chain and supplied-history proof before forming the unsigned request. Callers MUST NOT choose a reduced history.
+
+One original UTC/monotonic 30-second scope MUST cover all reads, hashing, ownership proof, consent, revalidation and retained-session operations. Full snapshot/revision/epoch, complete maker reader, clock rewind and signed deadline MUST remain checked before/after every stage. The entire operation, including non-cooperating initial reads and callbacks, MUST race cancellation/timeout. Invalid initial UTC or callback contracts MUST reject without leaving an unhandled scope rejection. A retained revalidate() MUST also race scope cancellation; close() MUST reject pending revalidation and prevent late work from acquiring authority.
+
+The three-key proof provider and independent consent MUST run outside the borrowed Native review callback, using the existing complete immutable ownership/approval request shapes. Invalid proof MUST prevent consent. Consent MUST be a strict boolean; false returns null and any other type MUST fail. After proof, before consent and after consent, the producer MUST rederive the same complete source and obtain a fresh Native preparation. A later time-scoped catalogue digest is not a replacement for the original signed source commitment: full snapshot/history/evidence equality MUST remain checked.
+
+After consent, the exact prepared ledger MUST be frozen. Retained revalidation MUST preserve that ledger, including the original chosen Resolution timestamp, and reject every other difference. The returned session/evidence MUST remain read-only, with no journal writes and no transaction/source/secret uploads. `prepareBrowserCancellationInventoryApproval` MUST return evidence only and immediately close its session.
+
+## Protected runtime entry and remaining gate
+
+The approval producer retains one original source and invokes [Native snapshot/source binding](browser-native-cancellation-source.md) through every journal review before request/preparation. Native independently projects and pins history. The experimental [held-owner protected entry](browser-cancellation-inventory-commit.md) reuses this producer and the shared strict paired transaction; the standalone producer APIs remain read-only.
+
+Full protected Native semantic integration, original late-funding monitoring, after-release reorg handling and actual Core cancellation lifecycle acceptance MUST precede real-funds CancelConfirmed release. Local model-chain tests of genuine held ownership and exact paired persistence do not satisfy those separate requirements. Cold import MUST remain quarantined. No read-only evidence or manually installed signed ledger may be used to claim that gate is complete. Phase 7–9 and mainnet remain unapproved.

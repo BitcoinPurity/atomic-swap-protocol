@@ -1,0 +1,15 @@
+# Positive split evidence (draft)
+
+Own funding signer MUST validate isolation; peer full ancestry is optional application policy. Never infer isolation from RPC null, address prefix, genesis, wallet label or a remote split=true.
+
+Coinbase route: intended-chain inclusion above activation height; ancestry anchored to fixed activation block; opposite chain same-height authenticated block with DIFFERENT coinbase txid; both blocks at configured risk depth; BIP34 active for both; mature coinbase (spendHeight-rootHeight>=100); verified descendant path includes at least one such input consumed by funding. Same-height DIFFERENT coinbase proof and depth are jointly mandatory: identical empty-block coinbase can exist in both forks; txid does not commit parent block hash.
+
+Use roots old enough that both chains are past their risk depth. If opposite chain not yet there, reject that root; do not weaken to absence queries. Equivalent route is authenticated risk-confirmed conflicting spend on opposite chain for shared ancestor output, plus intended-chain valid spend path. Verify conflict consumes identical outpoint, not a lookalike address/amount.
+
+Evidence bundle includes raw transactions, block hash/height for each path transaction, Merkle proof or full block, chain header/anchor data and claimed graph edges. Verify identities, inclusion, signatures/values as supported by validator model, continuous outpoint consumption and risk depth. Descendant isolation is conditional on root history, not new consensus replay protection. Reorg or unavailable required history invalidates evidence and pauses new actions. Backend must distinguish txindex, block-hint and raw-block capability. An independent implementation's proof-validation trust model is part of its security declaration.
+
+## Public Signet coinbase lineage
+
+The reference verifier uses two already authenticated and fresh public Signet paths. The root height MUST be above 327022 and reach both configured confirmation depths. Its coinbase transaction MUST have a different txid from the authenticated opposite coinbase at that height. The intended path MUST permit the original coinbase to mature by the next candidate block. If the proof follows a spend, the first spend MUST be included at least 100 heights after the root.
+
+Proof groups are in ascending block-height order. A proof can contain at most 128 ancestry blocks and 1024 spends, with a 16,000,000-byte total for the raw blocks including both roots. Within each block the listed spends MUST occur in transaction order. Each spend MUST consume the exact previous outpoint once and identify an existing next output. The final outpoint MUST equal the requested input. The verifier authenticates the full blocks and checks output values and linkage under the header-and-commitment model. It returns evidence bound to both tip hashes and the final output's creation block. Script execution, current spend status, cross-chain conflict evidence and funding authorization require separate checks.

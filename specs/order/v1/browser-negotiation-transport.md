@@ -1,0 +1,47 @@
+# Durable browser TAKE / ACCEPT transport (experimental v1)
+
+REQ-003 / REQ-006 / TASK-009. This extends the local [maker ledger](browser-maker-ledger.md), [taker intent](browser-taker-intent.md) and [PRIVATE negotiation](browser-private-negotiation.md) adapters. It does not modify wire v1, release inventory, declare acceptance by a peer or authorize settlement. Mainnet remains disabled.
+
+## Native binding
+
+`check_browser_maker_private_action(ledger_json,action_id,now_utc)` MUST replay all committed history, select only the exact stored ACCEPT and validate its current ORDER/TAKE/settlement/reservation. It returns the original `inner_json`, pinned `context_json`, exact `action_id`, and false funds/secret permissions. An unrelated expired ACCEPT MUST NOT suppress another current action. Cancellation never deletes an accepted obligation; an existing ACCEPT may still be sent while its signed context and reservation remain current. No uncommitted proposal, TAKE, READY or other action is selectable by this API.
+
+`validate_browser_negotiation_attempt(context_json,inner_json,outer_json,now_utc)` MUST share the same outbound author/role/reference/amount/key/settlement checks as `seal_browser_order_message`. Only exact frozen taker TAKE or linked maker ACCEPT/REJECT is valid. Current signatures and deadlines are required. PRIVATE author/network/created/expiry MUST equal inner values; recipient mailbox/key ID MUST equal the signed counterparty contact. Output binds `action_id=inner.event_id+":"+inner.message_type`, `event_id=outer.event_id`, `request_id=outer.nonce`, and false funds/secret permissions.
+
+This public validator cannot prove opaque ciphertext decrypts to the given inner without the recipient key. The product publisher MUST obtain the outer directly from local `seal_browser_order_message` on the current selected inner. Historical storage authenticates that locally produced association, and rechecks public signatures/bindings. It MUST NOT treat arbitrary relay-supplied outer/inner pairs as production send evidence. Identity signing keys remain local and MUST NOT be wallet keys or swap secrets.
+
+## Encrypted storage extension
+
+Existing native document formats and sealed record/AAD/DB versions remain unchanged. With no transport attempts, encrypted plaintext MAY remain the original validated native document. Once an attempt exists, plaintext MUST be the exact JSON.stringify encoding of an object with exactly `format="purity-browser-negotiation-storage-v1",document_json,attempts`. The native document is separately strictly validated. Noncanonical wrapper encodings, duplicates/unknown fields, wrong native document ID and unsupported formats MUST fail. Legacy native documents open with an empty transport history and no additional authority.
+
+`attempts` MUST be append-only, at most 128 entries; existing browser byte/revision bounds apply to the whole encrypted plaintext and MUST fail without pruning obligations. Each entry is exactly `action_id,request_id,relay_url,outer_json,started_at_utc,delivery`. The exact original outer MUST be retained. Request is unique canonical 32-byte lowercase hex equal to PRIVATE nonce. Relay URL MUST equal the checked WSS/loopback-WS endpoint. Started UTC MUST be canonical u64, nondecreasing across attempts, no earlier than the committed native action and no later than current UTC.
+
+`delivery` is null until an observation is recorded, or exactly `{ack_json,observed_at_utc}`. Null ack denotes unknown delivery; non-null ack is the exact raw validated relay ACK (<=8192 UTF-8 bytes), whose request/event IDs MUST match that attempt. Observation UTC MUST be at or after attempt start and no later than validation UTC. A delivery is written once and not overwritten. Accepted/rejected is derived from the ACK, never a claim of completed trade or counterparty acceptance. A null delivery also means unresolved/possibly sent, never proof of nonpublication.
+
+History MUST be revalidated at each attempt's initial UTC against exact committed actions, not by renewing their current permission. Later ACCEPT entries, responses, expiry or cancellation MUST preserve transport history. Maker inventory and signed documents MUST remain unchanged by transport attempts/ACKs. `read` additionally returns `transport` to local application code; it MUST NOT log/publish raw private documents. Taker replies MUST retain previous transport evidence when committing a response. The current TAKE gate MUST refuse new sends after any reply or conflict.
+
+## Scoped sender and publisher
+
+Both journals expose `withPrivateSender(action_id,job)`. Fresh owner, exact encrypted predecessor and current native action MUST be checked before entering. The existing per-document exclusive Web Lock is held through the bounded sender job. It does not own a separate swap journal or suspend its chain watcher. Cold open MUST refuse sender entry. Entered crypto/storage operations MUST drain; escaped callbacks MUST fail after the scope ends.
+
+The scoped port offers current `view`, derived `previous`, durable `attempt`, one `transmit`, and `complete`. Only an attempt newly created in that live scope MAY be transmitted; the same attempt MUST NOT be transmitted twice, even if the send callback throws. A subsequent scope MUST create a fresh attempt rather than replay an old outer. Transmit MUST refresh the exact sealed predecessor, revalidate current context and the original stored outer, run caller cancellation/deadline checks, then invoke a synchronous send callback once. These APIs do not grant subsequent cached transport/funds permission.
+
+`BrowserNegotiationPublisher.publish(action_id,identity_key,relay_url,{republish,signal})` supports durable TAKE and ACCEPT only in this version. It MUST generate nonce/entropy/aux from browser CSPRNG; use locally verified current inner; validate HELLO/WELCOME and require mailbox capability and sufficient advertised frame budget. Attempt MUST be encrypted and strict-CAS committed before PUBLISH. Current native context/cancellation/clock/deadline and storage ownership MUST be rechecked immediately before send. Timeout is a monotonic 1..10000ms budget covering lock wait/preparation/storage/network; UTC MUST remain nondecreasing.
+
+Only an exact native-validated ACK after sending may produce accepted/rejected delivery. Wrong IDs, duplicate fields, malformed/control errors, connection loss, timeout or cancellation MUST retain conservative unknown/unresolved history. A bounded operation MUST drain pending handlers before releasing the journal scope. A completed write followed by close/cancellation may cause local failure while preserving the committed attempt; cold readers MUST NOT assume the write failed. Delivery recording may occur after negotiation expiry because it is historical, but MUST require the live owner and never revive current action permission.
+
+Without explicit `republish=true`, an action with accepted history returns `already_acknowledged` without connecting; any other previous attempt returns `retry_requires_consent`. Explicit republish MUST create a new outer nonce/request/entropy for the same exact inner and may use another compatible relay. Acknowledgement is relay-local storage feedback only. It never releases reservation, starts READY, records settlement or trusts the relay as a matcher.
+
+## Required verification / remaining gates
+
+Compiled WASM MUST test four roles, exact committed selection, wrong references/recipient/author/expiry and unrelated historical expiry. Actual Chrome MUST cover TAKE/ACCEPT in all four roles through two Rust relays with independent HPKE verification; authentic TAKE intake -> explicit maker choice -> durable ACCEPT -> durable taker reply; subsequent partial acceptance retaining old send history; wrong/rejected/duplicate ACK, dropped connection, missing mailbox capability, write abort, expiry/close/cancellation boundaries, cross-scope replay and entered/escaped callback draining. Cold history MUST remain readable without resending. Fixture/controlled relay faults are separate from actual Rust relay acceptance.
+
+Durable maker REJECT, negotiation-to-swap linkage, chain-proved inventory resolution, first secret exposure/full browser redeem, external encrypted backup/anti-rollback reactivation, normal HTTPS/WSS/disappearance and the complete Phase 7 gate remain pending. None of these checks proves a full browser swap.
+
+## Shared READY mailbox integration
+
+The existing [private READY receiver](../../relay/v1/browser-private-receiver.md) now authenticates before demultiplexing safe negotiation copies. The strict typed READY opener is unchanged: conflicting current replies and swap controls are not silently ignored. This is required when the durable publisher and READY watcher share signed contacts. Tests MUST reproduce TAKE followed by READY with the same signed context and UTC, without changing clocks or weakening signature/expiry checks.
+
+## Protected wallet REJECT extension
+
+The wallet rejection adapter MAY use this transport with an existing Native-verified REJECT action. NegotiationStorage action syntax includes `REJECT` alongside `TAKE` and `ACCEPT`; endpoint, exact inner/outer identity, current context, historical time and ACK binding rules are unchanged. This does not make the existing maker ACCEPT ledger an authority to cancel a trade. See [wallet rejection transport](../../local-wallet/reject-transport-ui-v1.md) for the independent consent and stored rejection source requirements.

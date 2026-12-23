@@ -1,0 +1,10 @@
+{
+  "revision": "draft-v3",
+  "phase": "1-9 experimental development",
+  "frozen": true,
+  "mainnet_enabled": false,
+  "approval": "User approved Phase 0 review on 2026-09-22 in this task",
+  "runtime_implemented": true,
+  "runtime_status": "Partial experimental implementations; not a complete trading application; mainnet disabled",
+  "freeze_baseline_commit": "c85fd59"
+}

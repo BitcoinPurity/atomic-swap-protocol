@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-C1QbDK27UHuY29sZxaUOMunxn4wSteDXxBcW7eOrbng='; style-src 'self'; connect-src 'self' wss: https: ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <script type="importmap">{"imports":{"./dist/signet-market-ui.js":"./dist/signet-market-ui.js?demo-funding-depth=1","./dist/signet-wallet-vault.js":"./dist/signet-wallet-vault.js?demo-funding-depth=1","./dist/signet-ready-ui.js":"./dist/signet-ready-ui.js?watch-resume-reason=1","./dist/signet-demo-ui.js":"./dist/signet-demo-ui.js?demo-notice-expiry=1","./dist/signet-reader.js":"./dist/signet-reader.js?demo-mempool-redeem=1","./dist/signet-funding-ui.js":"./dist/signet-funding-ui.js?demo-funding=1","./dist/wallet-funding-transport-dialog.js":"./dist/wallet-funding-transport-dialog.js?demo-order=1","./dist/signet-observation-ui.js":"./dist/signet-observation-ui.js?demo-tip-retry=1","./dist/signet-electrum.js":"./dist/signet-electrum.js?demo-tip-retry=1","./dist/signet-demo-state.js":"./dist/signet-demo-state.js?demo-funding-depth=1","./dist/signet-ready-signing-intent.js":"./dist/signet-ready-signing-intent.js?demo-window=120m","./dist/signet-wallet-ui.js":"./dist/signet-wallet-ui.js?demo-funding-depth=1"}}</script>
+  <title>BTC1 / BTC trading and recovery</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <nav aria-label="Page navigation"><a href="index.html">Protocol lab</a> <a href="trading.html?demo=maker">Live demo</a></nav>
+    <span class="tag">BTC1 / BTC · REGTEST</span>
+    <h1>BTC1 / BTC trading and recovery</h1>
+    <p>Connect to services you choose. The trading parties agree on each order and retain control of their own funds.</p>
+  </header>
+  <main>
+    <section id="signet-demo" aria-labelledby="signet-demo-heading" hidden>
+      <div class="demo-header">
+        <div class="demo-intro">
+          <h1 id="signet-demo-heading">BTC1 ↔ BTC live swap</h1>
+          <p><strong id="signet-demo-role"></strong> <span>Test coins on two Signets</span></p>
+        </div>
+        <div class="demo-connection">
+          <p id="signet-demo-chain-status" role="status"></p>
+          <button id="signet-demo-chain-retry" type="button" hidden>Retry connection</button>
+        </div>
+      </div>
+      <div class="demo-layout">
+        <aside class="demo-sidebar">
+          <nav class="demo-tools" aria-label="Demo navigation">
+            <button id="signet-demo-wallet" type="button">Wallet</button>
+            <button id="signet-demo-market" type="button">Orders</button>
+            <button id="signet-demo-ready" type="button">Prepare</button>
+            <button id="signet-demo-funding" type="button">Fund</button>
+            <button id="signet-demo-redeem" type="button">Redeem</button>
+            <button id="signet-demo-refund" type="button">Refund</button>
+            <button id="signet-demo-progress" type="button">Progress</button>
+          </nav>
+          <a class="demo-workbench-link" href="trading.html">Full trading workbench</a>
+        </aside>
+        <div class="demo-main">
+          <div class="demo-current">
+            <p class="demo-quote">0.00005 BTC1 <span>for</span> 7,500 sats</p>
+            <h2 id="signet-demo-stage" tabindex="-1">Prepare both wallets</h2>
+            <p id="signet-demo-status" role="status"></p>
+            <p id="signet-demo-operation" role="status"></p>
+            <dl id="signet-demo-confirmations"></dl>
+            <p id="signet-demo-countdown"></p>
+            <ul id="signet-demo-transactions" hidden></ul>
+            <div class="actions demo-stage-actions">
+              <button id="signet-demo-next" type="button" hidden>Continue to next step</button>
+              <button id="signet-demo-observe" type="button" hidden>Refresh chain progress</button>
+              <button id="signet-demo-verify" type="button" hidden>Verify both redemptions</button>
+              <button id="signet-demo-share" type="button" hidden>Copy invite link</button>
+            </div>
+            <div id="signet-demo-invite-box" hidden>
+              <label for="signet-demo-invite">Invite link</label>
+              <input id="signet-demo-invite" type="url" readonly>
+            </div>
+          </div>
+          <div id="signet-demo-workspace"></div>
+          <ol id="signet-demo-steps" aria-label="Swap steps" hidden></ol>
+        </div>
+      </div>
+    </section>
+    <p class="notice">The standard trading panel is for <span>local testing (regtest) only</span>. The public Signet wallet supports test-coin swaps and refunds.</p>
+    <p>Keep this page in the foreground and retain the encrypted recovery file. Closing the page or putting the system to sleep stops monitoring.</p>
+    <p>Refunds become available when the on-chain timelock matures. Once the secret reaches the network, the other party may learn it even if a reorganization removes the transaction.</p>
+    <div id="setup-status" role="status" aria-label="Public settings status" aria-live="off"><div id="setup-announcement" aria-live="polite" aria-atomic="true">Loading public settings…</div></div>
+    <section aria-labelledby="settings-heading">
+      <h2 id="settings-heading">Public connection settings</h2>
+      <p>Choose at least two relays and one data endpoint per chain. Remote services must use HTTPS or WSS. Endpoint URLs must omit credentials.</p>
+      <p>The chain profile verifies the network identity of the selected Electrum service.</p>
+      <form id="trading-settings">
+        <label for="trading-relays">Relay URLs (one per line)</label>
+        <textarea id="trading-relays" rows="3" maxlength="16384" spellcheck="false" required></textarea>
+        <label for="bitcoin-chain">Bitcoin Core chain data URL</label>
+        <input id="bitcoin-chain" type="url" maxlength="2048" spellcheck="false" required />
+        <label for="purity-chain">Bitcoin Purity chain data URL</label>
+        <input id="purity-chain" type="url" maxlength="2048" spellcheck="false" required />
+        <label for="bitcoin-profile">Bitcoin Core chain profile</label>
+        <input id="bitcoin-profile" pattern="[0-9a-f]{64}" maxlength="64" spellcheck="false" required />
+        <label for="purity-profile">Bitcoin Purity chain profile</label>
+        <input id="purity-profile" pattern="[0-9a-f]{64}" maxlength="64" spellcheck="false" required />
+        <button type="submit">Save public settings</button>
+      </form>
+      <p>Only public connection settings are stored here. Leave private keys, passwords, and service credentials out of these fields. </p>
+    </section>
+    <details id="signet-observation-panel">
+      <summary>Public Signet chain monitoring</summary>
+      <form id="signet-observation-settings">
+        <label for="signet-bitcoin-endpoints">Bitcoin Core Signet endpoints (one per line)</label>
+        <textarea id="signet-bitcoin-endpoints" rows="2" maxlength="8196" spellcheck="false" required></textarea>
+        <label for="signet-purity-endpoints">Bitcoin Purity Signet endpoints (one per line)</label>
+        <textarea id="signet-purity-endpoints" rows="2" maxlength="8196" spellcheck="false" required></textarea>
+        <label for="signet-max-tip-age">Maximum chain tip MTP age (seconds)</label>
+        <input id="signet-max-tip-age" inputmode="numeric" maxlength="5" value="7200" required />
+        <button type="submit">Save Signet monitoring settings</button>
+        <button id="signet-public-electrum" type="button">Use Electrum for both chains</button>
+      </form>
+      <p>Use the configured Electrum sources for both chains and set how old the chain tips may be by median time past. </p>
+      <div class="actions">
+        <button id="signet-observation-verify" type="button" disabled>Verify both Signet chain tips</button>
+        <button id="signet-observation-cancel" type="button" disabled>Cancel Signet query</button>
+      </div>
+      <p id="signet-observation-status" role="status" aria-label="Signet observation status" aria-live="polite">Save the public endpoints to query both chains manually. </p>
+      <dl>
+        <dt>Verified Bitcoin Core Signet chain tip</dt><dd id="signet-bitcoin-tip"></dd>
+        <dt>Verified Bitcoin Purity Signet chain tip</dt><dd id="signet-purity-tip"></dd>
+      </dl>
+    </details>
+    <details id="signet-wallet-panel">
+      <summary>Public Signet wallet</summary>
+      <div id="signet-wallet-setup">
+      <p>This wallet uses separate encrypted storage for Signet. Both chains use addresses starting with tb1. Check which chain you are using. </p>
+      <label for="signet-wallet-select">Local Signet Wallet</label>
+      <select id="signet-wallet-select"><option value="">Select Local Signet Wallet</option></select>
+      <label for="signet-wallet-key">Signet Unlock Key</label>
+      <input id="signet-wallet-key" type="password" maxlength="64" autocomplete="off" spellcheck="false">
+      <label for="signet-wallet-backup-key">Signet Backup Key</label>
+      <input id="signet-wallet-backup-key" type="password" maxlength="64" autocomplete="off" spellcheck="false">
+      <p>Each key is 32 random bytes encoded as 64 lowercase hex characters. Store the keys and encrypted backups separately, outside the browser. </p>
+      <div class="actions">
+        <button id="signet-wallet-generate-key" type="button">Generate Signet Unlock Key</button>
+        <button id="signet-wallet-generate-backup" type="button">Generate Signet Backup Key</button>
+      </div>
+      <label><input id="signet-wallet-retained" type="checkbox"> I have stored these Signet keys separately</label>
+      <div class="actions">
+        <button id="signet-wallet-create" type="button" disabled>Create Signet Wallet</button>
+        <button id="signet-wallet-open" type="button" disabled>Unlock Signet Wallet</button>
+        <button id="signet-wallet-lock" type="button" disabled>Lock Signet Wallet</button>
+        <button id="signet-wallet-export" type="button" disabled>Download Signet Encrypted Backup</button>
+        <button id="signet-wallet-export-recovery" type="button" disabled>Download Signet trade recovery bundle</button>
+      </div>
+      <label for="signet-wallet-file">Encrypted Signet backup file</label>
+      <input id="signet-wallet-file" type="file" accept="application/json,.json">
+      <p>The seed backup restores the original wallet identity on both chains. To restore it, enter the backup key and the destination wallet’s unlock key. </p>
+      <button id="signet-wallet-restore" type="button" disabled>Restore Signet Wallet</button>
+      <label for="signet-wallet-recovery-file">Signet trade recovery bundle</label>
+      <input id="signet-wallet-recovery-file" type="file" accept="application/json,.json">
+      <p>The trade recovery bundle contains an encrypted seed and trade journals. Restore it as a read-only copy in the destination browser to review the original candidates and submission history. </p>
+      <button id="signet-wallet-restore-recovery" type="button" disabled>Restore Signet transaction log</button>
+      <p id="signet-wallet-status" role="status" aria-label="Signet Wallet Status" aria-live="polite" tabindex="-1">Signet Wallet Locked. </p>
+      <dl>
+        <dt>Bitcoin Core Signet wallet address</dt><dd id="signet-wallet-bitcoin-address"></dd>
+        <dt>Bitcoin Purity Signet Wallet Address</dt><dd id="signet-wallet-purity-address"></dd>
+      </dl>
+      </div>
+      <section id="signet-market-panel" aria-labelledby="signet-market-heading"></section>
+      <section id="signet-ready-panel" aria-labelledby="signet-ready-heading"></section>
+      <section id="signet-funding-panel" aria-labelledby="signet-funding-heading"></section>
+      <section id="signet-terminal-panel" aria-labelledby="signet-terminal-heading"></section>
+      <section id="signet-cancel-panel" aria-labelledby="signet-cancel-heading"></section>
+      <section id="signet-receipt-panel" aria-labelledby="signet-receipt-heading"></section>
+      <div id="signet-wallet-scan-controls">
+      <div id="signet-wallet-scan-range">
+      <label for="signet-wallet-bitcoin-start">Bitcoin Core Signet Scan Start Height</label>
+      <input id="signet-wallet-bitcoin-start" inputmode="numeric" maxlength="10" value="327022" required>
+      <label for="signet-wallet-purity-start">Bitcoin Purity Signet Scan Start Height</label>
+      <input id="signet-wallet-purity-start" inputmode="numeric" maxlength="10" value="327022" required>
+      <p>Scans cover outputs created at or after each start height. The chain service sees the requested heights. Wallet scripts are matched locally. </p>
+      </div>
+      <div class="actions">
+        <button id="signet-wallet-scan" type="button" disabled>Scan Signet Wallet</button>
+        <button id="signet-wallet-stop" type="button" disabled>Stop Signet Wallet Scan</button>
+      </div>
+      <p id="signet-wallet-scan-status" role="status" aria-label="Signet Wallet Scan Status" aria-live="polite"></p>
+      <dl>
+        <dt>Bitcoin Core Signet scan results</dt><dd id="signet-wallet-bitcoin-scan"></dd>
+        <dt>Bitcoin Purity Signet Scan Results</dt><dd id="signet-wallet-purity-scan"></dd>
+      </dl>
+      <ul id="signet-wallet-bitcoin-outputs" aria-label="Bitcoin Core Signet matching outputs"></ul>
+      <ul id="signet-wallet-purity-outputs" aria-label="Bitcoin Purity Signet matching outputs"></ul>
+      </div>
+      <section aria-labelledby="signet-wallet-refund-heading">
+        <h2 id="signet-wallet-refund-heading">Signet Refund</h2>
+        <p>Refunds apply to swaps with a funding transaction this wallet has signed and recorded. Verify the original funding block height. Enter all amounts in the chain’s smallest unit. </p>
+        <button id="signet-wallet-refund-list" type="button" disabled>Read Signet Refund Transactions</button>
+        <label for="signet-wallet-refund-trade">Signet Refund Transactions</label>
+        <select id="signet-wallet-refund-trade" disabled><option value="">Select original swap</option></select>
+        <label for="signet-wallet-refund-mode">Signet refund mode</label>
+        <select id="signet-wallet-refund-mode" disabled><option value="ordinary">Ordinary refund</option><option value="replacement">Fee replacement</option></select>
+        <p>Ordinary refunds and fee replacements each require their own read and approval steps. Read the records again after changing modes. </p>
+        <label for="signet-wallet-refund-height">Original funding block height</label>
+        <input id="signet-wallet-refund-height" inputmode="numeric" maxlength="10" disabled>
+        <label for="signet-wallet-refund-fee">Refund fee</label>
+        <input id="signet-wallet-refund-fee" inputmode="numeric" maxlength="16" disabled>
+        <label for="signet-wallet-refund-cap">Maximum refund fee</label>
+        <input id="signet-wallet-refund-cap" inputmode="numeric" maxlength="16" disabled>
+        <label for="signet-wallet-refund-minimum">Minimum net refund</label>
+        <input id="signet-wallet-refund-minimum" inputmode="numeric" maxlength="16" disabled>
+        <div id="signet-wallet-refund-increment-group" hidden>
+          <label for="signet-wallet-refund-increment">Minimum fee increase for replacement</label>
+          <input id="signet-wallet-refund-increment" inputmode="numeric" maxlength="16" disabled>
+        </div>
+        <label for="signet-wallet-refund-endpoint">Refund preflight endpoint (use a saved endpoint for this chain)</label>
+        <input id="signet-wallet-refund-endpoint" type="url" maxlength="2048" spellcheck="false" disabled>
+        <label for="signet-wallet-refund-blocks">Refund fee estimate target (blocks)</label>
+        <input id="signet-wallet-refund-blocks" inputmode="numeric" maxlength="4" value="6" disabled>
+        <div class="actions">
+          <button id="signet-wallet-refund-read" type="button" disabled>Read Signet Refund Record</button>
+          <button id="signet-wallet-refund-sign" type="button" disabled>Sign Signet Refund</button>
+          <button id="signet-wallet-refund-preflight" type="button" disabled>Preflight Signet Refund</button>
+        </div>
+        <label for="signet-wallet-refund-preflight-id">Successful refund preflights</label>
+        <select id="signet-wallet-refund-preflight-id" disabled><option value="">Select a successful preflight</option></select>
+        <label id="signet-wallet-refund-attempt-label" for="signet-wallet-refund-attempt">Refund broadcast attempt pending reconciliation</label>
+        <select id="signet-wallet-refund-attempt" disabled><option value="">Check on-chain outcome only</option></select>
+        <div class="actions">
+          <button id="signet-wallet-refund-broadcast" type="button" disabled>Broadcast Signet Refund</button>
+          <button id="signet-wallet-refund-reconcile" type="button" disabled>Reconcile Signet Refund</button>
+          <button id="signet-wallet-refund-retry-preflight" type="button" disabled>Preflight Signet Refund Retry</button>
+          <button id="signet-wallet-refund-retry-broadcast" type="button" disabled>Broadcast Signet Refund Retry</button>
+        </div>
+        <fieldset id="signet-wallet-refund-manual-group" hidden>
+          <legend>Single manual continuation after pause</legend>
+          <label><input id="signet-wallet-refund-manual-choice" type="checkbox" disabled> Review of the post-suspension re-election of candidates</label>
+          <p>Select this option only for review. Original suspension of factual reservation; Each time a risk must be approved before an independent pre-screening or broadcast is authorized. Do not sign new transactions or enable normal sending. Please fill in the door limits as per the risk of this chain. No security confirmation is foreseen. </p>
+          <label for="signet-wallet-refund-manual-confirmations">Manual continuation of minimum funding recognition</label>
+          <input id="signet-wallet-refund-manual-confirmations" inputmode="numeric" maxlength="10" disabled>
+          <label for="signet-wallet-refund-manual-work">Manual continuation of minimum cumulative chain work (decimal)</label>
+          <input id="signet-wallet-refund-manual-work" inputmode="numeric" maxlength="78" disabled>
+          <label for="signet-wallet-refund-manual-age">Maximum time limit for manual continuous observation (sec, 1 – 30)</label>
+          <input id="signet-wallet-refund-manual-age" inputmode="numeric" maxlength="2" disabled>
+          <div class="actions">
+            <button id="signet-wallet-refund-manual-preflight" type="button" disabled>Manual Preflight Signet Refund Replacement Retry</button>
+            <button id="signet-wallet-refund-manual-broadcast" type="button" disabled>Manual Broadcast Signet Refund Replacement Retry</button>
+          </div>
+          <p>Select and verify the latest broadcast first. Current spent, unverified sources, confirmed blocks or anchors that are still in the current chain were damaged and cannot be covered by artificial consent; General refunds suspended and confidential exchange not to be processed from this entry. </p>
+        </fieldset>
+        <p id="signet-wallet-refund-status" role="status" aria-label="Signet Refund Status" aria-live="polite"></p>
+        <p id="signet-wallet-refund-candidate"></p>
+        <p id="signet-wallet-refund-observation"></p>
+        <p id="signet-wallet-refund-pause" aria-live="polite"></p>
+        <ul id="signet-wallet-refund-lineage" aria-label="Signet Refund Substitute Spectrometry" hidden></ul>
+        <ul id="signet-wallet-refund-history" aria-label="Signet Refunds Try History"></ul>
+      </section>
+      <section aria-labelledby="signet-wallet-redeem-heading">
+        <h2 id="signet-wallet-redeem-heading">Signet redemption</h2>
+        <p>The smallest unit of the exchange chain between costs and net usage. Wallet checking signed transactions. Broadcast requires independent approval. </p>
+        <button id="signet-wallet-redeem-list" type="button" disabled>Read Signet Exchange Transactions</button>
+        <label for="signet-wallet-redeem-trade">Signet Exchange Transactions</label>
+        <select id="signet-wallet-redeem-trade" disabled><option value="">Select original swap</option></select>
+        <p id="signet-wallet-redeem-role-note"></p>
+        <label for="signet-wallet-redeem-fee">Exchange costs</label>
+        <input id="signet-wallet-redeem-fee" inputmode="numeric" maxlength="16" disabled>
+        <label for="signet-wallet-redeem-cap">Maximum exchange cost</label>
+        <input id="signet-wallet-redeem-cap" inputmode="numeric" maxlength="16" disabled>
+        <label for="signet-wallet-redeem-minimum">Minimum net exchange rate</label>
+        <input id="signet-wallet-redeem-minimum" inputmode="numeric" maxlength="16" disabled>
+        <div id="signet-wallet-redeem-policy-controls">
+          <label for="signet-wallet-redeem-policy">Double-chain decryption policy JSON</label>
+          <textarea id="signet-wallet-redeem-policy" maxlength="8192" spellcheck="false" disabled></textarea>
+        </div>
+        <label for="signet-wallet-redeem-endpoint">Exchange pre-checking endpoint (must be the source of stored exchange chain)</label>
+        <input id="signet-wallet-redeem-endpoint" type="url" maxlength="2048" spellcheck="false" disabled>
+        <label for="signet-wallet-redeem-blocks">Estimated exchange cost target (number of blocks)</label>
+        <input id="signet-wallet-redeem-blocks" inputmode="numeric" maxlength="4" value="6" disabled>
+        <div class="actions">
+          <button id="signet-wallet-redeem-read" type="button" disabled>Read exchange records</button>
+          <button id="signet-wallet-redeem-sign" type="button" disabled>Sign Signet First Exchange</button>
+          <button id="signet-wallet-redeem-reveal" type="button" disabled>Grant Signet Exposure Borders</button>
+          <button id="signet-wallet-redeem-assemble" type="button" aria-describedby="signet-wallet-redeem-role-note" disabled>Authorized conversion of assembly</button>
+          <button id="signet-wallet-redeem-preflight" type="button" disabled>Preflight Signet First Exchange</button>
+        </div>
+        <label for="signet-wallet-redeem-preflight-id">Exchange pre-checks passed</label>
+        <select id="signet-wallet-redeem-preflight-id" disabled><option value="">Select a successful preflight</option></select>
+        <label for="signet-wallet-redeem-attempt">Exchange disclosure attempts pending reconciliation</label>
+        <select id="signet-wallet-redeem-attempt" disabled><option value="">Check on-chain outcome only</option></select>
+        <div class="actions">
+          <button id="signet-wallet-redeem-broadcast" type="button" disabled>Broadcast Signet First Exchange</button>
+          <button id="signet-wallet-redeem-reconcile" type="button" disabled>Reconcile Signet First Exchange</button>
+        </div>
+        <p id="signet-wallet-redeem-status" role="status" aria-label="Signet converter status" aria-live="polite"></p>
+        <p id="signet-wallet-redeem-candidate"></p>
+        <p id="signet-wallet-redeem-observation"></p>
+        <p id="signet-wallet-redeem-recovery-observation"></p>
+        <ul id="signet-wallet-redeem-history" aria-label="Signet Exchange Disclosure History"></ul>
+      </section>
+    </details>
+    <section aria-labelledby="wallet-heading">
+      <h2 id="wallet-heading">My own local wallet.</h2>
+      <p>Unlock key is random 32 bytes key, not password. Separate key from encrypted backup; This page does not send them to service. </p>
+      <label for="wallet-id">Local wallet</label>
+      <select id="wallet-id"><option value="">Select Local Wallet</option></select>
+      <label for="wallet-key">Wallet unlock key</label>
+      <input id="wallet-key" type="password" maxlength="64" autocomplete="off" spellcheck="false" />
+      <div class="actions">
+        <button id="wallet-generate" type="button">Randomly generate unlock key</button>
+        <button id="wallet-show" type="button">Show key</button>
+      </div>
+      <label><input id="wallet-retained" type="checkbox" /> I have stored the unlock key separately</label>
+      <div class="actions">
+        <button id="wallet-create" type="button" disabled>Create Local Wallet</button>
+        <button id="wallet-unlock" type="button" disabled>Unlock selected wallet</button>
+        <button id="wallet-lock" type="button" disabled>Lock wallet</button>
+        <button id="wallet-backup" type="button" disabled>Export encryption wallet backup</button>
+      </div>
+      <div id="wallet-status" role="status" aria-label="Wallet Status" aria-live="off"><div id="wallet-announcement" aria-live="polite" aria-atomic="true">Wallet locked; Reading list of local wallets. </div></div>
+      <dl>
+        <dt>Bitcoin Core receiver address</dt><dd id="wallet-bitcoin-address"></dd>
+        <dt>Bitcoin Purity response receiver address</dt><dd id="wallet-purity-address"></dd>
+      </dl>
+      <p>The addresses of both test chains start with bcrt and cannot be identified with prefix. Show only local public keys here; Balance and source of funds not yet validated, unlocked, unauthorized transactions. </p>
+      <p>Encrypt Wallet Backup does not have unlocked key, and cannot replace encrypting records for every transaction. Full transaction archive with a separate entry below; There is still a need for separate acceptance of transaction authorization and protection restoration. </p>
+    </section>
+    <section aria-labelledby="backup-restore-heading">
+      <h2 id="backup-restore-heading">Restore workspace and migration backup</h2>
+      <p>Open the recovery backup previously stored on this machine, verify orders and restore quarantine logs. Originals and complete backups are downloaded separately; Recover created transaction logs and then check and install isolated wallet records; Failure to sign, send transactions or release stocks. </p>
+      <label for="backup-restore-key">Independent Backup Key</label><input id="backup-restore-key" type="password" maxlength="64" autocomplete="off" spellcheck="false">
+      <label for="backup-restore-unlock">Backup the corresponding original unlock key</label><input id="backup-restore-unlock" type="password" maxlength="64" autocomplete="off" spellcheck="false">
+      <label for="backup-restore-file">Restore backup file (readable on this machine)</label><input id="backup-restore-file" type="file" accept="application/json,.json">
+      <label for="backup-restore-id">Abstracts of documents held in custody (reopening required, checkable when imported)</label><input id="backup-restore-id" maxlength="64" autocomplete="off" spellcheck="false">
+      <label for="backup-restore-kind">Backup type for cold re-opening (auto-identify after importing files)</label><select id="backup-restore-kind"><option value="workspace">Workspace resumed for the first time</option><option value="lineage">Full backup after migration</option></select>
+      <div class="actions"><button id="backup-restore-import" type="button" disabled>Import and authenticate backup</button><button id="backup-restore-open" type="button" disabled>Cold open saved backup</button><button id="backup-restore-close" type="button">Close backup and clear key</button></div>
+      <div class="actions"><button id="backup-restore-history" type="button" disabled>Review all backup history (read-only)</button></div>
+      <p id="backup-restore-history-summary" role="status" aria-label="Backup history review status" aria-live="polite"></p>
+      <details><summary>View all backup history, to-do and unreviewed records</summary><pre id="backup-restore-history-details" role="region" aria-label="Backup history details for all" tabindex="0"></pre></details>
+      <label for="backup-restore-order">Select the attached single order in the backup</label><select id="backup-restore-order" disabled><option value="">Select the order to restore</option></select>
+      <div class="actions"><button id="backup-restore-review" type="button" disabled>Verify Selected Backup Source</button><button id="backup-restore-migrate" type="button" disabled>Isolation of selected orders</button><button id="backup-restore-cold" type="button" disabled>Reopening the check order team in cold form</button></div>
+      <p>Keep the original record when operation is interrupted. Only if all the targets are missing can we try again in a visible fashion.; Independent check if the entire group is written but records are not saved. Do not automatically clear or try again. </p>
+      <div class="actions"><button id="backup-restore-retry" type="button" disabled>Repetitive retries uncompleted</button><button id="backup-restore-reconcile" type="button" disabled>Independent reconciliation not completed</button></div>
+      <label for="backup-restore-taker">Select a unilateral session in the backup</label><select id="backup-restore-taker" disabled><option value="">Select a unilateral session to resume</option></select>
+      <div class="actions"><button id="backup-restore-taker-review" type="button" disabled>Verify Selected Unilateral Sources</button><button id="backup-restore-taker-migrate" type="button" disabled>Queued recovery of selected single session</button><button id="backup-restore-taker-cold" type="button" disabled>Reopening check-in single session</button></div>
+      <div class="actions"><button id="backup-restore-taker-retry" type="button" disabled>Visible retrying unilaterally</button><button id="backup-restore-taker-reconcile" type="button" disabled>Independent checking for unilateral recovery</button></div>
+      <section aria-labelledby="backup-restore-wallet-heading">
+        <h3 id="backup-restore-wallet-heading">Installation of quarantine wallet records</h3>
+        <p>Finish all pre-created order/list sessions. First working area needs to be visiblely prepared for current full source; Full backup is available for direct review. Cold check after installation has been interrupted, use independent check when root is saved and try again if root is not saved. </p>
+        <div class="actions"><button id="backup-restore-wallet-prepare" type="button" disabled>Prepare current full wallet source</button><button id="backup-restore-wallet-review" type="button" disabled>Review Wallet Record Installation</button><button id="backup-restore-wallet-cold" type="button" disabled>Cold check wallet installation</button></div>
+        <dl><dt>Summary of current sources</dt><dd id="backup-restore-wallet-source"></dd><dt>Wallet ID</dt><dd id="backup-restore-wallet-owner"></dd><dt>Number of records reconciled</dt><dd id="backup-restore-wallet-counts"></dd><dt>Local installation status and gaps</dt><dd id="backup-restore-wallet-state"></dd></dl>
+        <div class="actions"><button id="backup-restore-wallet-install" type="button" disabled>Installation of quarantine wallet records</button><button id="backup-restore-wallet-retry" type="button" disabled>Visible Retry Wallet Installation</button><button id="backup-restore-wallet-reconcile" type="button" disabled>Independent check wallet installation</button><button id="backup-restore-wallet-view" type="button" disabled>Read only the public records of the wallet</button></div>
+        <p>Installation only restores the current record and does not support up-to-date or current state of external backup; All funding lines remain closed. Read-only doesn’t unlock ordinary wallets. </p>
+        <p id="backup-restore-wallet-public"></p>
+        <details><summary>View read-only check details</summary><pre id="backup-restore-wallet-view-details" role="region" aria-label="Only check details for the quarantine wallet." tabindex="0"></pre></details>
+      </section>
+      <section aria-labelledby="backup-refund-heading">
+        <h3 id="backup-refund-heading">Personal protection refunds for the wallet installation</h3>
+        <p>Handle only the original refund of funds that have been isolated and installed, without unlocking the ordinary wallet. First visible selection of the original session and authentication of history; Prepare, sign, disclose and broadcast approvals separately. Once broadcast has been approved, the original refund transaction is submitted to Electrum Service. </p>
+        <label for="backup-refund-session">I’ve been talking about this.</label><select id="backup-refund-session" disabled><option value="">Visible selection of the original session</option></select>
+        <label>Refund charges (minimal unit)<input id="backup-refund-fee_sat" inputmode="numeric" maxlength="20"></label>
+        <label>Maximum local refund cost (minimal unit)<input id="backup-refund-local_fee_cap" inputmode="numeric" maxlength="20"></label>
+        <label>Minimum personal net refund (minimum unit)<input id="backup-refund-local_min_net_amount" inputmode="numeric" maxlength="20"></label>
+        <label>Number of costed target blocks<input id="backup-refund-target_blocks" inputmode="numeric" maxlength="20"></label>
+        <label>Minimum rate (minimum unit/ kvB)<input id="backup-refund-min_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+        <label>Maximum rate (minimum unit/ kvB)<input id="backup-refund-max_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+        <label>Maximum cost of current dispatch (minimum unit)<input id="backup-refund-max_fee_sat" inputmode="numeric" maxlength="20"></label>
+        <label><input id="backup-refund-require_estimate" type="checkbox"> Request for cost estimates for nodes available</label>
+        <div class="actions"><button id="backup-refund-history" type="button" disabled>Authentication of Wallet Refund history</button><button id="backup-refund-stage" type="button" disabled>Prepare and sign my original refund</button></div>
+        <label for="backup-refund-candidate">Refunds to be sent this time (must be clearly selected)</label><select id="backup-refund-candidate" disabled><option value="">Approving history to make an explicit choice of my own refund</option></select>
+        <button id="backup-refund-send" type="button" disabled>Independent authorization to disclose and broadcast the selected refunds</button>
+        <p>History authentication does not sign, send or add SDK generations; The receipt of services does not represent confirmation, final refund or release from stock. Keep the original when the unknown result occurs, and do not automatically retry. </p>
+        <p id="backup-refund-status" role="status" aria-label="Install Wallet Refund Status" aria-live="polite">No original refund selected for installation of wallet; No Send Permissions. </p>
+        <details><summary>See the outcome of this protection refund</summary><pre id="backup-refund-result" role="region" aria-label="Refund of Wallet Installed" tabindex="0"></pre></details>
+        <details><summary>View certified refund history</summary><pre id="backup-refund-records" role="region" aria-label="Install Wallet to authenticate refund history" tabindex="0"></pre></details>
+      </section>
+      <section aria-labelledby="backup-redeem-heading">
+        <h3 id="backup-redeem-heading">The person who installs the wallet is publicly and confidentially protected for exchange</h3>
+        <p>Redeem the funds owed to your original role using a verified public secret. This action does not reveal a secret for the first time or unlock a regular wallet. Authenticate the history, then explicitly check the original funding chain. Retaining verified public knowledge lets you protect funds on the target chain if the source chain is offline. Preparation, signing, disclosure, and broadcast each require approval. Once you approve the broadcast, the original redemption transaction goes to the target chain’s Electrum server.</p>
+        <label for="backup-redeem-session">I’ve been talking about this.</label><select id="backup-redeem-session" disabled><option value="">Visible selection of the original session</option></select>
+        <label>Level of known blocks for target funds<input id="backup-redeem-creation_height" inputmode="numeric" maxlength="10"></label>
+        <label>Exchange fees (minimal unit)<input id="backup-redeem-fee_sat" inputmode="numeric" maxlength="20"></label>
+        <label>Maximum local exchange cost (minimal unit)<input id="backup-redeem-local_fee_cap" inputmode="numeric" maxlength="20"></label>
+        <label>Net minimum personal receipts (minimum unit)<input id="backup-redeem-local_min_net_amount" inputmode="numeric" maxlength="20"></label>
+        <label>Clock uncertainty (seconds, not less than the original contracting limit)<input id="backup-redeem-clock_uncertainty" inputmode="numeric" maxlength="20"></label>
+        <label><input id="backup-redeem-allow_refund_race" type="checkbox"> Risk of explicitly accepting competition with refunds</label>
+        <details class="risk-constraints"><summary>Risk limits for the current target chain (indicated)</summary>
+          <label>Minimum confirmed<input id="backup-redeem-min_confirmations" inputmode="numeric" maxlength="10"></label>
+          <label>Minimum accumulated workload increase<input id="backup-redeem-min_chainwork_delta" inputmode="numeric" maxlength="20"></label>
+          <label>MTP Advance Budget (sec)<input id="backup-redeem-mtp_advance" inputmode="numeric" maxlength="20"></label>
+          <label>MTP delayed budget (sec)<input id="backup-redeem-mtp_lag" inputmode="numeric" maxlength="20"></label>
+          <label>Exchange recognition budget (sec)<input id="backup-redeem-confirmation_budget" inputmode="numeric" maxlength="20"></label>
+          <label>Secret observation budget (sec)<input id="backup-redeem-observation_budget" inputmode="numeric" maxlength="20"></label>
+          <label>Reorganization residual (sec)<input id="backup-redeem-reorg_margin" inputmode="numeric" maxlength="20"></label>
+          <label>Cost acceleration residual (sec)<input id="backup-redeem-fee_bump_margin" inputmode="numeric" maxlength="20"></label>
+          <label>Observation validity (sec, maximum 30)<input id="backup-redeem-max_age" inputmode="numeric" maxlength="2"></label>
+          <label><input id="backup-redeem-require_mempool" type="checkbox"> Request mempool observation capability</label>
+          <label><input id="backup-redeem-require_replacement" type="checkbox"> Requires a reliable replacement strategy statement</label>
+        </details>
+        <label>Number of costed target blocks<input id="backup-redeem-target_blocks" inputmode="numeric" maxlength="20"></label>
+        <label>Minimum rate (minimum unit/ kvB)<input id="backup-redeem-min_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+        <label>Maximum rate (minimum unit/ kvB)<input id="backup-redeem-max_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+        <label>Maximum cost of current dispatch (minimum unit)<input id="backup-redeem-max_fee_sat" inputmode="numeric" maxlength="20"></label>
+        <label><input id="backup-redeem-require_estimate" type="checkbox"> Request for cost estimates for nodes available</label>
+        <div class="actions"><button id="backup-redeem-history" type="button" disabled>Authentication of wallet exchange history for installation</button><button id="backup-redeem-observe" type="button" disabled>Watch my money and keep it a secret.</button><button id="backup-redeem-stage" type="button" disabled>Prepare and sign the original exchange.</button></div>
+        <label for="backup-redeem-candidate">Current exchange to be sent (must be clearly selected)</label><select id="backup-redeem-candidate" disabled><option value="">After certification history, select the original conversion</option></select>
+        <button id="backup-redeem-send" type="button" disabled>Independent authorization to disclose and broadcast selected exchange</button>
+        <p>Cold history does not observe chains, sign, send or add log generations and does not automatically select candidates. Service receipt does not represent entry, settlement or release of inventory; Keep the original of the unknown result, do not automatically retry. </p>
+        <p id="backup-redeem-status" role="status" aria-label="Install Wallet Exchange Status" aria-live="polite">No original redeem selected for the installed wallet. Sending is unauthorized. </p>
+        <details><summary>View Open Knowledge Watch</summary><pre id="backup-redeem-observation" role="region" aria-label="Installation of wallets for public exchange" tabindex="0"></pre></details>
+        <details><summary>See the current protected exchange results.</summary><pre id="backup-redeem-result" role="region" aria-label="Install Wallet Exchange Results" tabindex="0"></pre></details>
+        <details><summary>View authentication history</summary><pre id="backup-redeem-records" role="region" aria-label="Installation of Wallet Certification Exchange History" tabindex="0"></pre></details>
+      </section>
+      <div class="actions"><button id="backup-restore-original" type="button" disabled>Download exact original file</button><button id="backup-restore-current" type="button" disabled>Download Current Full Backup</button></div>
+      <div id="backup-restore-status" role="status" aria-label="Restore Backup Operation Status" aria-live="off"><div id="backup-restore-announcement" aria-live="polite" aria-atomic="true">Backup not yet opened; Fund operations are unauthorized. </div></div>
+      <details><summary>View Open Backup Directory</summary><pre id="backup-restore-summary" role="region" aria-label="Open Backup Directory" tabindex="0"></pre></details><details><summary>View source check results</summary><pre id="backup-restore-review-result" role="region" aria-label="Backup Source Verify Results" tabindex="0"></pre></details><details><summary>View local recovery results</summary><pre id="backup-restore-result" role="region" aria-label="Local backup recovery result" tabindex="0"></pre></details>
+    </section>
+    <section aria-labelledby="recovery-heading">
+      <h2 id="recovery-heading">Complete encrypted archive and quarantine restored</h2>
+      <p>Archive contains wallet root, transaction key, historical intent and available transaction log. Backup key and original wallet unlocked key separately; File & Key Not Used. Import does not install active wallets nor restore funds privileges. </p>
+      <label for="recovery-backup-key">Independent Archive Backup Key</label>
+      <input id="recovery-backup-key" type="password" maxlength="64" autocomplete="off" spellcheck="false" />
+      <button id="recovery-generate" type="button">Randomly generate archive backup keys</button>
+      <label><input id="recovery-retained" type="checkbox" /> I’ve kept the archive back-up key alone.</label>
+      <button id="recovery-export" type="button" disabled>Export Full Encryption Archive</button>
+      <label for="recovery-unlock-key">Archive original unlock key (separatelyse)</label>
+      <input id="recovery-unlock-key" type="password" maxlength="64" autocomplete="off" spellcheck="false" />
+      <label for="recovery-file">Full Encrypt Archive File</label>
+      <input id="recovery-file" type="file" accept="application/json,.json" />
+      <label for="recovery-archive-id">Archive ID (reopening cold); The summary of independent custody can be checked at import)</label>
+      <input id="recovery-archive-id" maxlength="64" spellcheck="false" />
+      <div class="actions"><button id="recovery-import" type="button" disabled>Authenticate and isolate import archive</button><button id="recovery-open" type="button" disabled>Reopening archive stored</button><button id="recovery-reexport" type="button" disabled>Download original encrypted archive</button><button id="recovery-close" type="button">Close the quarantine archive and clear key</button></div>
+      <button id="recovery-review-archive" type="button" disabled>Read-only review of all sessions in the original archive and the transaction log</button>
+      <p id="recovery-archive-summary" role="status" aria-label="Original Archive Review Status" aria-live="polite"></p>
+      <details><summary>View all previously archived sessions, to-dos and unreviewed records</summary><pre id="recovery-archive-history" role="region" aria-label="Historical details of the original archive" tabindex="0"></pre></details>
+      <label for="recovery-session">Original trade key in archive</label>
+      <select id="recovery-session" disabled><option value="">Authenticate archive first</option></select>
+      <div class="actions"><button id="recovery-review" type="button" disabled>Review of original sources and full funding/final history</button><button id="recovery-migrate" type="button" disabled>Application for quarantined migration log SDK</button><button id="recovery-open-migrated" type="button" disabled>Read Only Reopen Migration Log</button></div>
+      <label for="recovery-chain-scope">Current double-chain review scope (no automatic downgrading)</label>
+      <select id="recovery-chain-scope"><option value="funded">Funds available: original funding and counterparty notification</option><option value="locally-unfunded">Locally unfunded: independent history and complete script verification</option></select>
+      <button id="recovery-chain-review" type="button" disabled>Verify the current state of the double chain</button>
+      <div class="actions"><button id="recovery-commit-history" type="button" disabled>Authentication to resume signature and submission history</button><button id="recovery-authorize" type="button" disabled>Request for local restoration authorization submitted</button></div>
+      <label for="recovery-pending">Reinstatement pending (retention of old intent, not automatic re-testing)</label>
+      <select id="recovery-pending" disabled><option value="">Could not close temporary folder: %s</option></select>
+      <div class="actions"><button id="recovery-retry" type="button" disabled>Visible retry currently undiscovered submissions</button><button id="recovery-reconcile" type="button" disabled>Reconcile and complete all submissions that have occurred</button></div>
+      <p>Locally unrevealed and never proven history. Retest is subject to double-check and approval of retest, title signature, reinstatement and submission respectively; This step does not execute the funds action or install the active wallet. </p>
+      <details><summary>View the result of this resumption submission</summary><pre id="recovery-authorization" role="region" aria-label="Revert to result." tabindex="0"></pre></details>
+      <details><summary>View authentication restored signature, submission and retry history</summary><pre id="recovery-commits" role="region" aria-label="Authentication restores signature, submission and retry history" tabindex="0"></pre></details>
+      <p>First isolated relocation or read-only restart and provide a double-chained independent check in the balance area. The review created a new context and failed to roll back.; I don’t know if it’s quarantine, but I don’t approve the funds. </p>
+      <h3>Protection of myself from previous contributions: emergency refunds</h3>
+      <p>Refund only to the original agreed personal script, in the chain MTP stricter than the original lock time. Isolate migration or reopen the log first.; This item needs only one chain, not two chains to restore. Four separate confirmations for preparation, signature, disclosure and broadcast, without a live wallet. </p>
+      <label>Refund charges (minimal unit)<input id="recovery-refund-fee_sat" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum local refund cost (minimal unit)<input id="recovery-refund-local_fee_cap" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum personal net refund (minimum unit)<input id="recovery-refund-local_min_net_amount" inputmode="numeric" maxlength="20"></label>
+      <label>Number of costed target blocks<input id="recovery-refund-target_blocks" inputmode="numeric" maxlength="4"></label>
+      <label>Minimum rate (minimum unit/ kvB)<input id="recovery-refund-min_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum rate (minimum unit/ kvB)<input id="recovery-refund-max_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label><input id="recovery-refund-require_estimate" type="checkbox"> Request for cost estimates for nodes available</label>
+      <label>Maximum cost of current dispatch (minimum unit)<input id="recovery-refund-max_fee_sat" inputmode="numeric" maxlength="20"></label>
+      <div class="actions"><button id="recovery-refund-stage" type="button" disabled>Prepare and sign my original refunds</button><button id="recovery-refund-history" type="button" disabled>Authenticate archive refund history</button></div>
+      <label for="recovery-refund-candidate">Original refunds to be sent (subject to obvious selection, re-opening without automatic selection)</label>
+      <select id="recovery-refund-candidate" disabled><option value="">Validate the history of refunds or prepare for refunds.</option></select>
+      <button id="recovery-refund-send" type="button" disabled>Independent authorization to disclose and broadcast the selected refunds</button>
+      <p>Once broadcast has been approved, the original refund transaction is submitted to Electrum Service. Keep the original attempt when the result is unknown and check the chain status of the original transaction. </p>
+      <p id="recovery-refund-status" role="status" aria-label="Original Archive Refund Status" aria-live="polite">No original refund selected; No Send Permissions. </p>
+      <details><summary>See the results of this refund.</summary><pre id="recovery-refund-result" role="region" aria-label="Results of refunds from original filing" tabindex="0"></pre></details>
+      <details><summary>View authentication of refund signature, disclosure and dispatch history</summary><pre id="recovery-refund-records" role="region" aria-label="Original archive certified refund history" tabindex="0"></pre></details>
+      <h3>Publicly secret: protection of personal exchange rate</h3>
+      <p>It’s forbidden to reveal for the first time. Visible observation of one ' s original funding chain, verification and preservation of public secrets; The original role is fixed Participant for the head leg, Initiator to protect the subleg. Follow-up actions require only a target chain, but still need to be verified at no cost or risk and not installed. </p>
+      <p>The following forms are used to prepare new candidates:; Send following candidate risk parameters and modify risk conditions to be re-prepared and signed. The dispatch cost strategy must still be reconciled with the current ceiling. </p>
+      <button id="recovery-redeem-observe" type="button" disabled>Observe the original funding and verify public secrets</button>
+      <details><summary>View summary of open and secret sources (without secrets)</summary><pre id="recovery-redeem-observation" role="region" aria-label="Public exchange of knowledge on original archives" tabindex="0"></pre></details>
+      <label>Target chain originally funded to create height (positioning only, not substitute for authentication)<input id="recovery-redeem-creation_height" inputmode="numeric" maxlength="78"></label>
+      <label>Exchange fees (minimal unit)<input id="recovery-redeem-fee_sat" inputmode="numeric" maxlength="78"></label>
+      <label>Maximum local exchange cost (minimal unit)<input id="recovery-redeem-local_fee_cap" inputmode="numeric" maxlength="78"></label>
+      <label>Net minimum personal receipts (minimum unit)<input id="recovery-redeem-local_min_net_amount" inputmode="numeric" maxlength="78"></label>
+      <label>UTC Uncertainty (seconds, not less than original contract)<input id="recovery-redeem-clock_uncertainty" inputmode="numeric" maxlength="78"></label>
+      <label>Minimum confirmation of target chain<input id="recovery-redeem-min_confirmations" inputmode="numeric" maxlength="78"></label>
+      <label>Minimal accumulated work increment<input id="recovery-redeem-min_chainwork_delta" inputmode="numeric" maxlength="78"></label>
+      <label>MTP Advance Budget (sec)<input id="recovery-redeem-mtp_advance" inputmode="numeric" maxlength="78"></label>
+      <label>MTP delayed budget (sec)<input id="recovery-redeem-mtp_lag" inputmode="numeric" maxlength="78"></label>
+      <label>Budget confirmation (seconds)<input id="recovery-redeem-confirmation_budget" inputmode="numeric" maxlength="78"></label>
+      <label>Observation budget (seconds)<input id="recovery-redeem-observation_budget" inputmode="numeric" maxlength="78"></label>
+      <label>Reorganization residual (sec)<input id="recovery-redeem-reorg_margin" inputmode="numeric" maxlength="78"></label>
+      <label>Cost adjustment surplus (sec)<input id="recovery-redeem-fee_bump_margin" inputmode="numeric" maxlength="78"></label>
+      <label>Observation validity (sec, maximum 30)<input id="recovery-redeem-max_age" inputmode="numeric" maxlength="78"></label>
+      <label>Number of costed target blocks<input id="recovery-redeem-target_blocks" inputmode="numeric" maxlength="78"></label>
+      <label>Minimum rate (minimum unit/ kvB)<input id="recovery-redeem-min_sat_per_kvb" inputmode="numeric" maxlength="78"></label>
+      <label>Maximum rate (minimum unit/ kvB)<input id="recovery-redeem-max_sat_per_kvb" inputmode="numeric" maxlength="78"></label>
+      <label>Maximum cost of current dispatch (minimum unit)<input id="recovery-redeem-max_fee_sat" inputmode="numeric" maxlength="78"></label>
+      <label><input id="recovery-redeem-allow_refund_race" type="checkbox"> Refund competition explicitly allowed in the original risk strategy (defaultly not allowed)</label>
+      <label><input id="recovery-redeem-require_mempool" type="checkbox"> Target chain pool observation capability required.</label>
+      <label><input id="recovery-redeem-require_replacement" type="checkbox"> Require reliable replacement capacity for the target chain</label>
+      <label><input id="recovery-redeem-require_estimate" type="checkbox"> Request for cost estimates for nodes available</label>
+      <div class="actions"><button id="recovery-redeem-stage" type="button" disabled>Prepare and sign my own candidate for exchange</button><button id="recovery-redeem-history" type="button" disabled>Authentication of archive history</button></div>
+      <label for="recovery-redeem-candidate">Personal exchange (no automatic selection for re-opening)</label>
+      <select id="recovery-redeem-candidate" disabled><option value="">Validation of exchange history or preparation for conversion</option></select>
+      <button id="recovery-redeem-send" type="button" disabled>Independent authorization to disclose and broadcast the selected conversions</button>
+      <p>Preparation, signing, disclosure, and broadcast each require approval. Once you approve the broadcast, the original redemption transaction goes to the target chain’s Electrum server. If the result is unknown, keep the original attempt and check the transaction’s status on-chain.</p>
+      <p id="recovery-redeem-status" role="status" aria-label="Original archive conversion status" aria-live="polite">Original public secret not observed. Sending is unauthorized. </p>
+      <details><summary>See the results of this exchange announcement.</summary><pre id="recovery-redeem-result" role="region" aria-label="Original archive conversion results" tabindex="0"></pre></details>
+      <details><summary>View authentication signature for exchange, disclosure and dispatch history</summary><pre id="recovery-redeem-records" role="region" aria-label="Original archive certified exchange history" tabindex="0"></pre></details>
+      <div id="recovery-status" role="status" aria-label="Dissociate Archive Operation Status" aria-live="off"><div id="recovery-announcement" aria-live="polite" aria-atomic="true">The quarantine archive has not yet been opened; No transaction rights restored. </div></div>
+      <p id="recovery-audit-summary" role="status" aria-label="Review status of selected source for original archive" aria-live="polite"></p>
+      <dl><dt>Archived Accreditation Summary</dt><dd><details><summary>View the public records of the archived certified summary</summary><pre id="recovery-summary" role="region" aria-label="Original Archived Accreditation Summary" tabindex="0"></pre></details></dd><dt>Review of original sources</dt><dd><details><summary>View the public records of the original source review</summary><pre id="recovery-source" role="region" aria-label="Source selected for original archive" tabindex="0"></pre></details></dd><dt>Market signing and delivery history</dt><dd><details><summary>View local market history check</summary><pre id="recovery-market" role="region" aria-label="Signing and delivery history of the original archive market" tabindex="0"></pre></details></dd><dt>History of signature and disclosure of funds</dt><dd><details><summary>View public records of the history of the signature and disclosure of funds</summary><pre id="recovery-funds" role="region" aria-label="History of signature and disclosure of funds originally filed" tabindex="0"></pre></details></dd><dt>Inventory and receipt history</dt><dd><details><summary>Check the public records of inventory and receipt history</summary><pre id="recovery-terminal" role="region" aria-label="History of original archived inventory and receipts" tabindex="0"></pre></details></dd><dt>Current double-chain observation</dt><dd><details><summary>View the public records of the current double-chain observation</summary><pre id="recovery-chains" role="region" aria-label="Current double-link observation of the original archive" tabindex="0"></pre></details></dd><dt>Segregation/re-opening</dt><dd><details><summary>View public records of quarantine migration/reopening</summary><pre id="recovery-migration" role="region" aria-label="The original archive isolated the migration and reopening results." tabindex="0"></pre></details></dd></dl>
+      <p>The review does not prove that the backup is up to date, that the transaction was not sent or that the current chain is secure. Unknown and incomplete record-keeping; The relocation was approved separately and rejected in case of a conflict between purposes. My emergency refund will have to be independently approved on a case-by-case basis.; Other protective fund movements, full-record backup and complete recovery are still in contact. </p>
+    </section>
+    <section aria-labelledby="session-heading">
+      <h2 id="session-heading">Local Trading Key</h2>
+      <p>Prepare identity, encryption and double-chain branch keys for a pending transaction. The role must be consistent with subsequent orders.; Initiator while keeping random secrets. Keys kept do not issue orders, book no inventory, or authorize funds. </p>
+      <label for="session-role">Newly Recorded Transaction Roles</label>
+      <select id="session-role"><option value="Initiator">Initiator: Secrets and First HTLC Creator</option><option value="Participant">Participant: Second HTLC Creator</option></select>
+      <button id="session-create" type="button" disabled>Prepare local trade keys</button>
+      <label for="session-id">Local trade key record</label>
+      <select id="session-id" disabled><option value="">Read after unlocking wallet</option></select>
+      <button id="session-backup" type="button" disabled>Export Encryption Trading Keys</button>
+      <p id="session-key-status" role="status" aria-label="Trading Key Status" aria-live="polite">Not unlocked yet; No transaction permission. </p>
+      <dl><dt>Independent Public Key</dt><dd id="session-identity"></dd><dt>Secret Hash.</dt><dd id="session-secret-hash"></dd><dt>Private reply mailbox</dt><dd id="session-mailbox"></dd><dt>Trade bound (not yet timed to empty)</dt><dd id="session-trade"></dd><dt>Original signature</dt><dd id="session-agreement"></dd><dt>The original order to which the contract belongs.</dt><dd id="session-maker-origin"></dd></dl>
+      <p>Show only public keys, Hash and mailbox. Secrets will not be passed to signers or networks. Need to back up encrypted wallet root and transaction key separately, and keep the unlocked key separately; Single key export does not contain full transaction history; Full archive with independent access, no restoration. </p>
+    </section>
+    <section aria-labelledby="swap-journal-heading">
+      <h2 id="swap-journal-heading">Original signed encrypted transaction log</h2>
+      <p>Select the accepted and bound contact key, read the creation record first. Create only original contract and local restoration material; Observation, READY, funding and cost risk approval will continue to be undertaken separately. </p>
+      <div class="actions"><button id="swap-journal-read" type="button" disabled>Read the transaction log creation record</button><button id="swap-journal-create" type="button" disabled>Create an encrypted transaction log with the original signature</button><button id="swap-journal-open" type="button" disabled>Separated and reopened the original transaction log</button></div>
+      <p id="swap-journal-status" role="status" aria-label="Transaction log status" aria-live="polite">The key bound has not been selected. </p>
+      <dl><dt>Original transaction log</dt><dd id="swap-journal-trade"></dd><dt>Original signature</dt><dd id="swap-journal-agreement"></dd><dt>Create Record</dt><dd id="swap-journal-record-status"></dd></dl>
+      <p>Create intent, log and finish record to be encrypted separately. Autorebuild is prohibited when interrupted; Only old records and existing logs can be read and separated. Reopening won’t restore funding privileges; Keep the original log pending resumption when a log is missing or cannot be authenticated. </p>
+      <h3>Control of previously funded transactions restored</h3>
+      <p>Independent approval of personal certification, current double-chain review and submission after isolation has been opened and before observation begins. The pause cannot be lifted through this entrance. History reading and crediting do not activate controls nor grant funding privileges. </p>
+      <div class="actions"><button id="wallet-control-recovery-start" type="button" disabled>Restoring original transaction control</button><button id="wallet-control-recovery-history" type="button" disabled>Read original transaction recovery record</button></div>
+      <label for="wallet-control-recovery-record">Original recovery pending reconciliation</label><select id="wallet-control-recovery-record" disabled><option value="">Read recovery records first</option></select>
+      <button id="wallet-control-recovery-reconcile" type="button" disabled>Reconcile and write back the original record</button>
+      <p id="wallet-control-recovery-status" role="status" aria-label="I’m back in control of my transactions." aria-live="polite">The original transaction recovery record has not yet been read; No funds granted or control restored. </p>
+      <ul id="wallet-control-recovery-list"></ul>
+    </section>
+    <section aria-labelledby="wallet-watch-heading">
+      <h2 id="wallet-watch-heading">Double-chain observation and READY</h2>
+      <p>Create or isolate the reopening of the original transaction log before using the chain configuration of the lower independent check and the stored chain service to begin front-office observation. Watch and READY sign separately; The original secret will not enter READY. </p>
+      <label>READY Valid period (sec)<input id="wallet-ready-expiry" value="300" inputmode="numeric" maxlength="20"></label>
+      <div class="actions"><button id="wallet-watch-start" type="button" disabled>Start double-link observation.</button><button id="wallet-watch-stop" type="button" disabled>Stop foreground monitoring of both chains</button><button id="wallet-ready-sign" type="button" disabled>Approve Sign your READY</button><button id="wallet-ready-read" type="button" disabled>Read original READY records</button></div>
+      <div class="actions"><button id="wallet-ready-send" type="button" disabled>Send the original READY privately</button><button id="wallet-ready-receive" type="button" disabled>Receive rivals READY and control messages</button><button id="wallet-ready-history" type="button" disabled>Read READY Delivery with counterparty history</button></div>
+      <p id="wallet-ready-transport-status" role="status" aria-label="READY Delivery and reception status" aria-live="polite">Not yet delivered or received by the opponent READY. </p><dl><dt>Original opponent READY ID</dt><dd id="wallet-ready-peer-id"></dd></dl><ul id="wallet-ready-publications" aria-label="READY Delivery history"></ul>
+      <p>Signature and private communication for approval respectively; Do not automatically re-deal each relay that tries independently with ACK received endpoint. Only certified messages and observations of the original transaction are updated and funds are not authorized; Pause/separate still receiving control messages without activation READY. History has to be read back. </p>
+      <p id="wallet-watch-status" role="status" aria-label="Double-chain observation status" aria-live="polite">Two-chain observation not started yet. </p><p id="wallet-ready-status" role="status" aria-label="READY Signature status" aria-live="polite">Not signed READY; No relay or fund authorization. </p>
+      <dl><dt>Original READY ID</dt><dd id="wallet-ready-id"></dd><dt>Local READY Record</dt><dd id="wallet-ready-record"></dd></dl>
+      <p>Currently only confirmed blocks are verified, with no claim of mempool observation or reliability RBF. Sign in line only, not to relay, nor on behalf of both parties READY, fund or decrypt. Stopping the front desk/lock wallet/closing the page will interrupt observation; READY Maintenance of original script observation and refund capability after issuance. Re-opening of the isolation can only continue to be observed without automatically re-signing or restoring funding rights. </p>
+    </section>
+    <section aria-labelledby="wallet-terminal-heading">
+      <h2 id="wallet-terminal-heading">Exit control and receipt of this transaction ACK</h2>
+      <p>Local ABORT No cancellation of public order, no release appointment; ACK Only confirm receipt and stop action to be empty. No proof that the funds were not broadcast or the other party stopped; READY The original script and the obligation to refund must be continuously observed after that. Stopping the front desk observation is another operation. </p>
+      <label>Quit Message Valid (sec)<input id="terminal-expiry" value="300" inputmode="numeric" maxlength="4"></label>
+      <label>Local ABORT reason code<input id="terminal-reason" value="cancelled" maxlength="64"></label>
+      <div class="actions"><button id="terminal-sign-abort" type="button" disabled>Ratification local ABORT Signature</button><button id="terminal-send-abort" type="button" disabled>Private Send source ABORT</button><button id="terminal-sign-ack" type="button" disabled>Approval of receipt ACK for signature</button><button id="terminal-send-ack" type="button" disabled>Private Send source ACK</button></div>
+      <div class="actions"><button id="terminal-receive" type="button" disabled>Receive exit control messages</button><button id="terminal-history" type="button" disabled>Read exit delivery and incoming history</button><button id="terminal-records" type="button" disabled>Read original ABORT with ACK records</button></div>
+      <p id="terminal-status" role="status" aria-label="Exit Control Status" aria-live="polite">No exit operation yet; Signature and private communication require separate approval. </p>
+      <dl><dt>Local ABORT Record</dt><dd id="terminal-abort-record"></dd><dt>Local ACK Record</dt><dd id="terminal-ack-record"></dd><dt>Original ABORT ID</dt><dd id="terminal-abort-id"></dd><dt>Original ACK ID</dt><dd id="terminal-ack-id"></dd><dt>Counterpart ABORT ID</dt><dd id="terminal-peer-abort-id"></dd><dt>Counterpart ACK ID</dt><dd id="terminal-peer-ack-id"></dd></dl>
+      <ul id="terminal-publications" aria-label="Exit Control Delivery Fact"></ul><ul id="terminal-sources" aria-label="Exit Control Source"></ul>
+      <p>Preparation/signature/queuing of records to show last preserved steps; Record may not be aligned when writing failed. Please read the original history and do not automatically sign. Unknown delivery cannot be considered as not sent. Original activity watch can send control under pause; Reopening cold only to observe and read history, not signing or sending. </p>
+    </section>
+    <section aria-labelledby="wallet-funding-heading">
+      <h2 id="wallet-funding-heading">Portfolio HTLC Funding readiness and signature</h2>
+      <p>Use only the input of this transaction key instead of the root wallet balance. After entering the wallet address for the transaction, the consumption path along the mature, isolated and current confirmation chain must be verified. Please check and fill in the local risk threshold.; These values are not security recommendations. Both sides READY, current double-chain observation and positive evidence are revalidated by wallet. </p>
+      <dl><dt>This transaction Bitcoin Core enters the wallet address</dt><dd id="funding-bitcoin-address"></dd><dt>Enter wallet address for this transaction</dt><dd id="funding-purity-address"></dd><dt>This transaction Bitcoin Core input script</dt><dd id="funding-bitcoin-script"></dd><dt>Script input for this transaction</dt><dd id="funding-purity-script"></dd></dl>
+      <label>Enter a positive path (JSON)<textarea id="funding-locators_json" rows="5" maxlength="65536" spellcheck="false"></textarea></label>
+      <p>Each contains root_height, root_vout, outpoint_txid, outpoint_vout and steps; txid, height, next_output_vout. Providing location does not prove input availability and requires complete chain proof before signing. </p>
+      <label>Current handling fee (minimal unit)<input id="funding-fee_sat" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum cost of current signature (minimal unit)<input id="funding-local_fee_cap" inputmode="numeric" maxlength="20"></label>
+      <label>Personal CPFP Reserve (minimal unit)<input id="funding-local_cpfp_reserve" inputmode="numeric" maxlength="20"></label>
+      <label>First leg confirmed height (Participant only)<input id="funding-first_funding_height" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum personal amount (minimal unit)<input id="funding-max_own_amount" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum depth of quarantine root (block)<input id="funding-min_root_depth" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum confirmation of the head leg (blocks)<input id="funding-min_first_confirmations" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum cumulative workload (decimal) for the head leg<input id="funding-min_first_chainwork_delta" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum local cost (minimal unit)<input id="funding-max_fee_sat" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum duration of chain observation in seconds<input id="funding-max_tip_age_seconds" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum remaining time for refund (s)<input id="funding-min_refund_headroom_seconds" inputmode="numeric" maxlength="20"></label>
+      <div class="actions"><button id="funding-prepare" type="button" disabled>Prepare and approve the signature of your own funds</button><button id="funding-read" type="button" disabled>Read history of original fund signature</button></div>
+      <p id="funding-status" role="status" aria-label="Funding readiness and signature status" aria-live="polite">Financial transactions not yet prepared; Freezing is not a broadcast. </p><dl><dt>frozen candidate txid</dt><dd id="funding-txid"></dd></dl><ul id="funding-history" aria-label="History of signature of funds"></ul>
+      <p>After signing approval, the wallet keeps the original signature and freezes the candidate. Line up and broadcast approval, respectively. Keep the original record for observation, reading and recovery after a signature has been interrupted. </p>
+    </section>
+    <section aria-labelledby="funding-transport-heading">
+      <h2 id="funding-transport-heading">Money transactions</h2>
+      <p>Wallet check signed transactions and line up locally. Once broadcast is approved, the wallet keeps a copy of the transmission and submits the original transaction to Electrum. </p>
+      <label>Fee quotation target (blocks)<input id="funding-target_blocks" inputmode="numeric" maxlength="4"></label>
+      <label>Minimum rate (sat/kvB)<input id="funding-min_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum rate (sat/kvB)<input id="funding-max_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label><input id="funding-require_estimate" type="checkbox">Ectrum processing fee estimates must be available (debates when insufficient data are available)</label>
+      <p>Retrieving the current evidence using the top input path and Participant’s head leg height; The cost strategy applies only to this original transaction and does not modify the amount, costs and contracts signed. </p>
+      <div class="actions"><button id="funding-queue" type="button" disabled>Queuing for original money transactions</button><button id="funding-broadcast" type="button" disabled>Broadcasted original money transactions</button><button id="funding-disclosures" type="button" disabled>Read the original financial disclosure and dispatch history</button></div>
+      <p id="funding-transport-status" role="status" aria-label="Status of financial disclosure and dispatch" aria-live="polite">Transactions of funds that have not been disclosed or queued. </p><ul id="funding-disclosure-history" aria-label="History of financial disclosure and dispatch"></ul>
+      <p>Check the original transaction when the radio return is unknown. Confirm progress based on the status of the Electrum service report. </p>
+    </section>
+    <section aria-labelledby="funding-fee-heading">
+      <h2 id="funding-fee-heading">Cost of own funds and termination</h2>
+      <p>CPFP cost the original change; Cancels the original input of funds and terminates the exchange. The cancellation may still be reorganized, and the original script must be retained for observation and refund.; No automatic release of stockpiles. </p>
+      <label>Cost Actions<select id="funding-fee-kind"><option value="CPFP">CPFP acceleration</option><option value="CANCEL">Termination and cancellation of funds</option></select></label>
+      <label><input id="funding-fee-local_abort" type="checkbox">I’m definitely terminating this exchange.</label>
+      <label>Personal cost ceiling<input id="funding-fee-fee_cap" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum cost increment<input id="funding-fee-min_fee_increment_sat" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum amount returned<input id="funding-fee-min_net_amount" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum number of valid seconds to quote<input id="funding-fee-max_quote_age_seconds" inputmode="numeric" maxlength="20"></label>
+      <label>Number of cost target blocks<input id="funding-fee-target_blocks" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum rate sat/kvB<input id="funding-fee-min_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum rate sat/kvB<input id="funding-fee-max_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label><input id="funding-fee-require_estimate" type="checkbox">The cost must be estimated at nodal level.</label>
+      <p>Use the top source of funds input path. Candidates and signatures, signed transaction disclosures and broadcast approvals respectively; Form change to revoke current approval. </p>
+      <div class="actions"><button id="funding-fee-stage" type="button" disabled>Review and save candidates for home-based costs</button><button id="funding-fee-broadcast" type="button" disabled>Disclosure and broadcasting of candidates for home fees</button><button id="funding-fee-disclosures" type="button" disabled>Read home cost signature and sending history</button></div>
+      <dl><dt>Original fee candidate</dt><dd id="funding-fee-context"></dd><dt>Original fee transaction</dt><dd id="funding-fee-txid"></dd></dl>
+      <p id="funding-fee-status" role="status" aria-label="Financial cost adjustment status" aria-live="polite">No cost operation yet.; Node reception does not equal confirmation. </p><ul id="funding-fee-history" aria-label="History of home cost"></ul>
+    </section>
+    <section aria-labelledby="receipt-heading">
+      <h2 id="receipt-heading">Original exchange receipt and current double-check</h2>
+      <p>The receipt is optional. Double-convertible, signed, sent and received separately; Public signature, authorization to issue and transmit respective approvals. Public dissemination of transactions that link the identity, amount, price and two-chain settlement between the parties cannot be revoked. A unilateral signature or relay AK is not a deal. </p>
+      <p>First/second leg as per original contract. The following strategy will be clearly filled out by you:; Matching can only prove the current state of the declaration policy and not guarantee future finality. Receipts should be processed before final inventory submission; Cold only read history. </p>
+      <label>First leg minimum confirmed.<input id="receipt-first-min_confirmations" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum additional workload for the first leg<input id="receipt-first-min_chainwork_delta" inputmode="numeric" maxlength="20"></label>
+      <label>First leg allows for immediate reorganisation depth.<input id="receipt-first-max_recent_reorg_depth" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum proof age seconds for first leg<input id="receipt-first-max_age" inputmode="numeric" maxlength="20"></label>
+      <label>Second leg minimum confirmed.<input id="receipt-second-min_confirmations" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum additional workload for the second leg<input id="receipt-second-min_chainwork_delta" inputmode="numeric" maxlength="20"></label>
+      <label>Second leg allows for immediate re-engineering depth.<input id="receipt-second-max_recent_reorg_depth" inputmode="numeric" maxlength="20"></label>
+      <label>The maximum evidentiary age of the second leg<input id="receipt-second-max_age" inputmode="numeric" maxlength="20"></label>
+      <label>Allow UTC sector width seconds<input id="receipt-max_clock_uncertainty" inputmode="numeric" maxlength="20"></label>
+      <label>First leg limit.<input id="receipt-max_first_amount" inputmode="numeric" maxlength="20"></label>
+      <label>Second leg limit.<input id="receipt-max_second_amount" inputmode="numeric" maxlength="20"></label>
+      <label>The first leg has observed the depth of reorganization.<input id="receipt-first_recent_reorg_depth" inputmode="numeric" maxlength="20"></label>
+      <label>The second leg has observed the depth of reorganization.<input id="receipt-second_recent_reorg_depth" inputmode="numeric" maxlength="20"></label>
+      <label>Number of seconds valid for this receipt event<input id="receipt-lifetime_seconds" inputmode="numeric" maxlength="20"></label>
+      <div class="actions"><button id="receipt-sign-private" type="button" disabled>Signing original private receipt proposal</button><button id="receipt-send-private" type="button" disabled>Send private receipts independently</button><button id="receipt-receive-private" type="button" disabled>Read the secret receipt of your opponent</button><button id="receipt-sign-public" type="button" disabled>Signature of original public receipts</button><button id="receipt-publish" type="button" disabled>Independently mandated to publish</button><button id="receipt-send-public" type="button" disabled>Independent public receipts</button><button id="receipt-receive-public" type="button" disabled>Read public receipts for opponents</button><button id="receipt-pair" type="button" disabled>Verify Current Double Matching</button><button id="receipt-history" type="button" disabled>Read certified receipt history</button></div>
+      <p id="receipt-status" role="status" aria-label="Receipt Operation Status" aria-live="polite">No receipt operation yet; No funding, inventory or restoration authority granted. </p>
+      <dl><dt>Original Private Action</dt><dd id="receipt-private-id"></dd><dt>Original Openevent</dt><dd id="receipt-public-id"></dd></dl>
+      <ul id="receipt-history-list" aria-label="Authentication of receipt history"></ul><pre id="receipt-pair-proof" aria-label="Current Double-Signer Certificate"></pre>
+    </section>
+    <section aria-labelledby="inventory-heading">
+      <h2 id="inventory-heading">Maker Final and Recovery Reconciliation of Original Order Inventory</h2>
+      <p>Select the original marker for a meeting. Successful exchange of trade-offs, double refunds/unfunded withdrawal/confirmation cancellation of appointments only for release. The radio reception, relaying ack and the other chain are not final proof.; Maintenance of the original refund and reorganization observation obligation. </p>
+      <label>Final certification application.<select id="inventory-resolution"><option value="Settled">Successful exchange.</option><option value="RefundConfirmed">Double refund recognition</option><option value="UnreleasedAborted">Unfunded exit</option><option value="CancelConfirmed">We’ll cancel the confirmation.</option></select></label>
+      <p>Clear the double-chain policy. Cancel the first set of strategies and the depth of reorganization using the chain of origin; The first group here is just a list of names, and Native will tie the actual lineline with the leg. </p>
+      <label>Minimum confirmation in group I<input id="inventory-first-min_confirmations" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum additional workload for the first group<input id="inventory-first-min_chainwork_delta" inputmode="numeric" maxlength="20"></label>
+      <label>Group 1 allows for immediate restructuring depth<input id="inventory-first-max_recent_reorg_depth" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum age of evidence in group I<input id="inventory-first-max_age" inputmode="numeric" maxlength="20"></label>
+      <label>Second minimum confirmation group<input id="inventory-second-min_confirmations" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum additional workload for the second group<input id="inventory-second-min_chainwork_delta" inputmode="numeric" maxlength="20"></label>
+      <label>Team two allows for immediate restructuring depth.<input id="inventory-second-max_recent_reorg_depth" inputmode="numeric" maxlength="20"></label>
+      <label>Number of maximum evidentiary age seconds for the second group<input id="inventory-second-max_age" inputmode="numeric" maxlength="20"></label>
+      <label>Allow UTC sector width seconds<input id="inventory-max_clock_uncertainty" inputmode="numeric" maxlength="20"></label>
+      <label>First leg contract limit.<input id="inventory-max_first_amount" inputmode="numeric" maxlength="20"></label>
+      <label>Second leg contract limit.<input id="inventory-max_second_amount" inputmode="numeric" maxlength="20"></label>
+      <label>The first group has observed the depth of the reorganization.<input id="inventory-first_recent_reorg_depth" inputmode="numeric" maxlength="20"></label>
+      <label>Team two has been able to observe the depth of the reorganization.<input id="inventory-second_recent_reorg_depth" inputmode="numeric" maxlength="20"></label>
+      <label>Uncertifying unilateral clock deviation seconds<input id="inventory-clock_uncertainty_seconds" inputmode="numeric" maxlength="20"></label>
+      <label>Undo confirmation block height<input id="inventory-cancel_height" inputmode="numeric" maxlength="20"></label>
+      <label>Summary of candidatures for cancellation<input id="inventory-candidate_context" spellcheck="false" maxlength="64"></label>
+      <label>Cancel confirmation block Hash<input id="inventory-cancel_block" spellcheck="false" maxlength="64"></label>
+      <div class="actions"><button id="inventory-resolve" type="button" disabled>Check and apply for the original stock terminal.</button><button id="inventory-retry" type="button" disabled>Request for retesting pending completion of inventory</button><button id="inventory-reconcile" type="button" disabled>Request reconciliation submitted to inventory</button><button id="inventory-history-read" type="button" disabled>Read original inventory and signature history</button></div>
+      <p id="inventory-status" role="status" aria-label="Status of stockpile awards" aria-live="polite">There is no stock decision yet.; Do not grant funds or receipt privileges. </p><dl><dt>Total remaining orders</dt><dd id="inventory-remaining"></dd><dt>Orders are booked.</dt><dd id="inventory-reserved"></dd></dl><ul id="inventory-history" aria-label="Original inventory history"></ul>
+    </section>
+    <section aria-labelledby="funding-notice-heading">
+      <h2 id="funding-notice-heading">Signature of original funds notification, confidential transmission and history of counterparty</h2>
+      <p>The funds notification states that the candidate and the parties have been frozen READY without proof of broadcasting, confirmation or settlement. Signature/queuing and private communication for approval respectively; The amount, script, confirmation and risk in the chain of independent certification still need to be obtained after notification. </p>
+      <label>Effective date of notification of funds (sec)<input id="funding-notice-expiry" value="300" inputmode="numeric" maxlength="4"></label>
+      <div class="actions"><button id="funding-notice-sign" type="button" disabled>Sign and line up the original fund notification</button><button id="funding-notice-read" type="button" disabled>Read the original funds notification records</button><button id="funding-notice-send" type="button" disabled>Privately sends original funds notification</button></div>
+      <div class="actions"><button id="funding-notice-receive" type="button" disabled>Receiving counterparties' funds and controlling them.</button><button id="funding-notice-history" type="button" disabled>Check for funds notifications and history.</button></div>
+      <p id="funding-notice-status" role="status" aria-label="Status of financial notification" aria-live="polite">Not yet signed or communicated. </p>
+      <dl><dt>Original notice ID</dt><dd id="funding-notice-id"></dd><dt>Local record state</dt><dd id="funding-notice-record"></dd><dt>Original counterparty notification ID</dt><dd id="funding-notice-peer-id"></dd><dt>Original counterparty notification declaration</dt><dd id="funding-notice-peer-body"></dd></dl><ul id="funding-notice-publications" aria-label="Resource Notification Relay Delivery History"></ul><ul id="funding-notice-sources" aria-label="Sources of notification of counterparty funds"></ul>
+      <p>For each relay to try independently with ACK, partially received and unknown results maintained, the receiving end skips the next independent approval; There’s no automatic recurrence. History and control receipts do not authorize new funds. Reopening of isolation to observe and receive only, not automatically re-sign or send. </p>
+    </section>
+    <section aria-labelledby="wallet-first-redeem-heading">
+      <h2 id="wallet-first-redeem-heading">Initiator, first exchange and secret exposure</h2>
+      <p>Initiator Active Observation Only. No secret signatures, lines of disclosure, service disclosures and broadcast approvals. Check signed transactions locally and broadcast independently. Once the deal is sent, it’s possible to keep a secret. Please check the chain for confirmation. </p>
+      <label>Exchange fees (minimal unit)<input id="first-redeem-fee_sat" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum cost of signature (minimal unit)<input id="first-redeem-local_fee_cap" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum net receipts (minimal unit)<input id="first-redeem-local_min_net_amount" inputmode="numeric" maxlength="20"></label>
+      <label>This is the UTC window (seconds, not exceeding original contract)<input id="first-redeem-max_clock_uncertainty" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum amount in the chain (minimal unit)<input id="first-redeem-max_first_amount" inputmode="numeric" maxlength="20"></label>
+      <label>Sub-chain cap (minimal unit)<input id="first-redeem-max_second_amount" inputmode="numeric" maxlength="20"></label>
+      <label>First-chain conversion cost budget (minimal unit)<input id="first-redeem-first_fee_budget" inputmode="numeric" maxlength="20"></label>
+      <label>Sub-chain cost budget (minimal unit)<input id="first-redeem-second_fee_budget" inputmode="numeric" maxlength="20"></label>
+      <label>Discovery at the latest (UTC seconds, not later than original contract)<input id="first-redeem-latest_reveal" inputmode="numeric" maxlength="20"></label>
+      <fieldset><legend>First-chain risks and costs</legend>
+        <label>Lower limit (blocks) confirmed in the chain<input id="first-redeem-first-min_confirmations" inputmode="numeric" maxlength="20"></label>
+        <label>Lower cumulative workload of the chain<input id="first-redeem-first-min_chainwork_delta" inputmode="numeric" maxlength="20"></label>
+        <label>Front-chain MTP budget advance (sec)<input id="first-redeem-first-mtp_advance" inputmode="numeric" maxlength="20"></label>
+        <label>Front-chain MTP delayed budget (sec)<input id="first-redeem-first-mtp_lag" inputmode="numeric" maxlength="20"></label>
+        <label>Caption confirmation time budget (sec)<input id="first-redeem-first-confirmation_budget" inputmode="numeric" maxlength="20"></label>
+        <label>Headline observation time budget (sec)<input id="first-redeem-first-observation_budget" inputmode="numeric" maxlength="20"></label>
+        <label>Reorganisation of the chain surplus (sec)<input id="first-redeem-first-reorg_margin" inputmode="numeric" maxlength="20"></label>
+        <label>Capital-chain cost adjustment residual (sec)<input id="first-redeem-first-fee_bump_margin" inputmode="numeric" maxlength="20"></label>
+        <label>Maximum age (sec, maximum] 30<input id="first-redeem-first-max_age" inputmode="numeric" maxlength="20"></label>
+        <label>Estimated target for head-chain rates (blocks)<input id="first-redeem-first-target_blocks" inputmode="numeric" maxlength="20"></label>
+        <label>Minimum rate for the chain (sat/kvB)<input id="first-redeem-first-min_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+        <label>Maximum rate of the chain (sat/kvB)<input id="first-redeem-first-max_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+        <label>Integer of the RPC version of the front node<input id="first-redeem-first-node_version" inputmode="numeric" maxlength="20"></label>
+        <label><input id="first-redeem-first-require_mempool" type="checkbox">The chain requires mempool to observe.</label>
+        <label><input id="first-redeem-first-require_replacement" type="checkbox">The chain requires reliable replacement.</label>
+        <label><input id="first-redeem-first-require_estimate" type="checkbox">There must be an estimate of the cost of the chain.</label>
+      </fieldset>
+      <fieldset><legend>Sub-chain risks and costs</legend>
+        <label>Sub-chain confirmation floor (blocks)<input id="first-redeem-second-min_confirmations" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain accumulated workload floor<input id="first-redeem-second-min_chainwork_delta" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain MTP budget advance (sec)<input id="first-redeem-second-mtp_advance" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain MTP delayed budget (sec)<input id="first-redeem-second-mtp_lag" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain confirmation time budget (sec)<input id="first-redeem-second-confirmation_budget" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain observation time budget (sec)<input id="first-redeem-second-observation_budget" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain reorganization residual (sec)<input id="first-redeem-second-reorg_margin" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain cost adjustment residual (sec)<input id="first-redeem-second-fee_bump_margin" inputmode="numeric" maxlength="20"></label>
+        <label>Maximum age (seconds, maximum 30)<input id="first-redeem-second-max_age" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain rate estimated target (blocks)<input id="first-redeem-second-target_blocks" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain minimum rate (sat/kvB)<input id="first-redeem-second-min_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+        <label>Sub-chain maximum rate (sat/kvB)<input id="first-redeem-second-max_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+        <label>Integer of the sub-chain node RPC version<input id="first-redeem-second-node_version" inputmode="numeric" maxlength="20"></label>
+        <label><input id="first-redeem-second-require_mempool" type="checkbox">Sub-chain requires mempool observation</label>
+        <label><input id="first-redeem-second-require_replacement" type="checkbox">Sub-chain requires reliable replacement</label>
+        <label><input id="first-redeem-second-require_estimate" type="checkbox">Sub-chain must have cost estimates.</label>
+      </fieldset>
+      <label><input id="first-redeem-require_full_rbf" type="checkbox">Two chains must report full-- RBF</label>
+      <div class="actions"><button id="first-redeem-queue" type="button" disabled>Sign and independently approve the first exchange of secrets line</button><button id="first-redeem-send" type="button" disabled>Disclosure and independent broadcasting of exchange transactions</button></div>
+      <div class="actions"><button id="first-redeem-read" type="button" disabled>Read the history of the original converted signature</button><button id="first-redeem-disclosures" type="button" disabled>Read the original exchange disclosure and dispatch history</button></div>
+      <p id="first-redeem-status" role="status" aria-label="First exchange status" aria-live="polite">No first exchange yet.; Need for the original activity double-link observation and independent approval. </p>
+      <dl><dt>Original txid</dt><dd id="first-redeem-txid"></dd><dt>Original Queue</dt><dd id="first-redeem-action-id"></dd></dl><ul id="first-redeem-history" aria-label="Original signature history"></ul><ul id="first-redeem-disclosure-history" aria-label="Original exchange disclosure and dispatch history"></ul>
+      <p>The valid UTC window is limited by the original contract and manual approval must be done within the window; Expiry close without extension. Form editing revokes uncompleted approval and does not rewrite original signature/exposure/queuing. Lock to clear this page to-do and display, cold history does not select candidates or resume sending permissions. </p>
+    </section>
+    <section aria-labelledby="wallet-participant-redeem-heading">
+      <h2 id="wallet-participant-redeem-heading">Participant Open Secret Exchange</h2>
+      <p>Participant activity observation only, using the original chain or mempool to observe public secrets of authentication. Buttons can be used without proof that the secret is observed or funds are safe; The original wallet must be revalidated. Candidate review, no secret signatures, service disclosure and broadcasting approvals respectively. Local check of signed transactions and independent approval to submit to selected Electrum service. </p>
+      <label>Exchange fees (minimal unit)<input id="participant-redeem-fee_sat" inputmode="numeric" maxlength="20"></label>
+      <label>Original signature cost cap (minimal unit)<input id="participant-redeem-local_fee_cap" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum net receipts (minimal unit)<input id="participant-redeem-local_min_net_amount" inputmode="numeric" maxlength="20"></label>
+      <label>Uncertainty budget for wall clocks (seconds, not less than original contract)<input id="participant-redeem-clock_uncertainty" inputmode="numeric" maxlength="20"></label>
+      <label>Lower limit (blocks) confirmed in the chain<input id="participant-redeem-min_confirmations" inputmode="numeric" maxlength="20"></label>
+      <label>Lower cumulative workload of the chain<input id="participant-redeem-min_chainwork_delta" inputmode="numeric" maxlength="20"></label>
+      <label>Front-chain MTP budget advance (sec)<input id="participant-redeem-mtp_advance" inputmode="numeric" maxlength="20"></label>
+      <label>Front-chain MTP delayed budget (sec)<input id="participant-redeem-mtp_lag" inputmode="numeric" maxlength="20"></label>
+      <label>Caption confirmation time budget (sec)<input id="participant-redeem-confirmation_budget" inputmode="numeric" maxlength="20"></label>
+      <label>Headline observation time budget (sec)<input id="participant-redeem-observation_budget" inputmode="numeric" maxlength="20"></label>
+      <label>Reorganisation of the chain surplus (sec)<input id="participant-redeem-reorg_margin" inputmode="numeric" maxlength="20"></label>
+      <label>Capital-chain cost adjustment residual (sec)<input id="participant-redeem-fee_bump_margin" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum age (sec, maximum] 30<input id="participant-redeem-max_age" inputmode="numeric" maxlength="20"></label>
+      <label>Estimated target for head-chain rates (blocks)<input id="participant-redeem-target_blocks" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum rate for the chain (sat/kvB)<input id="participant-redeem-min_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum rate of the chain (sat/kvB)<input id="participant-redeem-max_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label><input id="participant-redeem-require_mempool" type="checkbox">The chain requires mempool to observe.</label>
+      <label><input id="participant-redeem-require_replacement" type="checkbox">The chain requires reliable replacement.</label>
+      <label><input id="participant-redeem-require_estimate" type="checkbox">There must be an estimate of the cost of the chain.</label>
+      <label><input id="participant-redeem-allow_refund_race" type="checkbox">Explicitly allowing mature refund competition (still subject to SDK risk verification)</label>
+      <div class="actions"><button id="participant-redeem-stage" type="button" disabled>Review and sign Participant candidate for conversion</button><button id="participant-redeem-send" type="button" disabled>Disclosure and independent broadcasting of Participant original exchange transactions</button></div>
+      <div class="actions"><button id="participant-redeem-read" type="button" disabled>Read Participant convertible signature history</button><button id="participant-redeem-disclosures" type="button" disabled>Read Participant’s original convertibility disclosure and dispatch history</button></div>
+      <p id="participant-redeem-status" role="status" aria-label="Continuing conversion status" aria-live="polite">No Participant redeem yet; it needs the original active observation and a verified public secret. </p>
+      <dl><dt>Original txid</dt><dd id="participant-redeem-txid"></dd><dt>Original candidate commitment</dt><dd id="participant-redeem-context"></dd></dl><ul id="participant-redeem-history" aria-label="Participant convertible signature history"></ul><ul id="participant-redeem-disclosure-history" aria-label="Participant ' s original exchange disclosure and dispatch history"></ul>
+      <p>Original candidate cannot be rewrited; Form editing pending approval, failure to keep the original record and not automatically re-sign. Failure to confirm or settle receipt of services. Lock clears that cold history does not select candidates or restore permission to send. </p>
+    </section>
+    <section aria-labelledby="wallet-refund-heading">
+      <h2 id="wallet-refund-heading">Local HTLC Refund</h2>
+      <p>Use your own frozen funds to refund the transaction. Wallet authentication of current confirmation chain and original HTLC, chain MTP must be stricter than the time of refund lock; Wall clocks don’t replace chain maturity. Signature, queue and disclosure/broadcast approval, respectively. </p>
+      <label>Refund charges (minimal unit)<input id="refund-fee_sat" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum cost of signature refunds (minimum unit)<input id="refund-local_fee_cap" inputmode="numeric" maxlength="20"></label>
+      <label>Minimum net refunds (minimum unit)<input id="refund-local_min_net_amount" inputmode="numeric" maxlength="20"></label>
+      <label>Refund cost quote target (blocks)<input id="refund-target_blocks" inputmode="numeric" maxlength="4"></label>
+      <label>Minimum rate of refund (sat/kvB)<input id="refund-min_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label>Maximum refund rate (sat/kvB)<input id="refund-max_sat_per_kvb" inputmode="numeric" maxlength="20"></label>
+      <label><input id="refund-require_estimate" type="checkbox">Refunds must be costed at nodes.</label>
+      <div class="actions"><button id="refund-prepare" type="button" disabled>Prepare and approve the signature of our refund.</button><button id="refund-queue" type="button" disabled>Independent line of refund transactions</button><button id="refund-broadcast" type="button" disabled>Disclosure and broadcast of original refund transactions</button></div>
+      <div class="actions"><button id="refund-read" type="button" disabled>Read the history of the original refund signature</button><button id="refund-disclosures" type="button" disabled>Read original refund disclosure and dispatch history</button></div>
+      <p id="refund-status" role="status" aria-label="Refund status." aria-live="polite">No refunds available; Requires original activity observation and current chain proof. </p>
+      <dl><dt>Approved refunds this time txid</dt><dd id="refund-txid"></dd><dt>Original Refund Queue Actions</dt><dd id="refund-action-id"></dd></dl>
+      <ul id="refund-history" aria-label="Refund signature history"></ul><ul id="refund-disclosure-history" aria-label="Refund disclosure and dispatch history"></ul>
+      <p>Changing the form cancels approvals that are not yet complete; the original signature and queue are not rewritten. The chain service can broadcast a signed transaction as soon as it receives it, and a transaction that has arrived cannot be withdrawn. Node acceptance is not confirmation. There is no automatic retry, re-signing, ACK, or inventory release. Locking clears this page's pending actions and display; the original encrypted history is kept. An isolated reopen only monitors and reads history; it does not restore normal refund permissions. </p>
+    </section>
+    <section aria-labelledby="balance-heading">
+      <h2 id="balance-heading">Verification of balance and source of funds</h2>
+      <p>Confirmed output from selected Electrum query and check source of funds against double-chained currency base and ancestral transactions. </p>
+      <label for="balance-bitcoin-profile">Bitcoin Core Local Chain Configuration JSON</label>
+      <textarea id="balance-bitcoin-profile" rows="3" maxlength="32768" spellcheck="false"></textarea>
+      <label for="balance-purity-profile">Bitcoin Purity Local Chain Configuration JSON</label>
+      <textarea id="balance-purity-profile" rows="3" maxlength="32768" spellcheck="false"></textarea>
+      <label for="balance-start">Scan Start Height</label>
+      <input id="balance-start" value="1" inputmode="numeric" />
+      <label for="balance-locators">Segregation source path JSON</label>
+      <textarea id="balance-locators" rows="3" spellcheck="false">{"bitcoin":[],"purity":[]}</textarea>
+      <p>Normal transfers provide open ancestral paths.; Show source unsolved when path is missing. mature coinbase can directly verify that the two chains are on their roots. </p>
+      <button id="wallet-read-balance" type="button" disabled>Verification of balance and source</button>
+      <p id="wallet-balance-status" role="status" aria-label="Balance Verification Status" aria-live="polite">Not verified; No funding authority granted. </p>
+      <p id="wallet-balance-bitcoin"></p><p id="wallet-balance-purity"></p>
+      <p>"Unseed cost" only indicates a given confirmed path, mempool and global UTXO state still unknown. Segregated and mature input is only a candidate, and funding actions require current risks, costs, unspent and independent approval. </p>
+    </section>
+    <section aria-labelledby="maker-heading">
+      <h2 id="maker-heading">Create and make publicly available price-limited orders</h2>
+      <p>Use selected local records as stand-alone order identity. Signature and issuance of separate ratifications; Unproven balance, unscheduled inventory, unauthorized funds. Every transaction is made using a separate clearance key and a secret. </p>
+      <label for="maker-side">Direction of the order</label><select id="maker-side"><option value="SELL">Sale BTC1, collection BTC</option><option value="BUY">Buy BTC1, pay BTC</option></select>
+      <label for="maker-amount">Number of orders (BTC1)</label><input id="maker-amount" value="1" inputmode="decimal" maxlength="32" />
+      <label for="maker-min-fill">Minimum barter (BTC1)</label><input id="maker-min-fill" value="0.1" inputmode="decimal" maxlength="32" />
+      <label for="maker-price">Price limit (sat/BTC1)</label><input id="maker-price" value="100000" inputmode="decimal" maxlength="32" />
+      <label for="maker-expiry">Order validity period (sec)</label><input id="maker-expiry" value="600" inputmode="numeric" maxlength="5" />
+      <label for="maker-limits">Order local asset constraint JSON</label><textarea id="maker-limits" rows="3" maxlength="32768" spellcheck="false"></textarea>
+      <p>Chain configuration follows the Bitcoin Core/Bitcoin Purity JSON and profile. The asset must be restrained in accordance with BTC1/BTC It’s... 8 Bit Precision; The number of integers that have to meet the price has to be at an intersection. </p>
+      <div class="actions"><button id="maker-create" type="button" disabled>Create price-limited orders</button><button id="maker-publish" type="button" disabled>Publication of signed forms</button><button id="maker-fill" type="button" disabled>Allocation of key to original order</button><button id="maker-read" type="button" disabled>Read original order and release records</button></div>
+      <p id="maker-order-status" role="status" aria-label="Price-limited order status" aria-live="polite">The order identity has not been selected. </p><p id="maker-order-id"></p>
+      <p>Initial orders and dispatch logs are encrypted for preservation. Negotiate, update/cancellation and complete inventory/restoration of access remains accessible; The original order records cannot be considered as currently ready for sale. </p>
+    </section>
+    <section aria-labelledby="discovery-heading">
+      <h2 id="discovery-heading">Found with local selection order</h2>
+      <p>Use saved public relay settings and top independent chain configuration, asset constraint. There’s no need to unlock your wallet.; Click to start connection only. All relays only provide information. Maker still needs local acceptance. </p>
+      <div class="actions"><button id="discovery-start" type="button">Starting to discover orders.</button><button id="discovery-stop" type="button" disabled>Stop discovery of orders</button></div>
+      <p id="discovery-status" role="status" aria-label="Order discovery status" aria-live="polite">Not connected yet. </p>
+      <ul id="discovery-sources" aria-label="Order source connection status"></ul>
+      <ul id="discovery-orders" aria-label="Local order view"></ul>
+      <p id="discovery-selected" role="status" aria-label="Local order selection status" aria-live="polite"></p>
+      <p>Quantity in BTC1 minimum units (100000000 = 1 BTC1) and price in precise N/D sat/BTC1. No choice when history is missing, conflicts are modified, conflicts are cancelled, expired or all sources are disconnected. Online sources do not guarantee the integrity or balance of information; Select not to send TAKE, unscheduled inventory, unauthorized funds. </p>
+    </section>
+    <section aria-labelledby="take-heading">
+      <h2 id="take-heading">Local TAKE Proposal</h2>
+      <p>First select an order and unused local trade key. Role determined by original order; Only sign and encrypt this time. Maker still needs to accept locally. Not yet sent a message or authorized funds. </p>
+      <label for="take-fill_pur">This exchange (BTC1)</label><input id="take-fill_pur" value="1" inputmode="decimal" maxlength="32" />
+      <details class="risk-constraints"><summary>Time frame for consultations and two-chain risk/cost constraints</summary><p>The following default values are used only for regtest. BTC1 / BTC chain security is different; Signing does not prove the current chain risk, cost or balance, and financial actions must be separately verified. </p>
+      <label for="take-expires_seconds">TAKE Valid period (sec)</label><input id="take-expires_seconds" value="90" inputmode="numeric" maxlength="20" />
+      <label for="take-first_funding_seconds">First leg at the latest (seconds)</label><input id="take-first_funding_seconds" value="600" inputmode="numeric" maxlength="20" />
+      <label for="take-second_funding_seconds">2nd leg at the latest (seconds)</label><input id="take-second_funding_seconds" value="1800" inputmode="numeric" maxlength="20" />
+      <label for="take-reveal_seconds">Late disclosure waiting (seconds)</label><input id="take-reveal_seconds" value="10800" inputmode="numeric" maxlength="20" />
+      <label for="take-min_lock_gap">Minimum refund lock differential (sec)</label><input id="take-min_lock_gap" value="86400" inputmode="numeric" maxlength="20" />
+      <label for="take-max_lock_gap">Maximum refund lock differential (sec)</label><input id="take-max_lock_gap" value="259200" inputmode="numeric" maxlength="20" />
+      <label for="take-clock_uncertainty_seconds">UTC Clock error budget (sec)</label><input id="take-clock_uncertainty_seconds" value="2" inputmode="numeric" maxlength="20" />
+      <fieldset><legend>BTC Constraints</legend>
+      <label for="take-bitcoin-max_fee">BTC Maximum cost (minimum unit)</label><input id="take-bitcoin-max_fee" value="1000" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-min_net_amount">BTC Minimum net receipts (minimum unit)</label><input id="take-bitcoin-min_net_amount" value="546" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-min_cpfp_reserve">BTC Minimum acceleration reserve (minimum unit)</label><input id="take-bitcoin-min_cpfp_reserve" value="10000" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-min_confirmations">BTC Minimum confirmation (regtest default only)</label><input id="take-bitcoin-min_confirmations" value="1" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-min_chainwork_delta">BTC Add at least chainwork</label><input id="take-bitcoin-min_chainwork_delta" value="0" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-mtp_advance_seconds">BTC MTP Early budget (sec)</label><input id="take-bitcoin-mtp_advance_seconds" value="7200" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-mtp_lag_seconds">BTC MTP Delayed budget (sec)</label><input id="take-bitcoin-mtp_lag_seconds" value="7200" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-confirmation_budget_seconds">BTC Confirm waiting budget (sec)</label><input id="take-bitcoin-confirmation_budget_seconds" value="600" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-observation_budget_seconds">BTC Secret observation budget (sec)</label><input id="take-bitcoin-observation_budget_seconds" value="600" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-reorg_margin_seconds">BTC Reorganization processing budget (sec)</label><input id="take-bitcoin-reorg_margin_seconds" value="600" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-fee_bump_margin_seconds">BTC Cost acceleration budget (sec)</label><input id="take-bitcoin-fee_bump_margin_seconds" value="600" inputmode="numeric" maxlength="20" />
+      <label for="take-bitcoin-required_observation">BTC Secret observation requirements</label><select id="take-bitcoin-required_observation"><option value="confirmed-only">Only confirm transactions</option><option value="mempool">Include mempool</option></select>
+      <label><input id="take-bitcoin-require_replacement" type="checkbox" checked />Request BTC to support transaction replacement</label></fieldset>
+      <fieldset><legend>BTC1 Constraints</legend>
+      <label for="take-purity-max_fee">BTC1 Maximum cost (minimum unit)</label><input id="take-purity-max_fee" value="1000" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-min_net_amount">BTC1 Minimum net receipts (minimum unit)</label><input id="take-purity-min_net_amount" value="546" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-min_cpfp_reserve">BTC1 Minimum acceleration reserve (minimum unit)</label><input id="take-purity-min_cpfp_reserve" value="10000" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-min_confirmations">BTC1 Minimum confirmation (regtest default only)</label><input id="take-purity-min_confirmations" value="1" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-min_chainwork_delta">BTC1 Add at least chainwork</label><input id="take-purity-min_chainwork_delta" value="0" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-mtp_advance_seconds">BTC1 MTP Early budget (sec)</label><input id="take-purity-mtp_advance_seconds" value="7200" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-mtp_lag_seconds">BTC1 MTP Delayed budget (sec)</label><input id="take-purity-mtp_lag_seconds" value="7200" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-confirmation_budget_seconds">BTC1 Confirm waiting budget (sec)</label><input id="take-purity-confirmation_budget_seconds" value="600" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-observation_budget_seconds">BTC1 Secret observation budget (sec)</label><input id="take-purity-observation_budget_seconds" value="600" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-reorg_margin_seconds">BTC1 Reorganization processing budget (sec)</label><input id="take-purity-reorg_margin_seconds" value="600" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-fee_bump_margin_seconds">BTC1 Cost acceleration budget (sec)</label><input id="take-purity-fee_bump_margin_seconds" value="600" inputmode="numeric" maxlength="20" />
+      <label for="take-purity-required_observation">BTC1 Secret observation requirements</label><select id="take-purity-required_observation"><option value="confirmed-only">Only confirm transactions</option><option value="mempool">Include mempool</option></select>
+      <label><input id="take-purity-require_replacement" type="checkbox" checked />Request BTC1 to support transaction replacement</label></fieldset>
+      </details>
+      <p id="take-role"></p>
+      <div class="actions"><button id="take-create" type="button" disabled>Signature of selected order TAKE</button><button id="take-read" type="button" disabled>Read original TAKE</button><button id="take-backup" type="button" disabled>Export encryption TAKE</button><button id="take-send" type="button" disabled>Private Send source TAKE</button><button id="take-history" type="button" disabled>Read TAKE Send history</button></div>
+      <p id="take-status" role="status" aria-label="TAKE Signature and dispatch status" aria-live="polite">Local key not selected yet. </p><p id="take-id"></p>
+      <p>Grant permission to read original record confirmation status after interruption; Saved prepare key cannot recreate proposal. Separate TAKE Secret is not a complete recovery package. Secret sending requires re-approval, receiving ACK does not mean that the hander accepts; Maker local acceptance and private delivery require separate approval, receiving ACK does not represent that the counterparty has accepted or contributed. </p>
+    </section>
+    <section aria-labelledby="reply-heading">
+      <h2 id="reply-heading">Tucker’s original TAKE response</h2>
+      <p>Select Local Trading Key for Signed Original TAKE. Incoming only validates and encrypts the ACCEPT/ REJECT of the marker; Neither receiving ACK nor receiving information nor binding a contract shall be equal to READY, financing or entering into a deal.]. </p>
+      <div class="actions"><button id="reply-receive" type="button" disabled>Receive original TAKE responses</button><button id="reply-read" type="button" disabled>Read original TAKE Reply history</button><button id="reply-bind" type="button" disabled>Approval of a single binding ACCEPT</button></div>
+      <p id="reply-status" role="status" aria-label="TAKE Response and binding status" aria-live="polite">TAKE Identity not selected. </p><ul id="reply-list" aria-label="Authenticated replies to the original TAKE"></ul>
+      <p>The source record does not represent an independent certificate of engagement. Different effective responses will show a conflict, not a winner.; Original binding and historical reservations. Only a single current ACCEPT can be approved for binding. READY Not sent here, not funded or decrypted, and subsequent separate chain risk and cost approvals are required. </p>
+    </section>
+    <section aria-labelledby="maker-inbox-heading">
+      <h2 id="maker-inbox-heading">Maker Private TAKE Incoming</h2>
+      <p>Select to have the original signed marker identity. Only connect saved play and verify/encrypted saving proposal; Incoming does not represent acceptance, no bookings, no authorization of funds. </p>
+      <div class="actions"><button id="maker-inbox-receive" type="button" disabled>Receive Private TAKE</button><button id="maker-inbox-read" type="button" disabled>Read TAKE Candidate History</button></div>
+      <p id="maker-inbox-status" role="status" aria-label="Maker TAKE inbox status" aria-live="polite">No original marker identity selected yet. </p><ul id="maker-inbox-list" aria-label="Accredited candidate TAKE"></ul>
+      <p>List is a historical proposal; Whether or not to remain valid, the amount can be booked and accepted must be rechecked locally by marker. Local acceptance panel to accept operations independently of key below; Secret transmission ACCEPT requires re-authorization and delivery to the counterparty REJECT also requires independent approval. </p>
+    </section>
+    <section aria-labelledby="control-heading">
+      <h2 id="control-heading">Maker Order Update and Cancel</h2>
+      <p>Select original order identity, read the current appointment and control history. Update only bulletin verified inventory, cancel only new billing; ACCEPT, binding, appointment and financial observation/restoration obligation maintained. </p>
+      <div class="actions"><button id="control-read" type="button" disabled>Read current order controls and appointments</button><button id="control-update" type="button" disabled>Signature of inventory update</button><button id="control-cancel" type="button" disabled>Sign to cancel the new order</button></div>
+      <div class="grid"><label>Reason for order cancellation<input id="control-reason" value="USER_CANCEL" maxlength="64"></label><label>Control message validity in seconds<input id="control-expiry" value="120" inputmode="numeric"></label></div>
+      <label>Original Control Message<select id="control-nonce"><option value="">Read original control records</option></select></label>
+      <div class="actions"><button id="control-publish" type="button" disabled>Publicly release original control messages</button><button id="control-history" type="button" disabled>Read Control Release History</button></div>
+      <p id="control-status" role="status" aria-label="Order Control Status" aria-live="polite">No original marker identity selected yet. </p>
+      <dl><dt>Current appointment (BTC1 min)</dt><dd id="control-reserved"></dd><dt>Original control ID</dt><dd id="control-event-id"></dd></dl><ul id="control-publications" aria-label="Controls public distribution history"></ul>
+      <p>Signature and public publication of separate approvals. Configure new replays by publishing the original ORDER and release the control history required in order of revision; Without front-runners, the orders will be suspended. ACK does not represent network-wide synchronization, refund or release of stocks. Unfinished control intent cannot automatically be resigned. </p>
+    </section>
+    <section aria-labelledby="reject-heading">
+      <h2 id="reject-heading">Maker Rejects Single TAKE</h2>
+      <p>Select the marker identity with the original order. Rejects only one certified proposal, does not cancel the order, does not cancel signed ACCEPT, does not release appointment or chain funds. </p>
+      <div class="actions"><button id="reject-read" type="button" disabled>Read rejected candidates and original records</button></div>
+      <label>Rejected TAKE<select id="reject-take-id"><option value="">Read an accredited candidate first</option></select></label>
+      <div class="grid"><label>Reason for Rejection<input id="reject-reason" value="maker-declined" maxlength="64"></label><label>REJECT Valid period (sec)<input id="reject-expiry" value="120" inputmode="numeric"></label></div>
+      <div class="actions"><button id="reject-create" type="button" disabled>Sign reject selected TAKE</button><button id="reject-send" type="button" disabled>Private Send source REJECT</button><button id="reject-history" type="button" disabled>Read REJECT Send history</button></div>
+      <p id="reject-status" role="status" aria-label="REJECT Signature and dispatch status" aria-live="polite">No original marker identity selected yet. </p><p id="reject-event-id"></p><ul id="reject-publications" aria-label="REJECT Send history"></ul>
+      <p>Signature and dispatch respectively. Failure to complete the signature requires retention and cannot automatically re-sign or reverse acceptance of the same TAKE; Re-test sending requires re-approval, ACK does not prove receipt by the opponent. Other independent TAKE still treated in accordance with inventory policy. </p>
+    </section>
+    <section aria-labelledby="accept-heading">
+      <h2 id="accept-heading">Maker Local Acceptance TAKE</h2>
+      <p>Select a separate key under the original order in the local transaction key record to read the candidate and current inventory. History TAKE still needs to be verified again; Accept appointment of inventory but do not send, fund or decrypt. </p>
+      <div class="actions"><button id="accept-read" type="button" disabled>Read acceptance candidate and current inventory</button></div>
+      <label>Accepted TAKE<select id="accept-take-id"><option value="">Read an accredited candidate first</option></select></label>
+      <div class="grid">
+        <label>ACCEPT Valid period (sec)<input id="accept-expires_seconds" inputmode="numeric" value="60"></label>
+        <label>Appointment cut-off now (sec)<input id="accept-reservation_seconds" inputmode="numeric" value="30"></label>
+        <label>Refund lock on the head.<input id="accept-first_locktime" inputmode="numeric"></label>
+        <label>Second leg refund lock (chain time poking seconds)<input id="accept-second_locktime" inputmode="numeric"></label>
+        <label>First contribution cut-off (UTC seconds)<input id="accept-first_funding_utc" inputmode="numeric"></label>
+        <label>Sub-financing cut-off (UTC seconds)<input id="accept-second_funding_utc" inputmode="numeric"></label>
+        <label>Discovery no later than UTC seconds<input id="accept-latest_reveal_utc" inputmode="numeric"></label>
+      </div>
+      <p>Refund lock is an absolute time stamp on the contract between the two parties, and maturity is determined by the chain MTP; UTC Cut-off cannot be considered evidence of maturity in refunds. This is not a search of the current chain, or is considered to be financially viable. </p>
+      <div class="actions"><button id="accept-create" type="button" disabled>Sign and make an appointment for selection TAKE</button><button id="accept-send" type="button" disabled>Private Send source ACCEPT</button><button id="accept-history" type="button" disabled>Read ACCEPT Send history</button></div>
+      <ul id="accept-publications" aria-label="ACCEPT Send history"></ul>
+      <p id="accept-status" role="status" aria-label="ACCEPT Signature and dispatch status" aria-live="polite">The key has not been selected. </p>
+      <dl><dt>Current number of appointments (BTC1 minimum units)</dt><dd id="accept-reserved"></dd><dt>Original ACCEPT ID</dt><dd id="accept-event-id"></dd><dt>Summary of original contract</dt><dd id="accept-agreement"></dd></dl>
+      <p>Refuse or modify the form will revoke this approval. Read original records reconciliation after interruption; Uncompleted approval intent key saved cannot automatically be resigned. This refusal does not send REJECT to the counterparty, private transmission ACCEPT requires independent approval, other proposals must be rejected by selecting their original marker identity and independently signing/transmitting REJECT. </p>
+    </section>
+    <section aria-labelledby="progress-heading">
+      <h2 id="progress-heading">Transaction process</h2>
+      <ol>
+        <li>Unlock your wallet and encrypt transaction records. </li>
+        <li>Issue or select an order to be accepted locally by marker. </li>
+        <li>Funding after reconciliation of amounts, costs, time frames and double-chain risk. </li>
+        <li>Exchange, refund or restoration of funds; The receipt must be published with a separate permission. </li>
+      </ol>
+      <p>This page is for local regtest only and can be exchanged with individual operational independent approvals. Mainnet is disabled; Full recovery and cross-browser acceptance is not yet complete. </p>
+    </section>
+  </main>
+  <footer>Mainnet is disabled. Encrypted storage does not guarantee that the device is out of charge or protect unlocked pages already taken over. </footer>
+  <script type="module" src="dist/trading.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {BrowserChainBackend} from '../../web/dist/chain-backend.js';
+const wasm=createRequire(import.meta.url)('../../target/wasm-node/purity_wasm.js');
+const [manifest,height,output]=process.argv.slice(2),fixture=JSON.parse(readFileSync(manifest)),c=fixture.funding_review_case,context=c.context;
+const agreement=JSON.parse(wasm.validate_swap_agreement(JSON.stringify(context.order),JSON.stringify(context.take),JSON.stringify(context.accept),JSON.stringify(context.asset_limits),context.now_utc));
+const config=fixture.chains.find(chain=>chain.config.expected_profile_id===agreement.second.chain_profile).config;
+const fetcher=(url,options)=>fetch(url,{...options,headers:{...options.headers,origin:'http://127.0.0.1:18080'}});
+const reader=new BrowserChainBackend(config,wasm,fetcher),snapshot=await reader.getVerifiedSnapshot();
+const proof=await reader.getConfirmedTransaction(snapshot,c.expected_second.txid,height);
+assert.equal(proof.funds_authorized,false);assert.equal(proof.utxo_status,'unknown');assert.equal(proof.profile,agreement.second.chain_profile);
+assert.deepEqual(proof.outputs[0],{vout:'0',amount_sat:context.accept.payload.settlement.second.amount,script_pubkey:agreement.second.script_pubkey});
+writeFileSync(output,JSON.stringify({source:'node_client_after_chrome_reload',proof},null,2)+'\n');

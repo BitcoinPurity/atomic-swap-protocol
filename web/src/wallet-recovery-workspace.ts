@@ -1,0 +1,14 @@
+export const WORKSPACE_MAX_BYTES=67108864;
+export const WORKSPACE_MAX_ROWS=65536;
+export type WorkspacePins={bitcoin_profile:string;purity_profile:string};
+export type WorkspaceEnvelope={format:'purity-wallet-recovery-workspace-v1';archive_id:string;wallet_id:string;bitcoin_profile:string;purity_profile:string;iv:string;ciphertext:string};
+export type WorkspaceRow={key:string;value:unknown};
+export type WorkspaceBody={format:'purity-wallet-recovery-workspace-body-v1';base_archive:string;recovery_rows:WorkspaceRow[];sdk_rows:WorkspaceRow[]};
+const bad=()=>Error('invalid encrypted recovery workspace');
+export function workspaceEnvelope(value:unknown,pins:WorkspacePins):WorkspaceEnvelope{
+ const e=value as WorkspaceEnvelope;if(!e||typeof e!=='object'||Array.isArray(e)||Object.keys(e).sort().join()!=='archive_id,bitcoin_profile,ciphertext,format,iv,purity_profile,wallet_id'||e.format!=='purity-wallet-recovery-workspace-v1'||e.bitcoin_profile!==pins.bitcoin_profile||e.purity_profile!==pins.purity_profile)throw bad();for(const k of ['archive_id','wallet_id','bitcoin_profile','purity_profile'] as const)if(typeof e[k]!=='string'||!/^[0-9a-f]{64}$/.test(e[k]))throw bad();if(typeof e.iv!=='string'||!/^[0-9a-f]{24}$/.test(e.iv)||typeof e.ciphertext!=='string'||e.ciphertext.length>(WORKSPACE_MAX_BYTES+16)*2||e.ciphertext.length<32||e.ciphertext.length%2!==0||!/^[0-9a-f]+$/.test(e.ciphertext))throw bad();return e;
+}
+export function workspaceAad(e:Pick<WorkspaceEnvelope,'archive_id'|'wallet_id'|'bitcoin_profile'|'purity_profile'>):Uint8Array<ArrayBuffer>{return new TextEncoder().encode(JSON.stringify(['Purity/WalletRecoveryWorkspace/v1',e.archive_id,e.wallet_id,e.bitcoin_profile,e.purity_profile]));}
+export function workspaceBody(value:unknown,base:Pick<WorkspaceEnvelope,'archive_id'|'wallet_id'>,originalSdkKeys:readonly string[]):WorkspaceBody{
+ const b=value as WorkspaceBody;if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).sort().join()!=='base_archive,format,recovery_rows,sdk_rows'||b.format!=='purity-wallet-recovery-workspace-body-v1'||typeof b.base_archive!=='string'||b.base_archive.length>67109408)throw bad();const namespaces=new Set(originalSdkKeys);for(const [kind,list] of [['recovery',b.recovery_rows],['sdk',b.sdk_rows]] as const){if(!Array.isArray(list)||list.length>WORKSPACE_MAX_ROWS)throw bad();let previous='';for(const row of list){if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join()!=='key,value'||typeof row.key!=='string'||row.key<=previous)throw bad();if(kind==='recovery'?!(row.key.startsWith(base.archive_id+'/')||row.key.split('/')[1]===base.archive_id):!namespaces.has(row.key)&&!row.key.startsWith('wallet-order:'+base.wallet_id+'/'))throw bad();previous=row.key;}}for(const key of namespaces)if(!b.sdk_rows.some(r=>r.key===key))throw bad();return b;
+}

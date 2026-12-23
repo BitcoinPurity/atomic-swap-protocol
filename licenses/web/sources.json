@@ -1,0 +1,36 @@
+{
+  "wasm_bindgen_generator": {
+    "version": "0.2.128",
+    "checksum": "e771daffd9404412ad1b20076ab5d0aa9f8c031e5d1734c362f720cf5538f8e3"
+  },
+  "native_upstream_texts": {
+    "SQLite-PUBLIC-DOMAIN.txt": {
+      "url": "https://docs.rs/crate/libsqlite3-sys/0.39.1/source/sqlite3/sqlite3.c",
+      "sha256": "49cf7bcb103eb3244150a23bb23d840370a4762914faf1b450072a4b03c14670",
+      "packages": ["libsqlite3-sys-0.39.1"]
+    }
+  },
+  "upstream_texts": {
+    "CC0-1.0.txt": {
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt",
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "packages": [
+        "base58ck-0.1.101",
+        "bitcoin-0.32.102",
+        "bitcoin-io-0.1.101",
+        "bitcoin-units-0.1.101",
+        "bitcoin_hashes-0.14.101"
+      ]
+    },
+    "MITNFA.txt": {
+      "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.28.0/text/MITNFA.txt",
+      "sha256": "d436716f7a05466f52443893079761c8a88f4967d0ef490fabc0a1c9ef1c3a1d",
+      "packages": ["hex_lit-0.1.1"]
+    },
+    "simd-LICENSE": {
+      "url": "https://raw.githubusercontent.com/Nugine/simd/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE",
+      "sha256": "71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d",
+      "packages": ["uuid-simd-0.8.0", "vsimd-0.8.0"]
+    }
+  }
+}

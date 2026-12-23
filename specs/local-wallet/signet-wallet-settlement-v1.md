@@ -1,0 +1,37 @@
+# Signet Wallet Double-System Clearing-only Group v1
+
+Link RQ-006/ REQ-009/ TASK-010. Local reference interface without modification of order/swap/relaywire. Dependency [Native group](signet-settlement-v1.md), [History borrowing](signet-history-borrow-v1.md) and [Original funding tied](signet-wallet-contract-spend-v1.md).
+
+## Call and policy
+
+`reviewSwapSettlement(tradeId, readers, policy, clockUncertaintySeconds, signal?)` Return Promise. Readers are user-controlled bitcoin/poverty Reader. MUST only leads to original trades, legs, characters, scripts, funding points and history. CallerMUST NOT Assigns replacement raw, point or context. Reader quote, policy and UTC uncertainty MUST captured before the first await, and subsequent caller changes should not affect this judgement. Native Constructor and Authentication MUST capture when the wallet is open, and then provider cannot replace current capacity.
+
+policy is the strict object: first/second contains `min_confirmations,min_chainwork_delta,max_recent_reorg_depth,max_age` each and outer layer `max_clock_uncertainty,max_first_amount,max_second_amount`. Values are the norm u64 strings. The confirmed/reorganised field is also subject to the ceiling of u32 and the confirmed/time-barred/diple-value cap of MUST is positive. Each chain identifies and works the MUST policy against the signature threshold for the contract. The amount cannot exceed the apparent limit. Max_clock_uncertainty may not be greater than the original contracting risk constraint,lockUncertancySeconds may not be greater than the local ceiling. MUST does not set the default for UC and does not push down weaker policies from observation.
+
+This UTC window is `[now-clockUncertaintySeconds, now]` and no spills down the lower bounds. Waiting for original source lock, historical validation, chain reading, Native combination and final source reading shared from call start 30 seconds UTC/single budget. MUST checks budgets again after final source reading is completed. Backwards, UTC start plus 30 or single-tone 30 seconds, external cancellation/barrel closing failed. The result of the check-in but timeout cannot be returned.
+
+## Original source and history of retention
+
+MUST certifies original watch ownership and original relation. The party must have its original freeze record and complete signed funding, while the other party must have its original signature notice and both parties' original READY. MUST certifier for trade/ agreement/ ACCEPT, actual, leg, chain, script, amount and accuracyoutpoint. We're still tied to the original wtxid. Note does not commit itself to perpetr wtxid, MUST takes from the current full validated script discovery, not use relay or unverified RPC hint. New evidence does not automatically invalidate old sources or acquire new privileges.
+
+Both-legged MUST loads all original encrypted evidence headers, quotes, and observation status, authentication summary chain and current state summary. History input MUST shares only assembly logic with single leg `reviewSwapWatchHistory`: retain wholetimetimeline, point-by-point realsender anchor, known but unattended expenses, original pause/faault and former reorganization. No cut, reset or interpret a missing item as zero. History head missing initial evidence, state mismatches, pauses, default/unproved events or unattended MUST refused grouping. Full declaration of history does not equal the full external source/antiroll certificate.
+
+Original vasult, watch, native frozen/signed, perer notice/ READY, two observation tanks, headers of evidence and source secret for each blob are equal before and after consumption. Loss or change fails, does not repair, cover, re-sign, reissue or clear. The shared evidence portal was cancelled while waiting for its initial source lock. The separation copy is restored. May read calls only, and cannot be re-qualified as a Writer.
+
+## Current Certificate & Grouping
+
+Two-chain MUTSTs take fixed snapshots, check the Signet chain/activate identity and original watch anchor. Full current archive first capture, then borrow proof. Reading fields with Reader are not allowed to re-enter. MUST borrows the same snapshot 's accurate point/wtxid Native confirmed-spend, then constructs it through a complete archive and borrows the corresponding Native history. Four real Native objects must survive to get into Brownser SignetSettlementReview, MUST Not into JSON's fake certificate.
+
+MUST checked the Reader summary as proof.finish (checked_at only) and bound the original chain/script/point/value/start/tip/256 bitwork/observation UTC. The original Native HTLC contract result, MUST accurately inherited the inclusion of the summary and the original binding, except for the aged_htlc, contractual payments and known reeem/refund branch. Redeem must report public secrets, refund must be mature and MTP is more strict than the agreement to locktime. Only two revereems or double refunds supported by the Native combination are allowed, and a single leg refund may not be inserted into this entrance with a fake second leg.
+
+MUTS accurately checked the original identity of the combination, two contracts, two histories, original polity, UTC window, Native reorganization floor, uncome and fixed expiri. Unknown public field, extra secret, privileges raised or summary changes rejected. Reqest_id is generated by a captured trusted Native constructor, local packaging to verify Hash format. It's not a separate funding mandate. Every Native/Reader loan must end when it is successful, failed or cancelled. Temporary grouping of MUST just happens to be free once.
+
+After the loan, UST reviews the current tip and original snapshot, then completes the original wallet source review and final time door closure. Cross-chain reading is not a global atomic snapshot. Any chain may be reorganized after inspection and this interface does not provide unconditional final assurance.
+
+## Output and Evidence Boundaries
+
+Results are `purity-signet-wallet-settlement-review-v1`, comprising: Wallet_id/trade_id, First/second funding_sources (local_wtxid or notice_event_id), respective last_record_ids, Canonical settlement_json, revieed_at_utc and extirres_at_utc. Reference object and outer level MUST freeze. Reviewed_at is the Native Review Time. Expicres is the lowest value of the original Native contract/historical/policy prescription and the lower value of the UTC budget cut-off, which is not renewed. The inner expires of the native settlement_json keep the Native period.
+
+MUST maintains source_authpiced=false, history_completeness_proved = false and funds/broadcast/ secret_exposure  /  recovery_reactivated  /  inventory_release /receipt six permission false. MUST does not output Raw, Feed, preimage, completetext/request. No wallet/sign/broadcast/release of inventory/authorization receipt. Entry into isolation, external integrity, terminal inventory/receipts and complete funded restoration still have to be completed independently.
+
+Original signature/encrypted source and historical header/full block re-opening test is authentic. If HTLC contains and eventually Native combinations are replaced by models, MUST clearly scores. The real Native border must reject model send objects and not treat them as a public chain HTLC fund or fully recover receipt and inspection. Publicly postpone the receipt and inspection of Signet funds, Phase8 - 9 not completed, independent audit not scheduled, offlined.

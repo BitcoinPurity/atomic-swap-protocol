@@ -1,0 +1,43 @@
+import {loadTradingPage} from '../helpers/browser-load-navigation.mjs';
+import {test,expect} from '@playwright/test';
+test('first redeem controls disclose distinct secret and network boundaries without authority',async({page})=>{await loadTradingPage(page);for(const id of ['first-redeem-queue','first-redeem-send']){await expect(page.locator('#'+id)).toHaveCount(1);await expect(page.locator('#'+id)).toBeDisabled();}await expect(page.locator('[aria-labelledby="wallet-first-redeem-heading"]')).toContainText('Check signed transactions locally');await expect(page.locator('[aria-labelledby="wallet-first-redeem-heading"]')).toContainText('secret');});
+import {walletWatchServers} from '../helpers/wallet-watch-server.mjs';import {provisionFirstRedeemUI} from '../helpers/wallet-first-redeem-ui.mjs';
+let service;test.beforeAll(async()=>{service=await walletWatchServers();});test.afterAll(async()=>service.close());
+for(const side of ['BUY','SELL'])for(const party of ['maker','taker'])test(`actual first redeem UI ${side}/${party} independently signs reveals discloses and broadcasts`,async({page,context})=>{
+ test.setTimeout(360000);const f=await provisionFirstRedeemUI(page,context,service,side,party),p=f.firstPage,baseline=service.fundingCalls.length;
+ await p.bringToFront();
+ await expect.poll(()=>p.evaluate(()=>document.hasFocus())).toBe(true);
+ const queue=p.locator('#first-redeem-queue'),send=p.locator('#first-redeem-send'),dialog=p.getByRole('dialog');
+ await expect(queue).toBeEnabled();
+ await queue.focus();
+ await expect(queue).toBeFocused();
+ await p.keyboard.press('Enter');
+ await expect(dialog).toContainText('Current secret disclosure risk on both chains');
+ await expect(dialog.getByRole('heading',{level:2})).toBeFocused();
+ await p.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await expect(p.locator('#first-redeem-status')).toContainText('Declined');
+ await expect(queue).toBeEnabled();
+ await expect.soft(queue).toBeFocused();
+ expect(service.fundingCalls.length).toBe(baseline);
+ await p.locator('#first-redeem-queue').click();await expect(p.getByRole('dialog')).toBeVisible();await p.locator('#first-redeem-fee_sat').evaluate(e=>{e.value='999';e.dispatchEvent(new Event('input',{bubbles:true}));});await expect(p.getByRole('dialog')).toHaveCount(0);await expect(p.locator('#first-redeem-status')).toContainText('Declined');await p.locator('#first-redeem-fee_sat').fill('1000');
+ await p.locator('#first-redeem-queue').click();await p.getByRole('button',{name:'Approve signature',exact:true}).click();await expect(p.getByRole('dialog')).toContainText('disclosure marker');await p.getByRole('button',{name:'Approve Reveal the secret and queue the original redeem transaction',exact:true}).click();await expect(p.locator('#first-redeem-status')).toContainText('Disclosure marker and redeem queue saved');await expect(p.locator('#first-redeem-queue')).toBeDisabled();const txid=await p.locator('#first-redeem-txid').textContent();expect(service.fundingCalls.length).toBe(baseline);service.setFundingSummary(await p.evaluate(()=>window.firstRedeemSummary));await p.locator('#first-redeem-fee_sat').fill('999');await p.locator('#first-redeem-send').click();await expect(p.locator('#first-redeem-status')).toContainText('not completed');await expect(p.getByRole('dialog')).toHaveCount(0);expect(service.fundingCalls.length).toBe(baseline);await p.locator('#first-redeem-fee_sat').fill('1000');
+ await expect(send).toBeEnabled();
+ await send.focus();
+ await expect(send).toBeFocused();
+ await p.keyboard.press('Enter');
+ await expect(dialog).toContainText('transaction locally');
+ await expect(dialog.getByRole('heading',{level:2})).toBeFocused();
+ await p.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await expect(p.locator('#first-redeem-status')).toContainText('Declined this redeem disclosure');
+ await expect(send).toBeEnabled();
+ await expect.soft(send).toBeFocused();
+ expect(service.fundingCalls.length).toBe(baseline);
+ await p.locator('#first-redeem-send').click();await p.getByRole('button',{name:'Approve Disclose your signed redeem transaction',exact:true}).click();await expect(p.getByRole('dialog')).toContainText('Node acceptance');expect(service.fundingCalls.length).toBe(baseline);await p.getByRole('button',{name:'Approve Broadcast the original redeem transaction',exact:true}).click();await expect(p.locator('#first-redeem-status')).toContainText('reports receiving original exchange transactions');await expect(p.locator('#first-redeem-send')).toBeDisabled();await p.locator('#first-redeem-read').click();await expect(p.locator('#first-redeem-history li')).toHaveCount(1);await p.locator('#first-redeem-disclosures').click();await expect(p.locator('#first-redeem-disclosure-history')).toContainText(txid);await expect(p.locator('#first-redeem-disclosure-history')).toContainText('completed');expect(service.fundingCalls.slice(baseline).map(request=>request.op)).toEqual(['electrum_redeem_broadcast']);
+ if(side==='SELL'&&party==='maker'){await p.locator('[aria-labelledby="wallet-first-redeem-heading"]').screenshot({path:'target/phase8-first-redeem-ui-desktop.png'});await p.setViewportSize({width:375,height:900});expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await p.locator('[aria-labelledby="wallet-first-redeem-heading"]').screenshot({path:'target/phase8-first-redeem-ui-mobile.png'});}
+ await p.getByRole('button',{name:'Stop foreground monitoring of both chains',exact:true}).click();await expect(p.locator('#wallet-watch-status')).toContainText('Stopped');await p.getByRole('button',{name:'Lock wallet',exact:true}).click();await expect(p.locator('#first-redeem-txid')).toBeEmpty();await expect(p.locator('#first-redeem-history li')).toHaveCount(0);await expect(p.locator('#first-redeem-disclosure-history li')).toHaveCount(0);await p.reload();await p.locator('#wallet-id').selectOption(f.parties[party].id);await p.getByLabel('Wallet unlock key').fill(f.parties[party].unlock);await p.getByRole('button',{name:'Unlock selected wallet',exact:true}).click();await p.getByLabel('Local trade key record').selectOption(f.parties[party].session.session_id);await p.locator('#first-redeem-read').click();await expect(p.locator('#first-redeem-history')).toContainText(txid);await p.locator('#first-redeem-disclosures').click();await expect(p.locator('#first-redeem-disclosure-history')).toContainText(txid);await expect(p.locator('#first-redeem-queue')).toBeDisabled();await expect(p.locator('#first-redeem-send')).toBeDisabled();await f.pages.taker.close();
+});
+test('short UTC window expires without signature and rejected reveal preserves only original signature',async({page,context})=>{
+ test.setTimeout(360000);const f=await provisionFirstRedeemUI(page,context,service),p=f.firstPage,baseline=service.fundingCalls.length;await p.locator('#first-redeem-max_clock_uncertainty').fill('2');await p.locator('#first-redeem-queue').click();await expect(p.getByRole('dialog')).toContainText('End of valid UTC window');await expect(p.getByRole('dialog')).toHaveCount(0,{timeout:5000});await expect(p.locator('#first-redeem-status')).toContainText('Declined');await p.locator('#first-redeem-read').click();await expect(p.locator('#first-redeem-history li')).toHaveCount(0);await expect(p.locator('#first-redeem-queue')).toBeEnabled();await p.locator('#first-redeem-max_clock_uncertainty').fill('20');await p.locator('#first-redeem-queue').click();await p.getByRole('button',{name:'Approve signature',exact:true}).click();await expect(p.getByRole('dialog')).toContainText('disclosure marker');await p.getByRole('button',{name:'Decline',exact:true}).click();await expect(p.locator('#first-redeem-status')).toContainText('Declined revealing the secret');await expect(p.locator('#first-redeem-queue')).toBeDisabled();await expect(p.locator('#first-redeem-send')).toBeDisabled();await p.locator('#first-redeem-read').click();await expect(p.locator('#first-redeem-history li')).toHaveCount(1);await expect(p.locator('#first-redeem-txid')).toBeEmpty();expect(service.fundingCalls.length).toBe(baseline);await f.pages.taker.close();
+});

@@ -1,0 +1,11 @@
+[package]
+name = "purity-order-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+purity-wire = { path = "../shared/wire" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

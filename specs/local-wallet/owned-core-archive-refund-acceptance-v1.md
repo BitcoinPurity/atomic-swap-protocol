@@ -1,0 +1,17 @@
+# I'm in quarantine for emergency refunds.
+
+Status: 4 profiles for refund and default/actual actual HTTP acceptances of 2 regular refunds. Non-TLS, mainnet or complete restoration approval.
+
+-- archive-refund MUST for visible mode, with --refund/- first-redeem / --swap/- fee-kind. Default funding-only to maintain original boundary with existing mode MUST. Each time MUST use the new independent double Core regtest datadir, zeropeers and standardness. Bitcoin Purity reducated_data is only recorded test fixture, no push-up of the mainnet. Reliance on project source read-only, running before and after MUST Checking actual technology sources, JS/WASM and the actual procedures.
+
+MUST Archiving from original CSPRNG wallet, old journal/watch/two READY/bribble and notification. Personal Key MUST NOT Import Core. Exporting original encrypted archive MUST Stop and lock the previous wallets. Each MUST party authenticate import and isolate migration of original archive in the context of an independent browser, and recover UI refunds by actually. No active wallets, isolation or loan sources can be installed. MUST Set the rival chain endpoint as non-usable, refunds only by the chain in which they are located and no double chain can be required to restore authorization.
+
+Two-chain MTPs are precise equal to MUST authentication readiness when the leg is originally timestamp locked, signature record/Native signature call/raw upload is zero. After strict maturity MUST click STAGE/ SIGN/DISCLOSE / BRODAST. Real UTC continues to move along with the clips without freezing or postponing the original one-way budget.
+
+Controller MUST only accept open address/chain/txid/lock time, MUST NOT construct, sign or broadcast personal refunds. For each refund MUST real Core mempool entry and base feel is entering into the original HTLC, digging around txid/wtxid, confirming that the former unpoint consumption and the original refund script are heading towards UTXO. Independent Python check MUST Rebuild full HTLC and validate v2, RBF Sequence, empty scriptSig, original timestamp lock and strict parent MTP, three Witness/emptyrefund selfor, former Gross-minus-fee and 1000 minimum unit fee. Core provides evidence of the execution of CCDSA and scripts, and the unit composite structure vector cannot be independently certified for signature.
+
+After each party confirms MUST authenticate wallet refund signature/disclose/SDK history, and close down open read-only contrasts. MUST Keep accurate signatures/send records and epoch, do not re-mark/upload/auto select or resume activity rights. MUST Physical identification of each archive_id/session_id /role/leg/candidatecontext/txid/wtxid/fee with the two chains. Evidence of duplication, missing, wrong-chain or reactivated. The report contains only open metadata, excluding feed/cookie/PK/LOCK key/preimage/raw.
+
+BUY / SELL x marker/taker Initiator IV configuration MUST adopted. Old funding-only compatible with normal refund mode MUST Passed. Zero failures/jumping/flaky, no changes to program/technical input before and after eachstrome MUST. Failed to keep as independent record without overwrite remarking as successful.
+
+Double refund confirmed that no authorization was granted for the finalization of Native, release of inventory, release of price/receipt or restoration. Loopback HTTP, local low risk recognition and reduced_data fixture do not prove TLS, mainnet, reconciliation of incomplete results across the library, full record of new backup or complete Phase8 after import - 9. Local only, no push.

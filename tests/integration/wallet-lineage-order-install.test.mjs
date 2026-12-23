@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {BrowserWalletRecoveryLineage as L} from '../../web/dist/local-wallet.js';
+test('owned lineage has explicit isolated group install, retry, readonly cold open and reconciliation without generic funds authority',()=>{for(const k of ['migrateOrderGroup','retryOrderGroup','openMigratedOrderGroup','reconcileOrderGroup'])assert.equal(typeof L.prototype[k],'function',k);for(const k of ['sign','broadcast','restoreRuntime','activate'])assert.equal(typeof L.prototype[k],'undefined',k);});

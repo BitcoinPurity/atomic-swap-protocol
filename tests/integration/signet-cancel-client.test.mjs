@@ -1,0 +1,11 @@
+import {checkpointHeaderWindow} from '../helpers/signet-evidence-fixture.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {BrowserSignetReader} from '../../web/dist/signet-reader.js';
+import {signetCancelTransportFixture} from '../helpers/signet-cancel-transport.mjs';
+import {exerciseSignetCancelClient} from '../helpers/signet-cancel-client.mjs';
+const wasm=createRequire(import.meta.url)('../../target/wasm-node/purity_wasm.js');
+const load=n=>JSON.parse(readFileSync(new URL('../../specs/chain-profiles/'+n+'.json',import.meta.url),'utf8')),a=load('signet-activation-coinbases'),s=load('signet-header-successors');
+for(const chain of ['bitcoin','purity'])test('Signet '+chain+' cancellation client gates actual 32-input bytes before transport',async()=>{const blocks=[a[chain],...s[chain].successors],r=await exerciseSignetCancelClient(BrowserSignetReader,wasm,chain,[...checkpointHeaderWindow,...blocks.map(row=>row.header_hex)].slice(-12).join(''),blocks.map(v=>v.block_hash),signetCancelTransportFixture(chain));assert.equal(r.above_htlc_limit,true);assert.equal(r.no_automatic_retry,true);assert.equal(r.no_raw_in_hints,true);});

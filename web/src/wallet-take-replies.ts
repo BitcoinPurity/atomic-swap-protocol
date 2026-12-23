@@ -1,0 +1,5 @@
+import type {MakerTakeObservation,MakerInboxOptions} from './maker-inbox.js';
+export type WalletTakeReplyVerifier={prepare_browser_taker_reply(intent:string,outer:string,key:string,source:string,now:string):string;validate_browser_taker_intent(intent:string,now:string):string;check_browser_taker_reply_current(intent:string,now:string):string};
+export type WalletTakeReplies=Readonly<{replies:readonly {event_id:string;message_type:'ACCEPT'|'REJECT';inner_json:string;observations:readonly MakerTakeObservation[]}[];conflicted:boolean;binding_decision:null|Readonly<{event_id:string;binding_id:string;created_at_utc:string}>;funds_authorized:false}>;
+export type WalletTakeReplyOptions=MakerInboxOptions;
+export type WalletTakeReplyBindOptions={approve:(request:Readonly<{operation:'BIND_ACCEPT';session_id:string;accept_json:string;binding:Readonly<Record<string,unknown>>;expires_at_utc:string;funds_authorized:false}>,signal:AbortSignal)=>boolean|Promise<boolean>;clock?:()=>string;monotonic?:()=>number;signal?:AbortSignal};

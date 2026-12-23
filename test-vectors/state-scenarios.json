@@ -1,0 +1,74 @@
+[
+  {
+    "requirement": "V3-M1",
+    "name": "cancel_broadcast_original_confirms",
+    "initial": "FUNDING_CANCEL_BROADCAST",
+    "event": "original funding reaches risk depth",
+    "expected": "reject-or-recover",
+    "assertion": "HTLC_RECOVERY; do not release inventory",
+    "execution_status": "specification-only; runtime test required in Phase 5/6"
+  },
+  {
+    "requirement": "V3-M2",
+    "name": "legacy_input",
+    "initial": "INITIATOR_FUNDING_CREATED",
+    "event": "legacy or nested input",
+    "expected": "reject-or-recover",
+    "assertion": "reject before signer/freeze",
+    "execution_status": "specification-only; runtime test required in Phase 5/6"
+  },
+  {
+    "requirement": "V3-M3",
+    "name": "non_rbf_refund_pinning",
+    "initial": "SECRET_OBSERVED",
+    "event": "Never/OptIn backend rejects replacement",
+    "expected": "reject-or-recover",
+    "assertion": "reconcile and recover; no guaranteed redeem win",
+    "execution_status": "specification-only; runtime test required in Phase 5/6"
+  },
+  {
+    "requirement": "V3-M4",
+    "name": "mtp_advance_budget_breached",
+    "initial": "WAIT_PARTICIPANT_CONFIRMATIONS",
+    "event": "tip MTP outruns assumed advance",
+    "expected": "reject-or-recover",
+    "assertion": "disable first reveal",
+    "execution_status": "specification-only; runtime test required in Phase 5/6"
+  },
+  {
+    "requirement": "V3-M5",
+    "name": "take_role_override",
+    "initial": "OPEN",
+    "event": "TAKE includes initiator_party",
+    "expected": "reject-or-recover",
+    "assertion": "reject unknown field",
+    "execution_status": "specification-only; runtime test required in Phase 5/6"
+  },
+  {
+    "requirement": "V3-M6",
+    "name": "mtp_equals_locktime",
+    "initial": "REFUND_WAIT",
+    "event": "tip MTP == refund locktime",
+    "expected": "reject-or-recover",
+    "assertion": "remain REFUND_WAIT",
+    "execution_status": "specification-only; runtime test required in Phase 5/6"
+  },
+  {
+    "requirement": "V3-M7",
+    "name": "peer_ready_lost",
+    "initial": "WAIT_READY",
+    "event": "own READY sent; peer funding arrives",
+    "expected": "reject-or-recover",
+    "assertion": "watch and retrieve READY; do not forget or unsafe-fund",
+    "execution_status": "specification-only; runtime test required in Phase 5/6"
+  },
+  {
+    "requirement": "V3-M8",
+    "name": "secret_in_sign_request",
+    "initial": "WAIT_PARTICIPANT_CONFIRMATIONS",
+    "event": "SignRequest carries preimage or full secret witness",
+    "expected": "reject-or-recover",
+    "assertion": "reject SecretInRequest",
+    "execution_status": "specification-only; runtime test required in Phase 5/6"
+  }
+]

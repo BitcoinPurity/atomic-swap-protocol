@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {BrowserMakerOrderJournal as M} from '../../web/dist/order-journal.js';
+test('projected order has explicit atomic multi-SDK import and cold open without replacing reconstruction APIs',()=>{assert.equal(typeof M.importWalletProjectionGroup,'function');assert.equal(typeof M.openWalletProjectionGroup,'function');assert.equal(typeof M.importWalletLedgerGroup,'function');assert.equal(typeof M.openWalletLedgerGroup,'function');});

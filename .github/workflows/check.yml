@@ -1,0 +1,350 @@
+name: Experimental protocol checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: python3 -c 'import sys; print(sys.version); assert sys.version_info >= (3, 11), "Python 3.11+ required"'
+      - run: bash tools/ci-rustup.sh
+      - run: rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+      - run: rustup default 1.96.0
+      - run: npm ci --ignore-scripts
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo test --locked -p purity-swap-runtime --bin purity_swap_regtest_agent --features regtest-fault-injection
+      - run: cargo clippy --locked -p purity-swap-runtime --bin purity_swap_regtest_agent --features regtest-fault-injection -- -D warnings
+      - run: cargo build --locked -p purity-chain-backends
+      - run: cargo build --locked -p purity-chain-backends --example regtest_fee_observation --example regtest_package_observation
+      - run: npm run test:fee-native-probe-contract
+      - run: cargo install wasm-bindgen-cli --version 0.2.128 --locked
+      - run: bash tools/build-wasm.sh
+      - run: npm run web:build
+      - run: npm run test:fee-browser-probe-contract
+      - run: npm run check
+  regtest:
+    runs-on: ubuntu-latest
+    env:
+      # The regtest helpers are CPU-bound; dev builds keep debug assertions and overflow checks.
+      CARGO_PROFILE_DEV_OPT_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: python3 -c 'import sys; print(sys.version); assert sys.version_info >= (3, 11), "Python 3.11+ required"'
+      - run: bash tools/ci-rustup.sh
+      - run: rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
+      - run: rustup default 1.96.0
+      - run: npm ci --ignore-scripts
+      - run: bash tools/ci-go.sh
+      - run: go install github.com/fiatjaf/nak@v0.22.3 && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: cargo build --locked -p purity-chain-backends
+      - run: cargo build --locked -p purity-chain-backends --example regtest_fee_observation --example regtest_package_observation
+      - run: cargo build --locked -p purity-swap --example regtest_fixture -p purity-chain-backends --example regtest_htlc_proof
+      - run: python3 tests/regtest/signed_two_leg.py
+      - run: python3 tests/regtest/cancel_signer.py
+      - run: python3 tests/regtest/htlc_cycle.py
+      - run: python3 tests/regtest/funding_witness.py --directory target/electrum-funding-witness
+      - run: >-
+          cargo build --locked -p purity-swap --example regtest_agreement_fixture
+          -p purity-swap-runtime --example regtest_funding_preparation --example regtest_public_preimage
+          --example regtest_watch_poll --example regtest_observed_spend --example regtest_funding_cancel
+          --example regtest_emergency_refund --example regtest_emergency_first_redeem --example regtest_recovery_authorization
+          --example regtest_emergency_funding_cancel
+          --example regtest_stage_first_funding --example regtest_stage_second_funding
+          --bin purity_swap_regtest_agent --bin purity_swap_regtest_negotiator --bin purity_swap_regtest_recovery
+      - run: python3 tests/regtest/funding_preparation.py --queue --report target/electrum-funding-preparation.json
+      - run: python3 tests/regtest/funding_preparation.py --queue --reverse --report target/electrum-funding-preparation-reverse.json
+      - run: python3 tests/regtest/public_preimage.py --directory target/electrum-public-preimage
+      - run: python3 tests/regtest/large_public_carrier.py --directory target/electrum-large-public-carrier
+      - run: python3 tests/regtest/watch_poll.py --service-outage --report target/electrum-watch-poll.json
+      - run: python3 tests/regtest/watch_first_chain_outage.py --report target/electrum-watch-first-chain-outage.json
+      - run: python3 tests/regtest/watch_unfunded_review.py --report target/electrum-watch-unfunded-review.json
+      - run: python3 tests/regtest/recovery_watch.py --report target/electrum-recovery-watch.json
+      - run: python3 tests/regtest/durable_agent_process.py --legacy-trade --report target/electrum-durable-agent.json
+      - run: python3 tests/regtest/native_ready.py --abort --report target/electrum-native-ready.json
+      - run: python3 tests/regtest/native_negotiation.py --report target/electrum-native-negotiation.json
+      - run: python3 tests/regtest/guarded_two_leg.py --report target/electrum-guarded-two-leg.json
+      - name: Electrum CPFP lifecycle
+        run: |
+          python3 tests/regtest/cpfp_runtime.py --report target/electrum-cpfp-runtime.json
+          python3 tests/regtest/cpfp_runtime.py --malformed-observation --parent-confirmation-via-cpfp-only --report target/electrum-cpfp-runtime-observation.json
+          python3 tests/regtest/cpfp_runtime.py --malformed-observation --parent-confirmation-via-cpfp-only --replacement-broadcast-crash --report target/electrum-cpfp-runtime-crash.json
+          python3 tests/regtest/durable_cpfp_dispatch.py --supervised-broadcast-crash --report target/electrum-cpfp-supervision.json
+      - name: Electrum durable refund lifecycle
+        run: |
+          python3 tests/regtest/durable_refund_preparation.py --leg first --post-sign-reorg --report target/electrum-refund-post-sign-reorg.json
+          python3 tests/regtest/durable_refund_preparation.py --leg second --reverse --signer-boundary --signer-boundary-replacement --report target/electrum-refund-replacement-signer.json
+          python3 tests/regtest/durable_refund_preparation.py --leg second --agent-replacement --replacement-eviction --report target/electrum-durable-refund-replacement.json
+          python3 tests/regtest/durable_refund_preparation.py --leg second --reverse --agent-preparation --supervised-broadcast-crash --report target/electrum-durable-refund-supervision.json
+      - name: Electrum stalled reveal and dual refund
+        run: |
+          for leg in first second; do
+            python3 tests/regtest/continuous_negotiation.py --native-secret --prepare-funding --settle --stall-before-reveal "$leg" --report "target/electrum-stalled-reveal-$leg.json"
+            python3 tests/regtest/continuous_negotiation.py --native-secret --prepare-funding --settle --reverse --stall-before-reveal "$leg" --report "target/electrum-stalled-reveal-$leg-reverse.json"
+          done
+      - name: Electrum second-leg redeem dispatch
+        run: |
+          python3 tests/regtest/durable_second_redeem_dispatch.py --broadcast-crash --report target/electrum-second-redeem-crash.json
+          python3 tests/regtest/durable_second_redeem_dispatch.py --reverse --supervised-broadcast-crash --report target/electrum-second-redeem-supervised.json
+          python3 tests/regtest/durable_second_redeem_dispatch.py --reverse --mempool-eviction --eviction-observation-fault --report target/electrum-second-redeem-evicted.json
+          python3 tests/regtest/durable_second_redeem_dispatch.py --reverse --second-redeem-replacement normal --second-redeem-replacement-agent --report target/electrum-second-redeem-replacement.json
+          python3 tests/regtest/durable_second_redeem_dispatch.py --checkpoint-first-reveal --report target/electrum-second-redeem-checkpoints.json
+          node tests/regtest/verify_reveal_checkpoint.mjs --public-report target/electrum-second-redeem-checkpoints.json
+      - name: Electrum first-leg conflicting refund
+        run: |
+          python3 tests/regtest/continuous_negotiation.py --native-secret --prepare-funding --settle --refund-first never --report target/electrum-first-conflicting-refund.json
+          python3 tests/regtest/continuous_negotiation.py --native-secret --prepare-funding --settle --reverse --refund-first always --report target/electrum-first-conflicting-redeem.json
+          python3 tests/regtest/continuous_negotiation.py --native-secret --prepare-funding --settle --late-first-redeem equal --report target/electrum-first-redeem-at-lock.json
+          python3 tests/regtest/continuous_negotiation.py --native-secret --prepare-funding --settle --reverse --late-first-redeem mature --report target/electrum-first-redeem-after-lock.json
+      - name: Electrum cancellation after signed ABORT
+        run: |
+          for leg in first second; do
+            python3 tests/regtest/abort_cancel_runtime.py --leg "$leg" --report "target/electrum-abort-$leg-local.json"
+            python3 tests/regtest/abort_cancel_runtime.py --leg "$leg" --peer-abort --report "target/electrum-abort-$leg-peer.json"
+          done
+      - name: Electrum cancellation signer and quote expiry
+        run: |
+          for leg in first second; do
+            python3 tests/regtest/cancel_quote_freshness.py --signer-boundary --leg "$leg" --report "target/electrum-cancel-signer-$leg.json"
+            python3 tests/regtest/cancel_quote_freshness.py --signer-boundary --replacement --leg "$leg" --report "target/electrum-cancel-signer-$leg-replacement.json"
+          done
+      - name: Electrum redeem signer and quote expiry
+        run: |
+          python3 tests/regtest/durable_first_redeem_preparation.py --signer-boundary --report target/electrum-first-redeem-signer.json
+          python3 tests/regtest/durable_first_redeem_preparation.py --signer-boundary --signer-boundary-replacement --reverse --report target/electrum-first-redeem-replacement-signer.json
+          python3 tests/regtest/durable_first_redeem_preparation.py --initiator-quote --initiator-signer-boundary --reverse --report target/electrum-second-redeem-signer.json
+          python3 tests/regtest/durable_first_redeem_preparation.py --initiator-quote --initiator-signer-boundary --initiator-signer-boundary-replacement --report target/electrum-second-redeem-replacement-signer.json
+      - name: Electrum durable watch review
+        run: |
+          python3 tests/regtest/durable_watch_review.py --scope both_funded_initiator --local-funding-notice --report target/electrum-watch-review-notice.json
+          python3 tests/regtest/durable_watch_review.py --scope peer_first_funded_participant --buy --reverse --reorg --report target/electrum-watch-review-reorg.json
+          python3 tests/regtest/durable_watch_review.py --scope first_funded --local-funding-notice --approval-reorg --report target/electrum-watch-review-approval-reorg.json
+      - name: Electrum funding notice relay recovery
+        run: |
+          python3 tests/regtest/continuous_negotiation.py --native-secret --prepare-funding --native-funding-notice-dispatch --report target/electrum-funding-notice.json
+          python3 tests/regtest/continuous_negotiation.py --native-secret --prepare-funding --native-funding-notice-dispatch --reverse --report target/electrum-funding-notice-reverse.json
+      - name: Electrum peer funding and reorg recovery
+        run: |
+          python3 tests/regtest/durable_peer_funding.py --role initiator --report target/electrum-peer-initiator.json
+          python3 tests/regtest/durable_peer_funding.py --role initiator --reverse --report target/electrum-peer-initiator-reverse.json
+          python3 tests/regtest/durable_peer_funding.py --role initiator --crash --report target/electrum-peer-initiator-crash.json
+          python3 tests/regtest/durable_peer_funding.py --role initiator --reverse --crash --report target/electrum-peer-initiator-reverse-crash.json
+          python3 tests/regtest/durable_peer_funding.py --role participant --report target/electrum-peer-participant.json
+          python3 tests/regtest/durable_peer_funding.py --role participant --reverse --report target/electrum-peer-participant-reverse.json
+      - name: Electrum redeem checkpoint recovery
+        run: |
+          python3 tests/regtest/guarded_secret_reveal.py --report target/electrum-guarded-reveal.json
+          python3 tests/regtest/guarded_secret_reveal.py --reverse --report target/electrum-guarded-reveal-reverse.json
+          python3 tests/regtest/guarded_secret_reveal.py --broadcast-crash --report target/electrum-guarded-reveal-crash.json
+          python3 tests/regtest/guarded_secret_reveal.py --reverse --broadcast-crash --report target/electrum-guarded-reveal-reverse-crash.json
+      - name: Electrum reversed settlement recovery
+        run: |
+          python3 tests/regtest/settlement_reversed_chain.py --report target/electrum-reversed-redeems.json
+          python3 tests/regtest/settlement_reversed_chain.py --durable-first-redeem --report target/electrum-reversed-durable-first-redeem.json
+          python3 tests/regtest/settlement_reversed_chain.py --durable-recovery-cycle --report target/electrum-reversed-durable-cycle.json
+          python3 tests/regtest/settlement_reversed_chain.py --refund --report target/electrum-reversed-refunds.json
+      - name: Electrum emergency refund
+        run: |
+          python3 tests/regtest/emergency_refund.py --leg first --report target/electrum-emergency-library-first.json
+          python3 tests/regtest/emergency_refund.py --leg second --report target/electrum-emergency-library-second.json
+          python3 tests/regtest/emergency_refund.py --leg first --reverse --report target/electrum-emergency-library-first-reverse.json
+          python3 tests/regtest/emergency_refund.py --leg second --reverse --report target/electrum-emergency-library-second-reverse.json
+          python3 tests/regtest/emergency_refund.py --user-cli --leg first --report target/electrum-emergency-cli-first.json
+          python3 tests/regtest/emergency_refund.py --user-cli --leg second --report target/electrum-emergency-cli-second.json
+          python3 tests/regtest/emergency_refund.py --user-cli --leg first --reverse --report target/electrum-emergency-cli-first-reverse.json
+          python3 tests/regtest/emergency_refund.py --user-cli --leg second --reverse --report target/electrum-emergency-cli-second-reverse.json
+          python3 tests/regtest/emergency_refund.py --replacement --leg first --slow-recheck --report target/electrum-emergency-replacement-library-first.json
+          python3 tests/regtest/emergency_refund.py --replacement-cli --leg first --report target/electrum-emergency-replacement-cli-first.json
+          for mode in replacement replacement-cli; do
+            python3 tests/regtest/emergency_refund.py --"$mode" --leg second --report "target/electrum-emergency-$mode-second.json"
+            for leg in first second; do
+              python3 tests/regtest/emergency_refund.py --"$mode" --leg "$leg" --reverse --report "target/electrum-emergency-$mode-$leg-reverse.json"
+            done
+          done
+      - name: Electrum emergency participant redemption
+        run: |
+          python3 tests/regtest/emergency_refund.py --first-redeem --leg second --report target/electrum-emergency-first-redeem-library.json
+          python3 tests/regtest/emergency_refund.py --first-redeem --leg second --reverse --slow-recheck --report target/electrum-emergency-first-redeem-library-reverse.json
+          python3 tests/regtest/emergency_refund.py --first-redeem-cli --leg second --report target/electrum-emergency-first-redeem-cli.json
+          python3 tests/regtest/emergency_refund.py --first-redeem-cli --leg second --reverse --report target/electrum-emergency-first-redeem-cli-reverse.json
+          node tests/regtest/verify_emergency_first_redeem.mjs target/electrum-emergency-first-redeem-library{,-reverse}.json
+          node tests/regtest/verify_emergency_first_redeem_cli.mjs target/electrum-emergency-first-redeem-cli{,-reverse}.json
+          node tests/regtest/verify_recovery_import_provenance.mjs target/electrum-emergency-first-redeem-library{,-reverse}.json
+      - name: Electrum emergency funding cancellation
+        run: |
+          python3 tests/regtest/emergency_refund.py --funding-cancel --leg first --slow-recheck --report target/electrum-emergency-cancel-library-first.json
+          python3 tests/regtest/emergency_refund.py --funding-cancel --leg second --report target/electrum-emergency-cancel-library-second.json
+          for leg in first second; do
+            python3 tests/regtest/emergency_refund.py --funding-cancel --leg "$leg" --reverse --report "target/electrum-emergency-cancel-library-$leg-reverse.json"
+            python3 tests/regtest/emergency_refund.py --funding-cancel-cli --leg "$leg" --report "target/electrum-emergency-cancel-cli-$leg.json"
+            python3 tests/regtest/emergency_refund.py --funding-cancel-cli --leg "$leg" --reverse --report "target/electrum-emergency-cancel-cli-$leg-reverse.json"
+          done
+          node tests/regtest/verify_emergency_funding_cancel.mjs target/electrum-emergency-cancel-library-*.json
+          node tests/regtest/verify_emergency_funding_cancel_cli.mjs target/electrum-emergency-cancel-cli-*.json
+      - name: Electrum emergency cancellation fee successors
+        run: |
+          python3 tests/regtest/emergency_refund.py --cancel-replacement --leg first --slow-recheck --report target/electrum-emergency-cancel-replacement-library-first.json
+          python3 tests/regtest/emergency_refund.py --cancel-replacement --leg second --report target/electrum-emergency-cancel-replacement-library-second.json
+          for leg in first second; do
+            python3 tests/regtest/emergency_refund.py --cancel-replacement --leg "$leg" --reverse --report "target/electrum-emergency-cancel-replacement-library-$leg-reverse.json"
+            python3 tests/regtest/emergency_refund.py --cancel-replacement-cli --leg "$leg" --report "target/electrum-emergency-cancel-replacement-cli-$leg.json"
+            python3 tests/regtest/emergency_refund.py --cancel-replacement-cli --leg "$leg" --reverse --report "target/electrum-emergency-cancel-replacement-cli-$leg-reverse.json"
+          done
+          node tests/regtest/verify_electrum_cancel_replacement.mjs target/electrum-emergency-cancel-replacement-*.json
+      - name: Electrum emergency refund reauthorization
+        run: |
+          for leg in first second; do
+            python3 tests/regtest/emergency_refund.py --reactivate --leg "$leg" --report "target/electrum-emergency-reactivate-$leg.json"
+            python3 tests/regtest/emergency_refund.py --reactivate --leg "$leg" --reverse --report "target/electrum-emergency-reactivate-$leg-reverse.json"
+          done
+          node tests/regtest/verify_emergency_refund_lineage.mjs target/electrum-emergency-reactivate-*.json
+          node tests/regtest/verify_recovery_import_provenance.mjs target/electrum-emergency-reactivate-*.json
+      - name: Electrum mixed refund history
+        run: |
+          for leg in first second; do
+            python3 tests/regtest/emergency_refund.py --reactivate --mixed-refund-history --leg "$leg" --report "target/electrum-mixed-refund-$leg.json"
+            python3 tests/regtest/emergency_refund.py --reactivate --mixed-refund-history --leg "$leg" --reverse --report "target/electrum-mixed-refund-$leg-reverse.json"
+          done
+          for report in target/electrum-mixed-refund-*.json; do
+            node tests/regtest/verify_mixed_refund_history.mjs --public-report "$report"
+          done
+      - name: Electrum cancellation reauthorization
+        run: |
+          for leg in first second; do
+            for order in normal reverse; do
+              reverse=()
+              suffix="$leg"
+              if [ "$order" = reverse ]; then
+                reverse=(--reverse)
+                suffix="$leg-reverse"
+              fi
+              python3 tests/regtest/emergency_refund.py --cancel-reactivate --leg "$leg" "${reverse[@]}" --report "target/electrum-cancel-reactivate-$suffix.json"
+              python3 tests/regtest/emergency_refund.py --cancel-reactivate --unknown-inputs --leg "$leg" "${reverse[@]}" --report "target/electrum-cancel-reactivate-unknown-$suffix.json"
+              python3 tests/regtest/emergency_refund.py --cancel-reactivate --ordinary-history --unknown-inputs --leg "$leg" "${reverse[@]}" --report "target/electrum-cancel-reactivate-history-unknown-$suffix.json"
+            done
+          done
+          node tests/regtest/verify_emergency_cancel_reactivation.mjs target/electrum-cancel-reactivate-*.json
+      - name: Electrum multi-input cancellation recovery
+        run: |
+          for leg in first second; do
+            for order in normal reverse; do
+              reverse=()
+              if [ "$order" = reverse ]; then reverse=(--reverse); fi
+              shared=(--cancel-reactivate --unknown-inputs --multi-inputs --leg "$leg" "${reverse[@]}")
+              python3 tests/regtest/emergency_refund.py "${shared[@]}" --report "target/electrum-cancel-multi-roots-$leg-$order.json"
+              python3 tests/regtest/emergency_refund.py "${shared[@]}" --ancestor-inputs --report "target/electrum-cancel-multi-ancestry-$leg-$order.json"
+              python3 tests/regtest/emergency_refund.py "${shared[@]}" --ancestor-inputs --ordinary-history --report "target/electrum-cancel-multi-history-$leg-$order.json"
+            done
+          done
+          verifier=tests/regtest/verify_emergency_cancel_reactivation.mjs
+          node "$verifier" --require-multi-inputs target/electrum-cancel-multi-roots-*.json
+          node "$verifier" --require-multi-inputs --require-ancestor-inputs target/electrum-cancel-multi-ancestry-*.json
+          node "$verifier" --require-multi-inputs --require-ancestor-inputs --require-ordinary-history target/electrum-cancel-multi-history-*.json
+      - name: Electrum mixed cancellation history
+        run: |
+          verifier=tests/regtest/verify_mixed_cancel_history.mjs
+          for leg in first second; do
+            for order in normal reverse; do
+              reverse=()
+              if [ "$order" = reverse ]; then reverse=(--reverse); fi
+              shared=(--cancel-reactivate --mixed-cancel-history --leg "$leg" "${reverse[@]}")
+              report="target/electrum-mixed-cancel-$leg-$order"
+              python3 tests/regtest/emergency_refund.py "${shared[@]}" --report "$report.json"
+              python3 tests/regtest/emergency_refund.py "${shared[@]}" --cancel-descendant-history --report "$report-descendants.json"
+              python3 tests/regtest/emergency_refund.py "${shared[@]}" --cpfp-before-cancel --report "$report-cpfp.json"
+              node "$verifier" --public-report "$report.json"
+              node "$verifier" --public-report "$report-descendants.json" --require-descendants
+              node "$verifier" --public-report "$report-cpfp.json" --require-cpfp
+            done
+          done
+      - name: Electrum refund and cancellation history
+        run: |
+          for leg in first second; do
+            for mode in error kill; do
+              python3 tests/regtest/refund_observation_persistence.py --leg "$leg" --mode "$mode" --report "target/electrum-refund-$leg-$mode.json"
+            done
+            for runner in dispatch loop agent reprice; do
+              python3 tests/regtest/refund_observation_persistence.py --leg "$leg" --mode fenced-loss --runner "$runner" --reverse --report "target/electrum-refund-$leg-fenced-loss-$runner.json"
+            done
+            for kind in original cancel; do
+              python3 tests/regtest/cancel_history_checkpoint.py --leg "$leg" --history "$kind" --runner durable --report "target/electrum-cancel-$leg-$kind.json"
+            done
+          done
+      - run: python3 tests/regtest/funding_dispatch_reorg.py --report target/electrum-funding-dispatch-reorg.json
+      - run: python3 tests/regtest/funding_dispatch_outage.py --report target/electrum-funding-dispatch-outage.json
+      - run: python3 tests/regtest/funding_dispatch_clock.py --report target/electrum-funding-dispatch-clock.json
+      - name: Electrum cancellation confirmation recovery
+        run: |
+          python3 tests/regtest/guarded_cancel.py --report target/electrum-guarded-cancel.json
+          python3 tests/regtest/guarded_cancel.py --atomic-cancel-confirmation-crash --report target/electrum-guarded-cancel-atomic.json
+          python3 tests/regtest/guarded_cancel.py --cancel-first-funding-later --report target/electrum-guarded-cancel-late.json
+          python3 tests/regtest/guarded_cancel.py --cancel-first-funding-later --funding-confirmation-crash --report target/electrum-guarded-cancel-late-crash.json
+          python3 tests/regtest/guarded_cancel.py --original-funding-reconfirmed --report target/electrum-guarded-cancel-reconfirmed.json
+          python3 tests/regtest/guarded_cancel.py --original-funding-reconfirmed --funding-confirmation-crash --report target/electrum-guarded-cancel-reconfirmed-crash.json
+      - run: node tests/regtest/verify_funding_preparation.mjs target/electrum-funding-preparation.json target/electrum-funding-preparation-reverse.json
+      - name: Electrum funding acknowledgement recovery
+        run: |
+          python3 tests/regtest/durable_funding_dispatch.py --leg first --supervised-broadcast-crash --report target/electrum-supervised-first.json
+          python3 tests/regtest/durable_funding_dispatch.py --leg second --supervised-broadcast-crash --report target/electrum-supervised-second.json
+          python3 tests/regtest/durable_funding_dispatch.py --leg first --reverse --supervised-broadcast-crash --report target/electrum-supervised-reverse-first.json
+          python3 tests/regtest/durable_funding_dispatch.py --leg second --reverse --supervised-broadcast-crash --report target/electrum-supervised-reverse-second.json
+          node tests/regtest/verify_supervised_funding.mjs target/electrum-supervised-*.json
+      - run: cargo install wasm-bindgen-cli --version 0.2.128 --locked
+      - run: bash tools/build-wasm.sh
+      - run: npm run web:build
+      - run: python3 tests/regtest/browser_recovery_pool_live.py --candidate-observation --directory target/electrum-browser-recovery
+      - run: python3 tests/regtest/mempool_fee_semantics.py --browser-chain-access target/debug/purity-chain-access --directory target/electrum-fee-semantics
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: bash tools/ci-rustup.sh
+      - run: rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
+      - run: rustup default 1.96.0
+      - run: npm ci --ignore-scripts
+      - run: cargo build --locked -p purity-chain-backends
+      - run: cargo install wasm-bindgen-cli --version 0.2.128 --locked
+      - run: bash tools/build-wasm.sh
+      - run: npm run web:build
+      - run: bash tools/ci-timeout.sh 10800 npm run test:integration
+  fuzz-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: bash tools/ci-rustup.sh
+      - run: rustup toolchain install nightly-2026-09-22 --profile minimal
+      - run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - run: python3 tools/seed-fuzz.py
+      - run: cargo +nightly-2026-09-22 fuzz run wire -- -max_total_time=30 -max_len=32769
+      - run: cargo +nightly-2026-09-22 fuzz run transactions -- -max_total_time=30 -max_len=100001
+      - run: cargo +nightly-2026-09-22 fuzz run inventory -- -max_total_time=30 -max_len=2000
+      - run: cargo +nightly-2026-09-22 fuzz run htlc -- -max_total_time=30 -max_len=52
+      - run: cargo +nightly-2026-09-22 fuzz run trade_state -- -max_total_time=30 -max_len=1537
+      - run: cargo +nightly-2026-09-22 fuzz run private_message -- -max_total_time=30 -max_len=97
+      - run: cargo +nightly-2026-09-22 fuzz run relay_frame -- -max_total_time=30 -max_len=65536
+  advisories:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: bash tools/ci-rustup.sh
+      - run: rustup toolchain install 1.96.0 --profile minimal
+      - run: rustup default 1.96.0
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit
+      - run: cargo audit --file fuzz/Cargo.lock
+      - run: npm ci --ignore-scripts
+      - run: npm audit

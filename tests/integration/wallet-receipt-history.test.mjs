@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {settledSourceEnvironment,settlementWasm as w} from '../helpers/browser-settlement-source.mjs';
+import {publicReceiptEnvironment} from '../helpers/browser-public-receipt.mjs';
+import {prepareLocalReceiptProposalSession} from '../../web/dist/local-receipt-proposal.js';
+import {preparePublicReceiptSignatureSession} from '../../web/dist/public-receipt-signature.js';
+import {validateWalletReceiptRecord,walletReceiptHistory} from '../../web/dist/wallet-receipt.js';
+const hex=n=>n.toString(16).padStart(64,'0');
+test('encrypted receipt history schema binds exact request signature and intent deadline without exporting private snapshot',async()=>{
+ const e=await settledSourceEnvironment(),before=await e.writer.read();await e.watcher().withSettlementReview(e.parameters,review=>{const request=JSON.parse(review.local_receipt_proposal_request(JSON.stringify(before.snapshot),hex(33),'300',e.f.now)),event=w.sign_event(JSON.stringify(request.unsigned_event),hex(1),hex(88),e.f.now),verified=review.verify_local_receipt_proposal(JSON.stringify(before.snapshot),JSON.stringify(request),event,e.f.now),record={format:'purity-local-wallet-receipt-signing-v1',session_id:hex(1),binding_id:hex(2),nonce:hex(33),kind:'private',status:'signed',request_json:JSON.stringify(request),snapshot_json:JSON.stringify(before.snapshot),journal_revision:before.revision,writer_epoch:e.writer.epoch,created_at_utc:e.f.now,expires_at_utc:request.proof.expires_at_utc,signed_at_utc:e.f.now,event_json:event,verified_record_json:verified};assert.equal(validateWalletReceiptRecord(record,hex(1),hex(2)),record);const history=walletReceiptHistory(record);assert.equal(history.snapshot_json,undefined);for(const k of ['funds_authorized','broadcast_authorized','secret_exposure_authorized','recovery_reactivated','inventory_release_authorized','receipt_authorized'])assert.equal(history[k],false);
+ for(const changed of [{extra:true},{nonce:hex(77)},{binding_id:hex(77)},{kind:'public'},{status:'intent'},{signed_at_utc:record.expires_at_utc},{expires_at_utc:record.created_at_utc},{writer_epoch:'99'},{verified_record_json:'{}'},{event_json:JSON.stringify({...JSON.parse(event),nonce:hex(99)})}])assert.throws(()=>validateWalletReceiptRecord({...record,...changed},hex(1),hex(2)));
+ });
+});
+for(const publicReceipt of [false,true])test(`${publicReceipt?'public':'private'} receipt sourceGuard is captured and awaited after signing, rejection retains original journal`,async()=>{
+ const e=publicReceipt?await publicReceiptEnvironment():await settledSourceEnvironment(),before=await e.writer.read(),prepare=publicReceipt?preparePublicReceiptSignatureSession:prepareLocalReceiptProposalSession;let signed=false,guards=0;
+ const options={first_backend:e.readers.first,second_backend:e.readers.second,parameters:e.parameters,lifetime_seconds:'300',clock:()=>e.f.now,approve:()=>true,sourceGuard:async()=>{await Promise.resolve();guards++;if(signed)throw Error('wallet source revoked');},signer:req=>{signed=true;options.sourceGuard=()=>{};return w.sign_event(JSON.stringify(req.unsigned_event),hex(publicReceipt?e.number:1),hex(87),e.f.now);}};await assert.rejects(prepare(e.writer,w,options),/wallet source revoked/);assert(signed);assert(guards>1);assert.deepEqual(await e.writer.read(),before);
+});

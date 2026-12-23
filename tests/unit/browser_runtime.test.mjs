@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync,chmodSync,symlinkSync,unlinkSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {snapshotBrowserRuntime,verifyBrowserRuntime} from '../../tools/browser_runtime.mjs';
+function fixture(t){const root=mkdtempSync(join(tmpdir(),'purity-browser-runtime-'));t.after(()=>rmSync(root,{recursive:true,force:true}));const executables={};for(const engine of ['chromium','firefox','webkit']){mkdirSync(join(root,engine,'resources'),{recursive:true});const exe=join(root,engine,'browser');writeFileSync(exe,engine);chmodSync(exe,0o755);writeFileSync(join(root,engine,'resources','data'),engine+'-asset');executables[engine]=exe;}return {root,executables};}
+test('dedicated browser snapshot verifies exact executable and nested assets',t=>{const f=fixture(t),m=snapshotBrowserRuntime(f.root,f.executables);assert.doesNotThrow(()=>verifyBrowserRuntime(m));assert.equal(Object.keys(m.engines).length,3);assert.equal(Object.keys(m.engines.chromium.asset_sha256).length,2);});
+test('system executable outside the dedicated root cannot become a frozen runtime',t=>{const f=fixture(t),other=mkdtempSync(join(tmpdir(),'purity-browser-system-'));t.after(()=>rmSync(other,{recursive:true,force:true}));writeFileSync(join(other,'browser'),'system');assert.throws(()=>snapshotBrowserRuntime(f.root,{...f.executables,chromium:join(other,'browser')}));});
+test('executable byte replacement invalidates the snapshot',t=>{const f=fixture(t),m=snapshotBrowserRuntime(f.root,f.executables);writeFileSync(f.executables.chromium,'updated');assert.throws(()=>verifyBrowserRuntime(m));});
+test('missing framework or resource assets invalidate the snapshot',t=>{const f=fixture(t),m=snapshotBrowserRuntime(f.root,f.executables);unlinkSync(join(f.root,'webkit','resources','data'));assert.throws(()=>verifyBrowserRuntime(m));});
+test('new runtime files are detected rather than silently added to a prior baseline',t=>{const f=fixture(t),m=snapshotBrowserRuntime(f.root,f.executables);writeFileSync(join(f.root,'firefox','extra'),'new');assert.throws(()=>verifyBrowserRuntime(m));});
+test('all three explicit engine paths are required',t=>{const f=fixture(t);assert.throws(()=>snapshotBrowserRuntime(f.root,{chromium:f.executables.chromium,firefox:f.executables.firefox}));});
+test('in-bundle symlink targets are pinned and retargeting is detected',t=>{const f=fixture(t),alias=join(f.root,'chromium','alias');writeFileSync(join(f.root,'chromium','resources','same'),'chromium-asset');symlinkSync('resources/data',alias);const m=snapshotBrowserRuntime(f.root,f.executables);assert.doesNotThrow(()=>verifyBrowserRuntime(m));unlinkSync(alias);symlinkSync('resources/same',alias);assert.throws(()=>verifyBrowserRuntime(m));});
+test('runtime symlinks cannot escape the selected engine directory',t=>{const f=fixture(t);symlinkSync(f.executables.firefox,join(f.root,'chromium','external'));assert.throws(()=>snapshotBrowserRuntime(f.root,f.executables));});
+test('executable permission changes invalidate a frozen runtime',t=>{const f=fixture(t),m=snapshotBrowserRuntime(f.root,f.executables);chmodSync(f.executables.chromium,0o644);assert.throws(()=>verifyBrowserRuntime(m));});

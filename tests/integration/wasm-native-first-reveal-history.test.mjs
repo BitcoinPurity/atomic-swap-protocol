@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import canonicalize from 'canonicalize';
+import {firstRevealHistory} from '../helpers/native-first-reveal-history.mjs';
+const wasm=createRequire(import.meta.url)('../../target/wasm-node/purity_wasm.js');
+function native(){assert.equal(typeof wasm.validate_browser_first_reveal_history,'function','independent Native private reveal history ABI required');return wasm.validate_browser_first_reveal_history;}
+function check(fn,h,s=h.snapshot){return JSON.parse(fn(JSON.stringify(s),h.revision,h.epoch));}
+const flags=['funds_authorized','broadcast_authorized','secret_exposure_authorized','recovery_reactivated','inventory_release_authorized','receipt_authorized'];
+test('Native revalidates private reveal, exact queued redeem and retries for all Initiator sides and parties',async()=>{
+ const fn=native();for(const side of ['BUY','SELL'])for(const party of ['maker','taker']){
+  const h=await firstRevealHistory(side,party,2),before=JSON.stringify(h.snapshot),r=check(fn,h);
+  assert.equal(r.format,'purity-browser-native-first-reveal-history-v1');assert.equal(r.role,'Initiator');assert.equal(r.trade_id,h.snapshot.trade_id);assert.equal(r.agreement_id,h.snapshot.agreement_id);assert.equal(r.local_author_pubkey,h.snapshot.private_material.local_author_pubkey);assert.equal(r.journal_revision,h.revision);assert.equal(r.writer_epoch,h.epoch);assert.equal(r.marker_count,'1');assert.equal(r.candidate_count,'1');assert.equal(r.attempt_count,'2');assert.equal(r.delivery_count,'2');
+  const t=createHash('sha256').update('Purity/BrowserFirstRevealHistory/v1').digest();assert.equal(r.history_digest,createHash('sha256').update(t).update(t).update(canonicalize({snapshot:h.snapshot,journal_revision:h.revision,writer_epoch:h.epoch})).digest('hex'));
+  for(const k of flags)assert.equal(r[k],false);assert(!JSON.stringify(r).includes('signed_tx_hex'));assert(!JSON.stringify(r).includes('secret_hex'));assert.equal(JSON.stringify(h.snapshot),before);
+ }
+});
+test('Native retains real crash marker-only, queue-only, pending and safe transport outcomes',async()=>{
+ const fn=native();for(const options of [{markerOnly:true},{pending:true},{}]){const h=await firstRevealHistory('BUY','taker',0,options),r=check(fn,h);assert.equal(r.marker_count,'1');assert.equal(r.candidate_count,options.markerOnly?'0':'1');assert.equal(r.attempt_count,options.pending?'1':'0');assert.equal(r.delivery_count,'0');}
+ for(const outcome of ['accepted','unknown','rejected']){const h=await firstRevealHistory('SELL','maker',1,{outcome});assert.equal(check(fn,h).delivery_count,'1');}
+});
+test('Native rejects changed original contract, risk, fees, outpoints, monotonic exposure and exact queue',async()=>{
+ const fn=native(),h=await firstRevealHistory();
+ for(const mutate of [s=>s.state.secret_exposure_possible=false,s=>s.private_material.first_reveal_exposure.record.signature_record.risk.decision='unchecked',s=>s.private_material.first_reveal_exposure.record.signature_record.risk.second.tip_hash='bad',s=>s.private_material.first_reveal_exposure.preparation.signature.signature_hex='00',s=>s.private_material.first_reveal_exposure.preparation.required_fee_sat='0',s=>s.private_material.first_reveal_exposure.first_fee_hint.tip_hash='00'.repeat(32),s=>s.private_material.first_reveal_exposure.final_outpoints.first.mempool_sequence='2',s=>s.private_material.first_reveal_exposure.initial_outpoints.second.chain_utxo.amount_sat='1',s=>s.private_material.first_reveal_exposure.policy.require_full_rbf='true',s=>s.private_material.first_reveal_exposure.approved_at_utc='0',s=>s.private_material.first_reveal_exposure.base_revision=h.revision,s=>s.private_material.queued_first_redeem.record.signed_tx_hex='00',s=>s.private_material.queued_first_redeem.record.exposure_id='00'.repeat(32),s=>s.outbox.find(a=>a.kind==='BROADCAST_REDEEM').payload.raw_hex='00',s=>s.private_material.local_secret.secret_hex='00'.repeat(32),s=>s.runtime.peer_ready_json=s.runtime.local_ready_json]){const s=structuredClone(h.snapshot);mutate(s);assert.throws(()=>check(fn,h,s));}
+});
+test('Native rejects orphan, reordered, malformed and misplaced private reveal dispatch histories',async()=>{
+ const fn=native(),h=await firstRevealHistory('SELL','taker',2);
+ for(const mutate of [s=>delete s.private_material.first_reveal_exposure,s=>delete s.private_material.queued_first_redeem,s=>delete s.private_material.first_redeem_attempt_1,s=>s.private_material.first_redeem_attempt_01=s.private_material.first_redeem_attempt_1,s=>s.private_material.first_redeem_attempt_1.writer_epoch='0',s=>s.private_material.first_redeem_attempt_1.base_revision=h.revision,s=>s.private_material.first_redeem_attempt_1.action_id='wrong',s=>s.private_material.first_redeem_attempt_1.preparation.signature.risk.policy.second.min_confirmations='0',s=>s.private_material.first_redeem_attempt_1.outpoints.second.mempool_utxo=null,s=>s.private_material.first_redeem_attempt_1.first_fee_hint.tip_hash='00'.repeat(32),s=>s.runtime.first_redeem_deliveries.reverse(),s=>s.runtime.first_redeem_deliveries[0].result={state:'rejected',txid:s.runtime.first_redeem_deliveries[0].result.txid,code:9007199254740992},s=>s.private_material.first_reveal_extra={},s=>s.runtime.first_redeem_attempt_1={},s=>s.private_material.first_redeem_deliveries=[]]){const s=structuredClone(h.snapshot);mutate(s);assert.throws(()=>check(fn,h,s));}
+ for(const [r,e] of [['0','1'],['1048576','1'],[h.revision,'0'],[h.revision,'1048576']])assert.throws(()=>fn(JSON.stringify(h.snapshot),r,e));
+});
+
+test('Native verifies the retained marker itself without repairing its signature timestamp',async()=>{
+ const fn=native(),h=await firstRevealHistory('SELL','maker',0,{markerOnly:true}),s=structuredClone(h.snapshot);
+ s.private_material.first_reveal_exposure.record.marked_at_utc=String(BigInt(s.private_material.first_reveal_exposure.record.marked_at_utc)+1n);
+ assert.throws(()=>check(fn,h,s));
+});
+
+test('Native independently rejects consistently rewritten risk and signed notice assumptions',async()=>{
+ const fn=native(),h=await firstRevealHistory();
+ for(const mutate of [(r,q)=>r.second.tip_hash='invalid',(r,q)=>{q.policy.second.min_confirmations='2';r.policy=q.policy;},(r,q)=>{q.policy.latest_reveal='0';r.policy=q.policy;},(r,q)=>{q.policy.second.confirmation_budget='0';r.policy=q.policy;},(r,q)=>{q.policy.second_fee_budget='0';r.policy=q.policy;r.second.declared_fee_budget='0';},(r,q)=>q.second_notice.signature='00',(r,q)=>r.second.notice_event_id='00'.repeat(32),(r,q)=>r.first.funding_block='bad',(r,q)=>r.second.chainwork_delta='0',(r,q)=>r.second.refund_locktime='0',(r,q)=>{q.policy.second.require_mempool=true;r.policy=q.policy;},(r,q)=>{q.utc_upper=String(BigInt(q.utc_lower)+3n);r.utc_upper=q.utc_upper;r.checked_at_utc=q.utc_upper;},(r,q)=>{q.policy.max_second_amount='1';r.policy=q.policy;},(r,q)=>r.expires_at_utc='18446744073709551615',(r,q)=>r.second.extra=true]){
+  const s=structuredClone(h.snapshot),en=s.private_material.first_reveal_exposure,marked=en.record.signature_record,q=JSON.parse(marked.risk_request_json);mutate(marked.risk,q);marked.risk_request_json=JSON.stringify(q);en.preparation.signature=structuredClone(marked);assert.throws(()=>check(fn,h,s));
+ }
+});
+test('Native binds both fee formats and capability hints with strict schemas, integer limits and RBF policy',async()=>{
+ const fn=native(),h=await firstRevealHistory('SELL','maker',1,{legacy:true});
+ for(const mutate of [e=>e.first_fee_hint.secret_exposure_authorized=true,e=>e.first_fee_hint.estimate={blocks:'7',sat_per_kvb:'1000'},e=>{e.policy.first_fee.require_estimate=true;e.first_fee_hint.estimate=null;},e=>e.first_fee_hint.mempool_min_sat_per_kvb='1000001',e=>e.policy.second_fee.min_sat_per_kvb='0',e=>e.preparation.fee_vsize_limit='1',e=>e.preparation.final_node_hint.tip_height='0',e=>e.preparation.final_node_hint.extra=true,e=>e.preparation.signature.extra=true,e=>e.initial_outpoints.extra={},e=>e.initial_outpoints.first.spend={txid:'00'.repeat(32)},e=>e.initial_outpoints.first.chain_utxo.coinbase=true,e=>e.initial_outpoints.first.mempool_sequence='0',e=>e.policy.first_node_version='4294967296',e=>e.initial_outpoints.first.rbf='opt-in']){const s=structuredClone(h.snapshot);mutate(s.private_material.first_reveal_exposure);assert.throws(()=>check(fn,h,s));}
+ const s=structuredClone(h.snapshot);for(const key of ['initial_outpoints','final_outpoints'])for(const name of ['first','second'])s.private_material.first_reveal_exposure[key][name].rbf='unknown';for(const name of ['first','second'])s.private_material.first_redeem_attempt_1.outpoints[name].rbf='unknown';assert.equal(check(fn,h,s).attempt_count,'1');s.private_material.first_reveal_exposure.policy.require_full_rbf=true;assert.throws(()=>check(fn,h,s));
+});
+test('Native preserves safe RPC boundaries, optional historical secret and origin, and binds retained peer notice',async()=>{
+ const fn=native(),h=await firstRevealHistory();for(const code of [-9007199254740991,-26,0,9007199254740991]){const s=structuredClone(h.snapshot),d=s.runtime.first_redeem_deliveries[0];d.result={state:'rejected',txid:d.result.txid,code};assert.equal(check(fn,h,s).delivery_count,'1');}
+ for(const origin of [null,{format:'purity-browser-recovery-origin-v1',source_revision:'1',source_epoch:'1',state_digest:'ab'.repeat(32)}]){const s=structuredClone(h.snapshot);s.private_material.recovery_origin=origin;delete s.private_material.local_secret;for(const k of flags)assert.equal(check(fn,h,s)[k],false);}
+ const s=structuredClone(h.snapshot),request=JSON.parse(s.private_material.first_reveal_exposure.record.signature_record.risk_request_json);s.private_material.private_peer_funding_notice={inner_event_json:JSON.stringify(request.second_notice)};assert.equal(check(fn,h,s).marker_count,'1');s.private_material.private_peer_funding_notice.inner_event_json=JSON.stringify(request.first_notice);assert.throws(()=>check(fn,h,s));
+ for(const mutate of [s=>s.private_material.local_secret.secret_hash='00'.repeat(32),s=>s.private_material.local_secret.extra=true,s=>s.private_material.recovery_origin={format:'purity-browser-recovery-origin-v1',source_revision:'0',source_epoch:'1',state_digest:'ab'.repeat(32)}]){const s=structuredClone(h.snapshot);mutate(s);assert.throws(()=>check(fn,h,s));}
+});
+test('Native enforces strict archive, quotas, epoch/revision/time ordering and opposite-role rejection',async()=>{
+ const fn=native(),h=await firstRevealHistory('BUY','maker',2),raw=JSON.stringify(h.snapshot);
+ assert.throws(()=>fn(raw.replace('{','{"trade_id":"duplicate",'),h.revision,h.epoch));assert.throws(()=>fn(' '.repeat(8*1024*1024)+raw,h.revision,h.epoch));assert.throws(()=>fn('['.repeat(70)+'0'+']'.repeat(70),h.revision,h.epoch));
+ for(const mutate of [s=>s.state.role='Participant',s=>{s.state.secret_exposure_possible=false;s.runtime.control.state.secret_exposure_possible=false;},s=>s.private_material.first_reveal_exposure.writer_epoch='2',s=>s.private_material.queued_first_redeem.writer_epoch='0',s=>s.private_material.queued_first_redeem.queued_at_utc='0',s=>s.private_material.first_redeem_attempt_1.index=1,s=>s.private_material.first_redeem_attempt_1.index='01',s=>s.private_material.first_redeem_attempt_2.base_revision=s.private_material.first_redeem_attempt_1.base_revision,s=>s.private_material.first_redeem_attempt_2.attempted_at_utc='0',s=>s.runtime.first_redeem_deliveries[0].index='01',s=>s.runtime.first_redeem_deliveries[0].observed_at_utc='0',s=>{for(let i=3;i<=65;i++)s.private_material['first_redeem_attempt_'+i]=structuredClone(s.private_material.first_redeem_attempt_1);},s=>s.runtime.first_redeem_deliveries.push(s.runtime.first_redeem_deliveries[0]),s=>s.outbox.push(structuredClone(s.outbox.find(a=>a.kind==='BROADCAST_REDEEM'))),s=>s.runtime.first_reveal_exposure={}]){const s=structuredClone(h.snapshot);mutate(s);assert.throws(()=>check(fn,h,s));}
+});

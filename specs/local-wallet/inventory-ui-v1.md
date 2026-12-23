@@ -1,0 +1,15 @@
+# Maker inventory UI v1
+
+The static reference UI MUST act only on the selected maker fill wallet, original binding, created journal and held watch APIs. It MUST NOT construct a replacement ledger or accept a caller signer. The selected outcome MUST match the Native source-bound body before SIGN_INVENTORY_OWNERSHIP or RESOLVE_INVENTORY approval. Settled decrements remaining quantity; RefundConfirmed, UnreleasedAborted and CancelConfirmed release reservation only.
+
+Settlement forms MUST provide explicit two-chain confirmation/chainwork/reorg/freshness/amount and clock policy. Cancellation MUST commit the original candidate context and positive block locator with the own-chain policy; no chain absence or relay ACK is evidence. Its half-width clock uncertainty MUST fit twice within the declared full interval maximum. UnreleasedAborted uses the original retained local source and no substituted chain policy.
+
+SIGN_INVENTORY_OWNERSHIP and RESOLVE_INVENTORY MUST remain independent. The signing and resolution dialogs MUST verify their body tagged context and show outcome, source-bound evidence, order/trade, nonce/revision and original deadline. They MUST NOT expose private keys or a preimage. Original wallet/SDK strict intent, signed completion, WAL, paired checkpoint and wallet writeback remain authoritative and are not cross-database atomic.
+
+UI edits, wallet lock/session change and watch stop MUST revoke unfinished UI requests/dialogs. Asynchronous results MUST NOT populate another wallet/session. Failures MUST retain signatures, WAL, checkpoints and obligations; no automatic retry or re-sign is permitted.
+
+Only authenticated history MAY enable explicit retry/reconciliation requests. RETRY_INVENTORY MUST use the original prepared outcome and parameters, require new current evidence and separate retry/sign/resolve approvals. RECONCILE_INVENTORY MUST validate the original committed checkpoint and finish wallet writeback without a new signature, first release decision, funds/receipt permission or clearing quarantine. The UI MUST NOT claim a checkpoint exists merely because a prepared WAL exists; the dedicated API verifies it.
+
+Cold history reads MUST display original ownership signatures, prepared/completed resolutions and authenticated maker remaining/reserved totals without funds permission. A first decision MUST require original hot eligibility. Cold retry/reconcile availability is only an application request: the original API MUST refuse unsupported source/terminal conditions, including a first cold unreleased release. Post-release funding/refund/reorg monitoring and lack of external latest-state guarantees MUST remain explicit.
+
+If an initial outcome mismatch or other pre-signing error produced no intent/WAL, an explicit authenticated history read MAY recompute the temporary UI block and allow a new independently approved request. Unknown/unreadable history MUST leave the block. Automatic error-time reads MUST NOT clear it; prepared and completed records retain their dedicated recovery/duplicate gates.

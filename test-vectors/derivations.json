@@ -1,0 +1,131 @@
+{
+  "order_id": "9865423ed2609da0a0496abf53044e37a7c2b7a779fef160d8cbf8d9b8b2a0d9",
+  "take_id": "38e09fc64fcb5805740487c6b133b8388f295b1f1822499c8c5ea8c99c227321",
+  "accept_nonce": "00000000000000000000000000000000000000000000000000000000000003ea",
+  "trade_id": "60f6f2c07b16f76d7a7d0cf6b24ba1ec4025fb4fb5d59594c601a7af1fe1ac1a",
+  "settlement": {
+    "terms_version": "1",
+    "swap_version": "1",
+    "template_id": "p2wsh-sha256-cltv-v1",
+    "trade_id": "60f6f2c07b16f76d7a7d0cf6b24ba1ec4025fb4fb5d59594c601a7af1fe1ac1a",
+    "order_id": "9865423ed2609da0a0496abf53044e37a7c2b7a779fef160d8cbf8d9b8b2a0d9",
+    "take_id": "38e09fc64fcb5805740487c6b133b8388f295b1f1822499c8c5ea8c99c227321",
+    "context": {
+      "context_version": "1",
+      "market": "BTC1/BTC",
+      "base_asset_profile": "769c9d04600c3099b67e7c0e01cc2e01fd7ac95f2bec57b0a9e65b987bbe0ac2",
+      "quote_asset_profile": "b6e4daf6c7cc4e7e04a749e884c330ec8ff3411b58995c4260401f750a8806ac",
+      "base_chain_profile": "b9468ac184e3a4b567d56d3aa6771400ee2c6bf23ca0d60a171797c8e217f405",
+      "quote_chain_profile": "80302de292fb6bd53cd1b55484b16d08b3a64da795319daefa4659192ec93aa0"
+    },
+    "maker_pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+    "taker_pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+    "initiator_party": "maker",
+    "first": {
+      "chain_profile": "b9468ac184e3a4b567d56d3aa6771400ee2c6bf23ca0d60a171797c8e217f405",
+      "asset_profile": "769c9d04600c3099b67e7c0e01cc2e01fd7ac95f2bec57b0a9e65b987bbe0ac2",
+      "amount": "100000000",
+      "redeem_pubkey": "03d30199d74fb5a22d47b6e054e2f378cedacffcb89904a61d75d0dbd407143e65",
+      "refund_pubkey": "03d01115d548e7561b15c38f004d734633687cf4419620095bc5b0f47070afe85a",
+      "payout_script": "0014fcd35ddacad9f2d5be5e464639441c6065e6955d",
+      "refund_script": "0014dd100be7d9aea5721158ebde6d6a1fd8fff93bb1",
+      "refund_locktime": "1800007200",
+      "fee_cap": "1000",
+      "min_net_amount": "99999000",
+      "cpfp_reserve": "10000"
+    },
+    "second": {
+      "chain_profile": "80302de292fb6bd53cd1b55484b16d08b3a64da795319daefa4659192ec93aa0",
+      "asset_profile": "b6e4daf6c7cc4e7e04a749e884c330ec8ff3411b58995c4260401f750a8806ac",
+      "amount": "100000",
+      "redeem_pubkey": "03774ae7f858a9411e5ef4246b70c65aac5649980be5c17891bbec17895da008cb",
+      "refund_pubkey": "026a245bf6dc698504c89a20cfded60853152b695336c28063b61c65cbd269e6b4",
+      "payout_script": "0014362995a6e6922a04e0b832a80bc56c33709a42d2",
+      "refund_script": "00142fbd32c8dd59ee7c17e66cb6ebea7e9846c3040f",
+      "refund_locktime": "1800003600",
+      "fee_cap": "1000",
+      "min_net_amount": "99000",
+      "cpfp_reserve": "10000"
+    },
+    "secret_hash": "4bb06f8e4e3a7715d201d573d0aa423762e55dabd61a2c02278fa56cc6d294e0",
+    "secret_size": "32",
+    "deadlines": {
+      "first_funding_utc": "1800000400",
+      "second_funding_utc": "1800000800",
+      "latest_reveal_utc": "1800001000"
+    },
+    "risk": {
+      "policy_version": "test-v1",
+      "clock_uncertainty_seconds": "2",
+      "chains": [
+        {
+          "chain_profile": "80302de292fb6bd53cd1b55484b16d08b3a64da795319daefa4659192ec93aa0",
+          "min_confirmations": "1",
+          "min_chainwork_delta": "0",
+          "mtp_advance_seconds": "10",
+          "mtp_lag_seconds": "10",
+          "confirmation_budget_seconds": "60",
+          "observation_budget_seconds": "60",
+          "reorg_margin_seconds": "60",
+          "fee_bump_margin_seconds": "60",
+          "required_observation": "confirmed-only",
+          "require_replacement": false
+        },
+        {
+          "chain_profile": "b9468ac184e3a4b567d56d3aa6771400ee2c6bf23ca0d60a171797c8e217f405",
+          "min_confirmations": "1",
+          "min_chainwork_delta": "0",
+          "mtp_advance_seconds": "10",
+          "mtp_lag_seconds": "10",
+          "confirmation_budget_seconds": "60",
+          "observation_budget_seconds": "60",
+          "reorg_margin_seconds": "60",
+          "fee_bump_margin_seconds": "60",
+          "required_observation": "confirmed-only",
+          "require_replacement": false
+        }
+      ]
+    }
+  },
+  "agreement_id": "a96cd5f81d34755dd9feb6e76a09e8ad3e9b11171595a77feef4e1b2a8b0f0e5",
+  "receipt_body": {
+    "receipt_version": "1",
+    "trade_id": "60f6f2c07b16f76d7a7d0cf6b24ba1ec4025fb4fb5d59594c601a7af1fe1ac1a",
+    "order_id": "9865423ed2609da0a0496abf53044e37a7c2b7a779fef160d8cbf8d9b8b2a0d9",
+    "agreement_id": "a96cd5f81d34755dd9feb6e76a09e8ad3e9b11171595a77feef4e1b2a8b0f0e5",
+    "maker_pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+    "taker_pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+    "context": {
+      "context_version": "1",
+      "market": "BTC1/BTC",
+      "base_asset_profile": "769c9d04600c3099b67e7c0e01cc2e01fd7ac95f2bec57b0a9e65b987bbe0ac2",
+      "quote_asset_profile": "b6e4daf6c7cc4e7e04a749e884c330ec8ff3411b58995c4260401f750a8806ac",
+      "base_chain_profile": "b9468ac184e3a4b567d56d3aa6771400ee2c6bf23ca0d60a171797c8e217f405",
+      "quote_chain_profile": "80302de292fb6bd53cd1b55484b16d08b3a64da795319daefa4659192ec93aa0"
+    },
+    "base_amount": "100000000",
+    "quote_amount": "100000",
+    "price": {
+      "N": "100000",
+      "D": "1"
+    },
+    "first": {
+      "funding_txid": "4444444444444444444444444444444444444444444444444444444444444444",
+      "funding_vout": "0",
+      "redeem_txid": "6666666666666666666666666666666666666666666666666666666666666666",
+      "block_hash": "7777777777777777777777777777777777777777777777777777777777777777",
+      "block_height": "110",
+      "block_mtp": "1800000100"
+    },
+    "second": {
+      "funding_txid": "8888888888888888888888888888888888888888888888888888888888888888",
+      "funding_vout": "0",
+      "redeem_txid": "9999999999999999999999999999999999999999999999999999999999999999",
+      "block_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "block_height": "111",
+      "block_mtp": "1800000090"
+    },
+    "settled_time_mtp": "1800000100"
+  },
+  "receipt_id": "fcf0cfe3b89c2fa7b6f95aef08af3b6e23e60db7d954cf0d22fe865285be8b73"
+}

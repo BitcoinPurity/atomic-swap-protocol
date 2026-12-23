@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {riskFixture} from '../helpers/reveal-risk.mjs';
+import {rejectBody} from '../../web/dist/wallet-reject.js';
+import {encodeNegotiationStorage,decodeNegotiationStorage} from '../../web/dist/negotiation-transport.js';
+const w=createRequire(import.meta.url)('../../target/wasm-node/purity_wasm.js');
+test('shared protected transport recognizes an existing Native REJECT action and verifies exact attempt linkage',()=>{const c=riskFixture().context,body=rejectBody(JSON.stringify(c.order),JSON.stringify(c.take),'ef'.repeat(32),'maker-declined',String(BigInt(c.now_utc)+60n),c.now_utc),inner=w.sign_event(JSON.stringify(body),'00'.repeat(31)+'01','aa'.repeat(32),c.now_utc),ctx=JSON.stringify({order_json:JSON.stringify(c.order),take_json:JSON.stringify(c.take),asset_limits_json:JSON.stringify(c.asset_limits),local_author_pubkey:c.order.author_pubkey}),outer=w.seal_browser_order_message(ctx,inner,'00'.repeat(31)+'01',JSON.stringify({nonce:'ab'.repeat(32),entropy:'ac'.repeat(32),aux:'ad'.repeat(32)}),c.now_utc),id=JSON.parse(inner).event_id+':REJECT',state={document_json:'{}',attempts:[{action_id:id,request_id:'ab'.repeat(32),relay_url:'ws://127.0.0.1:18877/ws',outer_json:outer,started_at_utc:c.now_utc,delivery:null}]},decode=raw=>decodeNegotiationStorage(raw,c.now_utc,x=>x,()=>({context_json:ctx,inner_json:inner,action_id:id}),w);assert.deepEqual(decode(encodeNegotiationStorage(state)),state);const bad=structuredClone(state);bad.attempts[0].request_id='ae'.repeat(32);assert.throws(()=>decode(encodeNegotiationStorage(bad)));});

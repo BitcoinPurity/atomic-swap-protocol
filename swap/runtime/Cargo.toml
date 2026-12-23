@@ -1,0 +1,30 @@
+[package]
+name = "purity-swap-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+regtest-fault-injection = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+rusqlite.workspace = true
+chacha20poly1305 = "0.10"
+getrandom = "0.2"
+hex.workspace = true
+bitcoin.workspace = true
+zeroize = "1"
+tokio.workspace = true
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+purity-order-protocol = { path = "../../order-protocol" }
+purity-wire = { path = "../../shared/wire" }
+purity-swap = { path = "../core" }
+purity-chain-backends = { path = "../backends" }
+tempfile = "3"
+
+[dev-dependencies]
+purity-chain-backends = { path = "../backends", features = ["test-fixtures"] }

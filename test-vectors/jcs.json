@@ -1,0 +1,17 @@
+[
+  {
+    "name": "RFC8785 number serialization sample",
+    "input": "{\"numbers\":[333333333.33333329,1E30,4.50,2e-3,0.000000000000000000000000001]}",
+    "canonical": "{\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27]}"
+  },
+  {
+    "name": "RFC8785 UTF-16 ordering keys",
+    "input": "{\"€\":\"euro\",\"\\r\":\"CR\",\"דּ\":\"hebrew\",\"1\":\"one\",\"😀\":\"emoji\",\"\\u0080\":\"control\",\"ö\":\"o\"}",
+    "canonical": "{\"\\r\":\"CR\",\"1\":\"one\",\"\":\"control\",\"ö\":\"o\",\"€\":\"euro\",\"😀\":\"emoji\",\"דּ\":\"hebrew\"}"
+  },
+  {
+    "name": "string escaping and literals",
+    "input": "{\"z\":[true,false,null],\"a\":\"\\u000f\\n\\\"\\\\/\"}",
+    "canonical": "{\"a\":\"\\u000f\\n\\\"\\\\/\",\"z\":[true,false,null]}"
+  }
+]

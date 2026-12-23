@@ -1,0 +1,19 @@
+{
+  "profile_version": "1",
+  "chain": "bitcoin",
+  "network": "vector-only",
+  "runtime_enabled": false,
+  "identity": {
+    "fixture": "purity-atomic-swap-v3-bitcoin"
+  },
+  "decimals": "8",
+  "max_money": "2100000000000000",
+  "capabilities": [
+    "bip113",
+    "bip34",
+    "cltv",
+    "p2wpkh",
+    "p2wsh",
+    "sha256"
+  ]
+}

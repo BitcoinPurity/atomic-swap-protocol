@@ -1,0 +1,56 @@
+[package]
+name = "purity-chain-backends"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["native"]
+test-fixtures = ["native"]
+native = ["dep:url", "dep:axum", "dep:tokio", "dep:hyper", "dep:hyper-util", "dep:purity-swap", "dep:rustls", "dep:webpki-roots"]
+
+[[bin]]
+name = "purity-chain-access"
+path = "src/bin/purity-chain-access.rs"
+required-features = ["native"]
+
+[[example]]
+name = "regtest_fee_observation"
+path = "examples/regtest_fee_observation.rs"
+required-features = ["native"]
+
+[[example]]
+name = "regtest_package_observation"
+path = "examples/regtest_package_observation.rs"
+required-features = ["native"]
+
+[[example]]
+name = "regtest_htlc_proof"
+path = "examples/regtest_htlc_proof.rs"
+required-features = ["native"]
+
+[[example]]
+name = "regtest_isolated_input_proof"
+path = "examples/regtest_isolated_input_proof.rs"
+required-features = ["native"]
+
+[dependencies]
+serde_json.workspace = true
+url = { version = "2.5.9", optional = true }
+thiserror.workspace = true
+bitcoin.workspace = true
+hex.workspace = true
+num-bigint.workspace = true
+serde.workspace = true
+axum = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+hyper = { version = "1", features = ["server", "http1"], optional = true }
+hyper-util = { version = "0.1", features = ["tokio", "server", "service"], optional = true }
+purity-wire = { path = "../../shared/wire" }
+purity-swap = { path = "../core", optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+webpki-roots = { version = "1", optional = true }
+
+[dev-dependencies]
+reqwest.workspace = true
+tempfile = "3"

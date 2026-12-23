@@ -1,0 +1,13 @@
+# Experimental maker ACCEPT UI v1
+
+The static regtest reference page selects an original maker order's independent fill session in the local session selector. Reading acceptance candidates MUST authenticate the parent inbox, current maker ledger, original ACCEPT (if any) and binding through [the protected wallet adapter](accept-wallet-v1.md). Reading candidates or choosing one MUST NOT send, reserve or authorize funds.
+
+The typed form has exact canonical decimal strings for expires_seconds, reservation_seconds, first_locktime, second_locktime, first_funding_utc, second_funding_utc and latest_reveal_utc. Unknown fields, overflow, noncanonical integers, expired TAKE, reversed UTC deadlines, reversed locks, non-timestamp locks or a lock exceeding u32 MUST fail. ACCEPT expiry is clamped to original TAKE and first funding deadline. Reservation must precede expiry; negotiated deadlines must not exceed original TAKE commitments. The Native adapter remains authoritative for original ORDER, amounts, role, inventory, fee/risk constraints and sufficient lock headroom.
+
+The form MUST distinguish wall-clock UTC negotiation deadlines from absolute HTLC chain timestamps whose maturity depends on chain MTP. It MUST NOT present either user input or current inventory as chain proof or permission to fund/reveal. It does not fetch chain tips.
+
+SIGN_ACCEPT approval MUST show original order/TAKE, counterparty and fill-session identity, exact BTC1/BTC amounts and price, fixed role, swap/template, both locks, all funding/reveal/reservation/expiry deadlines, and complete leg keys/scripts/fees/risk commitments. The approval dialog starts at its heading, supports Escape/refusal, and expires with the adapter's approval budget. Editing any captured field or selected TAKE, changing identity, locking the wallet or caller cancellation MUST abort approval.
+
+After protected commit, the page displays current reserved quantity, original ACCEPT event ID and agreement digest. It MUST disable further creation for an already used or bound fill session. Cold reads MUST recover original records through the wallet adapter without discovery, re-signing or extending deadlines. A read failure suppresses acceptance until records can be authenticated. The original ORDER's initial ledger is not current inventory.
+
+Approving this dialog reserves local inventory and binds the fill session; it does not send ACCEPT, publish a price, READY, fund, reveal or redeem. Separate private transport approval and current checks, explicit REJECT, maker control/resolution and complete trading/recovery UI remain required. Refusing this signing dialog is not a signed REJECT message. Mainnet remains disabled; full Phase8/9 gates remain open.

@@ -1,0 +1,18 @@
+export function makeCancelFamilyReader(f,mode={}) {
+  let current;const height='327132',tipHeight='327133',tipHash='88'.repeat(32),hash='77'.repeat(32),sources=['https://one.example/query','https://two.example/query'];
+  const assert=s=>{if(s!==current)throw Error('wrong modeled family snapshot');};
+  const block=(s,h)=>{assert(s);if(h===f.anchor.height)return f.anchor.block_hash;if(h===height)return mode.orphan?'aa'.repeat(32):hash;return h===s.height?s.tip_hash:'33'.repeat(32);};
+  const choose=txid=>txid===f.original.template.txid?{meta:{cancel_txid:txid,cancel_wtxid:f.original.wtxid,net_amount_sat:f.original.template.htlc_amount},raw:f.funding_raw,other:f.funding_other,other_wtxid:f.funding_other_wtxid,kind:'funding'}:{...f.candidates.find(c=>c.meta.cancel_txid===txid),kind:'cancel'};
+  const wrong=c=>mode.witness===(c.kind==='funding'?'funding':c.meta.sequence);
+  const point=(s,c,script)=>({txid:c.meta.cancel_txid,wtxid:wrong(c)?c.other_wtxid:c.actual_wtxid??c.meta.cancel_wtxid,vout:'0',amount_sat:c.meta.net_amount_sat,script_pubkey:script,creation_height:height,creation_block_hash:block(s,height),confirmations:String(BigInt(s.height)-BigInt(height)+1n),is_coinbase:false,chain_status:'no_confirmed_spend',spend:null});
+  const hint=(kind,s,endpoint,txid)=>{assert(s);const c=choose(txid),key=kind==='funding'?'funding':c.meta.sequence;let state=(mode.pool??{})[key]??'missing';if(Array.isArray(state))state=state[s.sources.indexOf(endpoint)];if(state==='unavailable')throw Error('model source unavailable');return {source:kind==='funding'?'signet_core_funding_mempool_hint':'signet_core_funding_cancel_mempool_hint',endpoint,txid,wtxid:state==='missing'?null:state==='mismatch'?'ab'.repeat(32):c.actual_wtxid??c.meta.cancel_wtxid,tip_hash:mode.badHint?'ff'.repeat(32):s.tip_hash,tip_height:s.height,mempool_sequence:'7',funds_authorized:false,broadcast_authorized:false};};
+  return {
+    async getVerifiedSnapshot(signal){signal?.throwIfAborted();return current={network:'signet',chain:f.chain,activation_block_hash:f.activation,height:mode.height??tipHeight,tip_hash:tipHash,mtp:'1800000000',observed_at_utc:String(Math.floor(Date.now()/1000)),sources,funds_authorized:false,segment_work:'ff'.repeat(32)};},
+    assertCurrentSnapshot:assert,getVerifiedBlockHash:block,getVerifiedWorkFrom(s){assert(s);return 'ff'.repeat(32);},
+    async recheckVerifiedTip(s,signal){signal?.throwIfAborted();assert(s);if(mode.stale)throw Error('modeled family tip changed');if(mode.onRecheck)await mode.onRecheck();},
+    async discoverConfirmedScript(s,script,start,signal){signal?.throwIfAborted();assert(s);const cancel=script===f.return_script,confirmed=mode.confirmed??[],matches=[];if(cancel){for(const c of f.candidates)if(confirmed.includes(c.meta.sequence))matches.push(point(s,{...c,kind:'cancel'},script));}else if(confirmed.includes('funding'))matches.push(point(s,choose(f.original.template.txid),script));return {network:'signet',chain:f.chain,tip_hash:s.tip_hash,tip_height:s.height,start_height:start,script_pubkey:script,matches,mempool_status:'unknown',utxo_status:'unknown',funds_authorized:false};},
+    async getVerifiedTransaction(s,h,txid,wtxid,signal){signal?.throwIfAborted();assert(s);const c=choose(txid);return {network:'signet',chain:f.chain,height:h,block_hash:block(s,h),tip_hash:s.tip_hash,tip_height:s.height,txid,wtxid,tx_hex:mode.badRaw?f.funding_other:wrong(c)?c.other:c.raw,funds_authorized:false};},
+    async getFundingCancelMempoolHint(s,e,t,signal){signal?.throwIfAborted();return hint('cancel',s,e,t);},
+    async getFundingMempoolHint(s,e,t,signal){signal?.throwIfAborted();return hint('funding',s,e,t);},
+  };
+}

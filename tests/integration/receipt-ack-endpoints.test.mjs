@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {localReceiptTransport,w} from '../helpers/local-receipt-transport.mjs';
+import {BrowserReceiptProposalPublisher} from '../../web/dist/receipt-publisher.js';
+test('acknowledged private receipt reports only relays with an actual persisted accepted delivery',async()=>{
+ const d=await localReceiptTransport(),e=d.e,first=d.attempt.relay_urls[0],second=d.attempt.relay_urls[1];let current=await e.writer.read();await e.writer.commit(current.revision,JSON.parse(w.prepare_browser_receipt_send_attempt(JSON.stringify(current.snapshot),current.revision,e.writer.epoch,JSON.stringify(d.attempt),e.f.now)));current=await e.writer.read();await e.writer.commit(current.revision,JSON.parse(w.prepare_browser_receipt_send_delivery(JSON.stringify(current.snapshot),current.revision,e.writer.epoch,JSON.stringify(d.ack(first)),e.f.now)));
+ const writer={...e.writer,checkReceiptSendPermission:async(id,now)=>{const r=await e.writer.read();return w.validate_browser_receipt_send_permission(JSON.stringify(r.snapshot),r.revision,e.writer.epoch,id,now);}},publisher=new BrowserReceiptProposalPublisher(writer,w,{clock:()=>e.f.now});const results=await publisher.publish(d.attempt.action_id,d.number.toString(16).padStart(64,'0'),[first,second],{send_receipt_proposals:()=>true});assert.deepEqual(results.map(r=>r.status),['already_acknowledged','unknown']);
+});

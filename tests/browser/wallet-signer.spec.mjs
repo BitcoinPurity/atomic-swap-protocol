@@ -1,0 +1,13 @@
+import {loadTradingPage} from '../helpers/browser-load-navigation.mjs';
+import {test,expect} from '@playwright/test';
+import {signerCase} from '../helpers/wallet-signer.mjs';
+import {createRequire} from 'node:module';
+import {secp256k1} from '@noble/curves/secp256k1.js';
+const nodeWasm=createRequire(import.meta.url)('../../target/wasm-node/purity_wasm.js');
+for(const side of ['BUY','SELL'])for(const initiator of ['maker','taker'])test(`native wallet signer Chrome ${side}/${initiator} checks both own fund/spend roles without preimages`,async({page})=>{
+ const f=signerCase(side,initiator);await loadTradingPage(page);const result=await page.evaluate(async f=>{const w=await import('/wasm/purity_wasm.js');await w.default();const ctx=JSON.stringify(f.context),profiles=JSON.stringify(f.profiles),values=[];
+ for(const p of Object.values(f.cases)){const signed=JSON.parse(w.sign_wallet_swap_funding(p.seed,p.nonce,JSON.stringify(p.material),profiles,ctx,JSON.stringify(p.request),p.built.unsigned_tx_hex,'1000',f.context.now_utc));const spends=[];
+ for(const leg of ['first','second']){const refund=(leg==='first')===(p.material.role==='Initiator'),request={leg,branch:refund?'refund':'redeem',funding_txid:'44'.repeat(32),funding_vout:'0',fee_sat:'1000',local_fee_cap:'1000',local_min_net_amount:'1'},built=JSON.parse(w.build_swap_spend(ctx,JSON.stringify(request)));const proof=JSON.parse(w.sign_wallet_swap_spend(p.seed,p.nonce,JSON.stringify(p.material),profiles,ctx,JSON.stringify(request),built.unsigned_tx_hex,'1000'));spends.push({request,built,proof});}
+ let expired=false;try{w.sign_wallet_swap_funding(p.seed,p.nonce,JSON.stringify(p.material),profiles,ctx,JSON.stringify(p.request),p.built.unsigned_tx_hex,'1000',String(BigInt(f.context.now_utc)+1000n));}catch{expired=true;}values.push({role:p.material.role,signed,spends,expired});}return values;},f);
+ expect(result.length).toBe(2);for(const r of result){expect(r.expired).toBe(true);const p=Object.values(f.cases).find(p=>p.material.role===r.role),expected=JSON.parse(nodeWasm.sign_wallet_swap_funding(p.seed,p.nonce,JSON.stringify(p.material),JSON.stringify(f.profiles),JSON.stringify(f.context),JSON.stringify(p.request),p.built.unsigned_tx_hex,'1000',f.context.now_utc));expect(r.signed).toEqual(expected);for(const s of r.spends){expect(JSON.parse(nodeWasm.verify_swap_spend_signature(JSON.stringify(f.context),JSON.stringify(s.request),s.built.unsigned_tx_hex,s.proof.signature_hex))).toMatchObject(s.proof);const signature=secp256k1.Signature.fromBytes(Buffer.from(s.proof.signature_hex.slice(0,-2),'hex'),'der');expect(secp256k1.verify(signature.toBytes(),Buffer.from(s.built.sighash,'hex'),Buffer.from(s.proof.signing_pubkey,'hex'),{prehash:false,lowS:true})).toBe(true);}}
+});

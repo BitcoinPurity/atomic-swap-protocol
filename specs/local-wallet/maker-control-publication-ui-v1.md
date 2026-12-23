@@ -1,0 +1,17 @@
+# Experimental public maker control publication and UI v1
+
+`publishOrderControl(parent, control_nonce, relay_urls, options)` separately approves the exact completed control original from [the ordered maker ledger](maker-control-v1.md). `getControlPublications(parent, nonce)` returns authenticated per-attempt/endpoint history. Publication MUST NOT change ledger, reservation, binding, inventory resolution or funds state.
+
+Original parent session, ORDER, current maker-state and exact signed control MUST be authenticated. A pending unresolved control suspends publication. The action must be present in ordered history. Current event expiry is checked and never renewed. One UTC/monotonic/real 30-second budget starts at queue entry, clamped to expiry, with 2–8 canonical distinct user-configured relays and existing three-second endpoint exchange budgets. Refusal opens no socket.
+
+The existing signed public ORDER_UPDATE/CANCEL event is sent unchanged. Each attempt has a fresh local request nonce and encrypted MakerPublication record; root ciphertext digest, wallet/parent session, control-publication format, control nonce and request nonce are bound in AES-GCM AAD. At most 128 attempts per control are retained. Strict persistence MUST precede PUBLISH. Exact session, ORDER, maker-state, control and prior attempt sources MUST match; root and sources MUST be reread after attempt commit before transmission. Changed sources emit no PUBLISH. Completion validates exact request/event ACK, retains accepted/rejected/unknown independently, and cannot erase acceptance elsewhere. Failed persistence is not ACK success.
+
+Cold history MUST authenticate stored control, current local ledger and record/time/endpoint/ACK identities at historical validity, without sending, re-signing or extending deadline. Current publication remains a separate consent. There is no automatic retry; an explicit repeated publication creates a new attempt under new approval, and earlier accepted facts remain.
+
+This API publishes one selected control original. It does not synthesize a replacement update, renew expired predecessors or automatically populate a new relay with order history. Clients configuring new relays SHOULD first publish the original ORDER and needed control originals in revision order. Missing history keeps order views suppressed; a relay ACK is not global synchronization. Terminal CANCEL suppresses new selection under the existing order protocol, not a settlement/refund proof.
+
+## Actual static UI
+
+The page selects the original maker identity, reads current ledger/reservation and control records, and exposes independent SIGN_ORDER_CONTROL and PUBLISH_ORDER_CONTROL dialogs. Updates contain verified counts only; cancellation reasons are bounded. Current closed/pending states disable new signing. A signed original may be selected by nonce/revision for separate public consent and read-only history. Lock/identity change clears displayed data and cancels current scopes. Cold reads recover the original control ID and held quantities.
+
+Dialogs MUST expose message type, original order/maker, revision, predecessor, counts/status or cancel reason, expiry and public endpoints/event ID as appropriate. Refusal leaves original records and quantities unchanged. Publication/status display MUST not imply refund, inventory release, READY or funds authority. Complete settlement/inventory terminal integration, READY/funds/recovery UI, actual dual-Core flows and Phase8/9 gates remain open; mainnet remains disabled.

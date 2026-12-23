@@ -1,0 +1,186 @@
+{
+  "format": "purity-first-reveal-restore-reference-v1",
+  "scope": "Synthetic fixed-time creator exposure, queued redemption, attempts and deliveries; only public canonical catalogue hashes. Captured before same-restore validation reuse.",
+  "cases": [
+    {
+      "side": "BUY",
+      "party": "maker",
+      "mode": "queued",
+      "canonical_sha256": "94702e08592b598e515eacbe7fe043fee7fdf2e819005602b5395dc3de69086b",
+      "state_digest": "bb6ec41d03d93159d7a304d9da1c80e16e92a515286d99119998822f132da8b7",
+      "attempts": 0,
+      "deliveries": 0
+    },
+    {
+      "side": "BUY",
+      "party": "maker",
+      "mode": "accepted",
+      "canonical_sha256": "3449506aff077038091a749680cdb2a83c5b118b51fffd0d00ce570859d81641",
+      "state_digest": "b55ecc3439ddfef73d3a42fa364e7c4ac12decf7808c49ef9528ac81a95ca7b6",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "BUY",
+      "party": "maker",
+      "mode": "rejected",
+      "canonical_sha256": "37312be36e71b1490fcf39f2dd20c174ed36bbaf82ca67df3276ce0d9c16f140",
+      "state_digest": "bf0f093d0132a78891aeade195a0076b357881a6f45ed4b62a7872dae8bdf746",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "BUY",
+      "party": "maker",
+      "mode": "unknown",
+      "canonical_sha256": "c6b7f1ce30a16beb81725baf873e33649ad9c3f9c018d4961db68dd7dbc04289",
+      "state_digest": "034e5abe74d12f314f11bb73a520133a1baa472480323535a11f4da88a164ad3",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "BUY",
+      "party": "maker",
+      "mode": "pending",
+      "canonical_sha256": "a683392a3e44a06ac98e503fd000d9b71632d79252110527d3debb932af4fc8d",
+      "state_digest": "f9067a37daea1caf7e143f3d021d91682e14676860046e8525d848d4c7d73c07",
+      "attempts": 1,
+      "deliveries": 0
+    },
+    {
+      "side": "BUY",
+      "party": "taker",
+      "mode": "queued",
+      "canonical_sha256": "61fc6f6d9299b1ad8add46b58d5a9faf4ab106559d3f3e8fd56565c77b6388fe",
+      "state_digest": "2b8f553a9997d6b3bcff0ec0bbca7ce3a311c67b135fcb404807210f54ce1dfd",
+      "attempts": 0,
+      "deliveries": 0
+    },
+    {
+      "side": "BUY",
+      "party": "taker",
+      "mode": "accepted",
+      "canonical_sha256": "e1cc79886ff8b2f907e469eac4ffb16bd56e52feacad5a9807b2dc8061b68c52",
+      "state_digest": "ed5a3929a2756dba247cef02f990fd093da4f37a9c96f516bd7cc699ab686d2e",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "BUY",
+      "party": "taker",
+      "mode": "rejected",
+      "canonical_sha256": "551af6fa3c1ffddd65ff721a52fd997e7d0f5999bd1dbe1bb55f19bdff1351ae",
+      "state_digest": "7969994c7fdb8a33fece50c53e27a49b4ebd3d89026b274a093237c76d050ce5",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "BUY",
+      "party": "taker",
+      "mode": "unknown",
+      "canonical_sha256": "6b0a8b9083f9057902e0561765f867039bc203b41c89fedd54fe95ebd55a302a",
+      "state_digest": "12656b5a1c3094f76faf6ae68dc7f289dd724a30152c1bb9a94bd616fbe84a0c",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "BUY",
+      "party": "taker",
+      "mode": "pending",
+      "canonical_sha256": "7a41d01822e116bf333bd080e945b3f49ad1ff4d983cf800a3d0498e05de9d6d",
+      "state_digest": "3888bfb3392f972af641ab670edbe6936875a0fd1063f92d3ec8dfb0f71ad635",
+      "attempts": 1,
+      "deliveries": 0
+    },
+    {
+      "side": "SELL",
+      "party": "maker",
+      "mode": "queued",
+      "canonical_sha256": "69e500898771cf9743fa55c3d7534f816f5fca0a0b45b03de7e0994911b57730",
+      "state_digest": "5c580e3831eddd183409e6f8d535d01a612fa902f0c4fef7c6612640fcc5f023",
+      "attempts": 0,
+      "deliveries": 0
+    },
+    {
+      "side": "SELL",
+      "party": "maker",
+      "mode": "accepted",
+      "canonical_sha256": "a422c0f7b11d5662c6317fc0cd172b8028452117779c410eae57384789e4e1b8",
+      "state_digest": "7d11ee236e21d2c01cc3655fbff5b75dcb1dc8f6a14a844911816672c1c091d8",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "SELL",
+      "party": "maker",
+      "mode": "rejected",
+      "canonical_sha256": "5054ca337d1a21874468ba26919dbeaac020c3f066c14fda6e99da599a947b41",
+      "state_digest": "d3f514c48934bc0ccbf5be55b3ff59c64872a753a50a320206b4819f0b845975",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "SELL",
+      "party": "maker",
+      "mode": "unknown",
+      "canonical_sha256": "fdfa89dc91fc6aefd35bb9ca9ea59b646b65648e921e91df81435851f8421380",
+      "state_digest": "b0ce5314d516168f1a5860b02ab4087df9f9994495c90b92b5a8ac3e83dd945b",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "SELL",
+      "party": "maker",
+      "mode": "pending",
+      "canonical_sha256": "0a2c7c7d32160007d32f319ea06f958e580dfc58826948d411b595f280551da5",
+      "state_digest": "65d81ee343821ac3d04382fd0b527b78158b8b0cd320d4ee6f94ded94ce48414",
+      "attempts": 1,
+      "deliveries": 0
+    },
+    {
+      "side": "SELL",
+      "party": "taker",
+      "mode": "queued",
+      "canonical_sha256": "e7fe6d17d3fa69289b097b4546221111ce03352ef8a4fb317be462a8d04c97ea",
+      "state_digest": "199ea1a8681af24635b0e6213f0c544c51a364d757c20760177db46cafbd0c9b",
+      "attempts": 0,
+      "deliveries": 0
+    },
+    {
+      "side": "SELL",
+      "party": "taker",
+      "mode": "accepted",
+      "canonical_sha256": "2918ed50d78d5840a51c6a32542a839de17fc13fb8805e88780d6a1224bb8a75",
+      "state_digest": "a3cef8e3ebe5c6b165540e97750fb55671a52754d1e9cda85667b16fc7a0a523",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "SELL",
+      "party": "taker",
+      "mode": "rejected",
+      "canonical_sha256": "40ed2dd53bfe3c5bd4c66dd61865bdda5ee4236c348587b12c4b4933c37b9aa1",
+      "state_digest": "ffc0a30d79ca90dcafe0d18cff6c2fae8726cc63ed6d54c6f3d5102ff1fa028d",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "SELL",
+      "party": "taker",
+      "mode": "unknown",
+      "canonical_sha256": "48a231349801ff7aa42d248ab1cb956973d271566594d2a51fd31df2857e61c9",
+      "state_digest": "221efb4384fa480d68c9713bd76cef18b1d555ca57fa8b009c552a38f0a4a296",
+      "attempts": 1,
+      "deliveries": 1
+    },
+    {
+      "side": "SELL",
+      "party": "taker",
+      "mode": "pending",
+      "canonical_sha256": "139c10fa599cd960df46e791e32663d29f04e0e7860a735e96c4206522105d99",
+      "state_digest": "16bfedbffd024d285e2b02f1bf2cfc8bc4e6369edcd4d2472f8fde2550f23f77",
+      "attempts": 1,
+      "deliveries": 0
+    }
+  ]
+}

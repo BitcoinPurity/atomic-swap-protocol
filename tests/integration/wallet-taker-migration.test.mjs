@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {BrowserWalletRecoveryWorkspace as W,BrowserWalletRecoveryLineage as L} from '../../web/dist/local-wallet.js';
+test('owned workspace and lineage expose independent taker data recovery without a maker inventory projection',()=>{for(const C of [W,L])for(const name of ['reviewTakerSession','migrateTakerSession','retryTakerSession','openMigratedTakerSession','reconcileTakerSession'])assert.equal(typeof C.prototype[name],'function',name);});

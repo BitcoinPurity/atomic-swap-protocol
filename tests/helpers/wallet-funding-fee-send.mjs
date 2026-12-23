@@ -1,0 +1,6 @@
+import {prepareOwnedFee} from './wallet-funding-fee-stage.mjs';
+export async function prepareOwnedFeeSend(page,service,side='SELL',initiator='maker'){
+ await prepareOwnedFee(page,service,side,initiator);
+ await page.exposeFunction('setWalletFeeBroadcast',record=>service.setFundingSummary(record));
+ await page.evaluate(()=>{const f=walletFunding,o=ownedFee;o.stage=async(actions,kind='CPFP')=>{await o.prepare(actions,kind);const candidate=await actions.stageFundingFee({...o.options,kind,local_abort:kind==='CANCEL',approveFee:()=>true,approveSigning:()=>true}),h=(await f.wallet.getSigningHistory(f.id)).entries.find(e=>e.body.operation==='SIGN_FUNDING_FEE'),p=JSON.parse(h.body.request_json),s=JSON.parse(h.result_json),record=JSON.parse(makerAccept.w.finalize_browser_funding_fee(JSON.stringify(o.context),p.frozen_request_json,(await f.wallet.getSession(f.id)).identity_pubkey,p.frozen_at_utc,p.parameters_json,h.body.unsigned_tx_hex,JSON.stringify(s.signatures)));await window.setWalletFeeBroadcast(record);o.candidate=candidate;o.record=record;o.dispatch={candidate_context:candidate.context,fee_policy:o.options.fee_policy,max_fee_sat:'10000',min_fee_increment_sat:'1000',max_quote_age_seconds:'30'};return candidate;};});
+}

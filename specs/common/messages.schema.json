@@ -1,0 +1,2301 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:purity:draft-v3:messages",
+  "title": "Draft v3 signed messages (shape only; MUST also validate normative semantics)",
+  "oneOf": [
+    {
+      "$ref": "#/definitions/order_event"
+    },
+    {
+      "$ref": "#/definitions/take_event"
+    },
+    {
+      "$ref": "#/definitions/accept_event"
+    },
+    {
+      "$ref": "#/definitions/reject_event"
+    },
+    {
+      "$ref": "#/definitions/cancel_event"
+    },
+    {
+      "$ref": "#/definitions/order_update_event"
+    },
+    {
+      "$ref": "#/definitions/trade_receipt_event"
+    },
+    {
+      "$ref": "#/definitions/ready_event"
+    },
+    {
+      "$ref": "#/definitions/funding_notice_event"
+    },
+    {
+      "$ref": "#/definitions/abort_event"
+    },
+    {
+      "$ref": "#/definitions/abort_ack_event"
+    },
+    {
+      "$ref": "#/definitions/receipt_propose_event"
+    },
+    {
+      "$ref": "#/definitions/private_event"
+    }
+  ],
+  "definitions": {
+    "value": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/value"
+          },
+          "maxItems": 256
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/value"
+          }
+        }
+      ]
+    },
+    "extension": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9.-]{0,63}$"
+        },
+        "critical": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/definitions/value"
+        }
+      },
+      "required": [
+        "id",
+        "critical",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "contact": {
+      "type": "object",
+      "properties": {
+        "owner_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "encryption_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "mailbox_salt": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "recipient_key_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "recipient_mailbox": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "transport_hints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1024
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "owner_pubkey",
+        "encryption_pubkey",
+        "mailbox_salt",
+        "recipient_key_id",
+        "recipient_mailbox",
+        "transport_hints"
+      ],
+      "additionalProperties": false
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "context_version": {
+          "const": "1"
+        },
+        "market": {
+          "enum": ["BTC1/BTC", "PUR/BTC"]
+        },
+        "base_asset_profile": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "quote_asset_profile": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "base_chain_profile": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "quote_chain_profile": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "context_version",
+        "market",
+        "base_asset_profile",
+        "quote_asset_profile",
+        "base_chain_profile",
+        "quote_chain_profile"
+      ],
+      "additionalProperties": false
+    },
+    "price": {
+      "type": "object",
+      "properties": {
+        "N": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$",
+          "maxLength": 20
+        },
+        "D": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$",
+          "maxLength": 20
+        }
+      },
+      "required": [
+        "N",
+        "D"
+      ],
+      "additionalProperties": false
+    },
+    "capabilities": {
+      "type": "object",
+      "properties": {
+        "swap_versions": {
+          "type": "array",
+          "items": {
+            "const": "1"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "template_ids": {
+          "type": "array",
+          "items": {
+            "const": "p2wsh-sha256-cltv-v1"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "swap_versions",
+        "template_ids"
+      ],
+      "additionalProperties": false
+    },
+    "risk": {
+      "type": "object",
+      "properties": {
+        "policy_version": {
+          "const": "test-v1"
+        },
+        "clock_uncertainty_seconds": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "chains": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "chain_profile": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "min_confirmations": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 20
+              },
+              "min_chainwork_delta": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$",
+                "maxLength": 20
+              },
+              "mtp_advance_seconds": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$",
+                "maxLength": 20
+              },
+              "mtp_lag_seconds": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$",
+                "maxLength": 20
+              },
+              "confirmation_budget_seconds": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 20
+              },
+              "observation_budget_seconds": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 20
+              },
+              "reorg_margin_seconds": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$",
+                "maxLength": 20
+              },
+              "fee_bump_margin_seconds": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$",
+                "maxLength": 20
+              },
+              "required_observation": {
+                "enum": [
+                  "mempool",
+                  "confirmed-only"
+                ]
+              },
+              "require_replacement": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "chain_profile",
+              "min_confirmations",
+              "min_chainwork_delta",
+              "mtp_advance_seconds",
+              "mtp_lag_seconds",
+              "confirmation_budget_seconds",
+              "observation_budget_seconds",
+              "reorg_margin_seconds",
+              "fee_bump_margin_seconds",
+              "required_observation",
+              "require_replacement"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 2,
+          "minItems": 2
+        }
+      },
+      "required": [
+        "policy_version",
+        "clock_uncertainty_seconds",
+        "chains"
+      ],
+      "additionalProperties": false
+    },
+    "terms": {
+      "type": "object",
+      "properties": {
+        "terms_version": {
+          "const": "1"
+        },
+        "swap_version": {
+          "const": "1"
+        },
+        "template_id": {
+          "const": "p2wsh-sha256-cltv-v1"
+        },
+        "trade_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "order_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "take_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "context": {
+          "$ref": "#/definitions/context"
+        },
+        "maker_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "taker_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "initiator_party": {
+          "enum": [
+            "maker",
+            "taker"
+          ]
+        },
+        "first": {
+          "type": "object",
+          "properties": {
+            "chain_profile": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "asset_profile": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "redeem_pubkey": {
+              "type": "string",
+              "pattern": "^(02|03)[0-9a-f]{64}$"
+            },
+            "refund_pubkey": {
+              "type": "string",
+              "pattern": "^(02|03)[0-9a-f]{64}$"
+            },
+            "payout_script": {
+              "type": "string",
+              "pattern": "^0014[0-9a-f]{40}$"
+            },
+            "refund_script": {
+              "type": "string",
+              "pattern": "^0014[0-9a-f]{40}$"
+            },
+            "refund_locktime": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "fee_cap": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "min_net_amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "cpfp_reserve": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "chain_profile",
+            "asset_profile",
+            "amount",
+            "redeem_pubkey",
+            "refund_pubkey",
+            "payout_script",
+            "refund_script",
+            "refund_locktime",
+            "fee_cap",
+            "min_net_amount",
+            "cpfp_reserve"
+          ],
+          "additionalProperties": false
+        },
+        "second": {
+          "type": "object",
+          "properties": {
+            "chain_profile": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "asset_profile": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "redeem_pubkey": {
+              "type": "string",
+              "pattern": "^(02|03)[0-9a-f]{64}$"
+            },
+            "refund_pubkey": {
+              "type": "string",
+              "pattern": "^(02|03)[0-9a-f]{64}$"
+            },
+            "payout_script": {
+              "type": "string",
+              "pattern": "^0014[0-9a-f]{40}$"
+            },
+            "refund_script": {
+              "type": "string",
+              "pattern": "^0014[0-9a-f]{40}$"
+            },
+            "refund_locktime": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "fee_cap": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "min_net_amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "cpfp_reserve": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "chain_profile",
+            "asset_profile",
+            "amount",
+            "redeem_pubkey",
+            "refund_pubkey",
+            "payout_script",
+            "refund_script",
+            "refund_locktime",
+            "fee_cap",
+            "min_net_amount",
+            "cpfp_reserve"
+          ],
+          "additionalProperties": false
+        },
+        "secret_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "secret_size": {
+          "const": "32"
+        },
+        "deadlines": {
+          "type": "object",
+          "properties": {
+            "first_funding_utc": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "second_funding_utc": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "latest_reveal_utc": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "first_funding_utc",
+            "second_funding_utc",
+            "latest_reveal_utc"
+          ],
+          "additionalProperties": false
+        },
+        "risk": {
+          "$ref": "#/definitions/risk"
+        }
+      },
+      "required": [
+        "terms_version",
+        "swap_version",
+        "template_id",
+        "trade_id",
+        "order_id",
+        "take_id",
+        "context",
+        "maker_pubkey",
+        "taker_pubkey",
+        "initiator_party",
+        "first",
+        "second",
+        "secret_hash",
+        "secret_size",
+        "deadlines",
+        "risk"
+      ],
+      "additionalProperties": false
+    },
+    "receipt": {
+      "type": "object",
+      "properties": {
+        "receipt_version": {
+          "const": "1"
+        },
+        "trade_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "order_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "agreement_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "maker_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "taker_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "context": {
+          "$ref": "#/definitions/context"
+        },
+        "base_amount": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$",
+          "maxLength": 20
+        },
+        "quote_amount": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$",
+          "maxLength": 20
+        },
+        "price": {
+          "$ref": "#/definitions/price"
+        },
+        "first": {
+          "type": "object",
+          "properties": {
+            "funding_txid": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "funding_vout": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "redeem_txid": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "block_hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "block_height": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "block_mtp": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "funding_txid",
+            "funding_vout",
+            "redeem_txid",
+            "block_hash",
+            "block_height",
+            "block_mtp"
+          ],
+          "additionalProperties": false
+        },
+        "second": {
+          "type": "object",
+          "properties": {
+            "funding_txid": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "funding_vout": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "redeem_txid": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "block_hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "block_height": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "block_mtp": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "funding_txid",
+            "funding_vout",
+            "redeem_txid",
+            "block_hash",
+            "block_height",
+            "block_mtp"
+          ],
+          "additionalProperties": false
+        },
+        "settled_time_mtp": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        }
+      },
+      "required": [
+        "receipt_version",
+        "trade_id",
+        "order_id",
+        "agreement_id",
+        "maker_pubkey",
+        "taker_pubkey",
+        "context",
+        "base_amount",
+        "quote_amount",
+        "price",
+        "first",
+        "second",
+        "settled_time_mtp"
+      ],
+      "additionalProperties": false
+    },
+    "order_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-order"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "ORDER"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "context": {
+              "$ref": "#/definitions/context"
+            },
+            "side": {
+              "enum": [
+                "BUY",
+                "SELL"
+              ]
+            },
+            "price": {
+              "$ref": "#/definitions/price"
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "min_fill": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "initiator_party": {
+              "enum": [
+                "maker",
+                "taker"
+              ]
+            },
+            "capabilities": {
+              "$ref": "#/definitions/capabilities"
+            },
+            "contact": {
+              "$ref": "#/definitions/contact"
+            }
+          },
+          "required": [
+            "context",
+            "side",
+            "price",
+            "amount",
+            "min_fill",
+            "initiator_party",
+            "capabilities",
+            "contact"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "take_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-order"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "TAKE"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "observed_revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "fill_amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "base_amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "quote_amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "keysets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "chain_profile": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "redeem_pubkey": {
+                    "type": "string",
+                    "pattern": "^(02|03)[0-9a-f]{64}$"
+                  },
+                  "refund_pubkey": {
+                    "type": "string",
+                    "pattern": "^(02|03)[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "chain_profile",
+                  "redeem_pubkey",
+                  "refund_pubkey"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "destinations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "chain_profile": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "payout_script": {
+                    "type": "string",
+                    "pattern": "^0014[0-9a-f]{40}$"
+                  },
+                  "refund_script": {
+                    "type": "string",
+                    "pattern": "^0014[0-9a-f]{40}$"
+                  }
+                },
+                "required": [
+                  "chain_profile",
+                  "payout_script",
+                  "refund_script"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "contact": {
+              "$ref": "#/definitions/contact"
+            },
+            "constraints": {
+              "type": "object",
+              "properties": {
+                "swap_versions": {
+                  "type": "array",
+                  "items": {
+                    "const": "1"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1
+                },
+                "template_ids": {
+                  "type": "array",
+                  "items": {
+                    "const": "p2wsh-sha256-cltv-v1"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1
+                },
+                "min_lock_gap": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$",
+                  "maxLength": 20
+                },
+                "max_lock_gap": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$",
+                  "maxLength": 20
+                },
+                "latest_first_funding_utc": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$",
+                  "maxLength": 20
+                },
+                "latest_second_funding_utc": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$",
+                  "maxLength": 20
+                },
+                "latest_reveal_utc": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$",
+                  "maxLength": 20
+                },
+                "risk": {
+                  "$ref": "#/definitions/risk"
+                },
+                "fees": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "chain_profile": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "max_fee": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$",
+                        "maxLength": 20
+                      },
+                      "min_net_amount": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]*$",
+                        "maxLength": 20
+                      },
+                      "min_cpfp_reserve": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]*$",
+                        "maxLength": 20
+                      }
+                    },
+                    "required": [
+                      "chain_profile",
+                      "max_fee",
+                      "min_net_amount",
+                      "min_cpfp_reserve"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 2,
+                  "minItems": 2
+                }
+              },
+              "required": [
+                "swap_versions",
+                "template_ids",
+                "min_lock_gap",
+                "max_lock_gap",
+                "latest_first_funding_utc",
+                "latest_second_funding_utc",
+                "latest_reveal_utc",
+                "risk",
+                "fees"
+              ],
+              "additionalProperties": false
+            },
+            "secret_hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "order_id",
+            "observed_revision",
+            "fill_amount",
+            "base_amount",
+            "quote_amount",
+            "keysets",
+            "destinations",
+            "contact",
+            "constraints"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "accept_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-order"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "ACCEPT"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "take_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "trade_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "fill_amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "price": {
+              "$ref": "#/definitions/price"
+            },
+            "settlement": {
+              "$ref": "#/definitions/terms"
+            },
+            "agreement_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "reservation_deadline": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "order_id",
+            "take_id",
+            "trade_id",
+            "fill_amount",
+            "price",
+            "settlement",
+            "agreement_id",
+            "reservation_deadline"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "reject_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-order"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "REJECT"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "take_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "reason_code": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "retry_after": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "order_id",
+            "take_id",
+            "reason_code"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "cancel_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-order"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "CANCEL"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "previous_update_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "reason_code": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          "required": [
+            "order_id",
+            "revision",
+            "previous_update_id",
+            "reason_code"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "order_update_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-order"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "ORDER_UPDATE"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "previous_update_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "remaining_amount": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "reserved_amount": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "status": {
+              "enum": [
+                "OPEN",
+                "PARTIALLY_FILLED",
+                "RESERVED",
+                "FILLED",
+                "CANCELLED"
+              ]
+            }
+          },
+          "required": [
+            "order_id",
+            "revision",
+            "previous_update_id",
+            "remaining_amount",
+            "reserved_amount",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "trade_receipt_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-order"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "TRADE_RECEIPT"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "receipt_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "receipt_body": {
+              "$ref": "#/definitions/receipt"
+            }
+          },
+          "required": [
+            "receipt_id",
+            "receipt_body"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "ready_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-swap"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "READY"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "trade_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "agreement_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sender_role": {
+              "enum": [
+                "Initiator",
+                "Participant"
+              ]
+            },
+            "observation_start": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "chain_profile": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "height": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$",
+                    "maxLength": 20
+                  },
+                  "block_hash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "chain_profile",
+                  "height",
+                  "block_hash"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "chain_profile": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "mempool": {
+                    "type": "boolean"
+                  },
+                  "history": {
+                    "enum": [
+                      "txindex",
+                      "block-hint",
+                      "raw-block"
+                    ]
+                  },
+                  "rbf": {
+                    "enum": [
+                      "Always",
+                      "OptIn",
+                      "Never",
+                      "Unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "chain_profile",
+                  "mempool",
+                  "history",
+                  "rbf"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 2,
+              "minItems": 2
+            }
+          },
+          "required": [
+            "trade_id",
+            "agreement_id",
+            "sender_role",
+            "observation_start",
+            "capabilities"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "funding_notice_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-swap"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "FUNDING_NOTICE"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "trade_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "agreement_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "leg": {
+              "enum": [
+                "first",
+                "second"
+              ]
+            },
+            "txid": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "vout": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "maxLength": 20
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 20
+            },
+            "script_hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "ready_events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ready_event"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            }
+          },
+          "required": [
+            "trade_id",
+            "agreement_id",
+            "leg",
+            "txid",
+            "vout",
+            "amount",
+            "script_hash",
+            "ready_events"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "abort_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-swap"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "ABORT"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "trade_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "agreement_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "phase": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "reason_code": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "known_transactions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "leg": {
+                    "enum": [
+                      "first",
+                      "second"
+                    ]
+                  },
+                  "txid": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "kind": {
+                    "enum": [
+                      "funding",
+                      "cancel",
+                      "cpfp",
+                      "redeem",
+                      "refund"
+                    ]
+                  }
+                },
+                "required": [
+                  "leg",
+                  "txid",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 64
+            }
+          },
+          "required": [
+            "trade_id",
+            "agreement_id",
+            "phase",
+            "reason_code",
+            "known_transactions"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "abort_ack_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-swap"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "ABORT_ACK"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "trade_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "agreement_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "abort_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "stopped_actions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "maxItems": 64
+            }
+          },
+          "required": [
+            "trade_id",
+            "agreement_id",
+            "abort_id",
+            "stopped_actions"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "receipt_propose_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-swap"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "RECEIPT_PROPOSE"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "trade_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "agreement_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "receipt_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "receipt_body": {
+              "$ref": "#/definitions/receipt"
+            }
+          },
+          "required": [
+            "trade_id",
+            "agreement_id",
+            "receipt_id",
+            "receipt_body"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "private_event": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "purity-wire"
+        },
+        "protocol_version": {
+          "const": "1"
+        },
+        "message_type": {
+          "const": "PRIVATE"
+        },
+        "network_context": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "author_pubkey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "expires_at": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/extension"
+          },
+          "maxItems": 16
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "encryption_version": {
+              "const": "1"
+            },
+            "kem_id": {
+              "const": "32"
+            },
+            "kdf_id": {
+              "const": "1"
+            },
+            "aead_id": {
+              "const": "3"
+            },
+            "padding_mode": {
+              "enum": [
+                "none",
+                "bucket-1024"
+              ]
+            },
+            "recipient_mailbox": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "recipient_key_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "enc": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "ciphertext": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "maxLength": 30000
+            }
+          },
+          "required": [
+            "encryption_version",
+            "kem_id",
+            "kdf_id",
+            "aead_id",
+            "padding_mode",
+            "recipient_mailbox",
+            "recipient_key_id",
+            "enc",
+            "ciphertext"
+          ],
+          "additionalProperties": false
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "required": [
+        "protocol",
+        "protocol_version",
+        "message_type",
+        "network_context",
+        "author_pubkey",
+        "created_at",
+        "expires_at",
+        "nonce",
+        "extensions",
+        "payload",
+        "event_id",
+        "signature"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

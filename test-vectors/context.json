@@ -1,0 +1,77 @@
+{
+  "profiles": {
+    "bitcoin": {
+      "id": "80302de292fb6bd53cd1b55484b16d08b3a64da795319daefa4659192ec93aa0",
+      "profile": {
+        "profile_version": "1",
+        "chain": "bitcoin",
+        "network": "vector-only",
+        "runtime_enabled": false,
+        "identity": {
+          "fixture": "purity-atomic-swap-v3-bitcoin"
+        },
+        "decimals": "8",
+        "max_money": "2100000000000000",
+        "capabilities": [
+          "bip113",
+          "bip34",
+          "cltv",
+          "p2wpkh",
+          "p2wsh",
+          "sha256"
+        ]
+      }
+    },
+    "purity": {
+      "id": "b9468ac184e3a4b567d56d3aa6771400ee2c6bf23ca0d60a171797c8e217f405",
+      "profile": {
+        "profile_version": "1",
+        "chain": "purity",
+        "network": "vector-only",
+        "runtime_enabled": false,
+        "identity": {
+          "fixture": "purity-atomic-swap-v3-purity"
+        },
+        "decimals": "8",
+        "max_money": "2100000000000000",
+        "capabilities": [
+          "bip113",
+          "bip34",
+          "cltv",
+          "p2wpkh",
+          "p2wsh",
+          "sha256"
+        ]
+      }
+    }
+  },
+  "assets": {
+    "bitcoin": {
+      "id": "b6e4daf6c7cc4e7e04a749e884c330ec8ff3411b58995c4260401f750a8806ac",
+      "asset": {
+        "asset_version": "1",
+        "ticker": "BTC",
+        "chain_profile": "80302de292fb6bd53cd1b55484b16d08b3a64da795319daefa4659192ec93aa0",
+        "decimals": "8"
+      }
+    },
+    "purity": {
+      "id": "769c9d04600c3099b67e7c0e01cc2e01fd7ac95f2bec57b0a9e65b987bbe0ac2",
+      "asset": {
+        "asset_version": "1",
+        "ticker": "BTC1",
+        "chain_profile": "b9468ac184e3a4b567d56d3aa6771400ee2c6bf23ca0d60a171797c8e217f405",
+        "decimals": "8"
+      }
+    }
+  },
+  "context": {
+    "context_version": "1",
+    "market": "BTC1/BTC",
+    "base_asset_profile": "769c9d04600c3099b67e7c0e01cc2e01fd7ac95f2bec57b0a9e65b987bbe0ac2",
+    "quote_asset_profile": "b6e4daf6c7cc4e7e04a749e884c330ec8ff3411b58995c4260401f750a8806ac",
+    "base_chain_profile": "b9468ac184e3a4b567d56d3aa6771400ee2c6bf23ca0d60a171797c8e217f405",
+    "quote_chain_profile": "80302de292fb6bd53cd1b55484b16d08b3a64da795319daefa4659192ec93aa0"
+  },
+  "network_context": "c2451baa89531c74620876e344875e0e42e3afd6928e403d2b9bd57349b99b41"
+}

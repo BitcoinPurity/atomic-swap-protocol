@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import canonicalize from 'canonicalize';
+import {validateSignetPublicReceipt,signetPublicReceiptReserve,signetPublicReceiptFlags} from '../../web/dist/signet-public-receipt.js';
+const w=createRequire(import.meta.url)('../../target/wasm-node/purity_wasm.js'),v=JSON.parse(readFileSync('test-vectors/local-wallet/signet-public-receipt-model-v1.json'));
+function row(c,status){const q=c.request;return {format:'purity-signet-wallet-public-receipt-v1',wallet_id:q.binding.wallet_id,trade_id:q.proof.receipt_body.trade_id,operation_nonce:q.binding.operation_nonce,context_json:c.context_json,peer_inner_event_id:q.peer_proposal_id,request_json:canonicalize(q),status,created_at_utc:q.unsigned_event.created_at,approval_deadline_utc:q.approval_deadline_utc,consented_at_utc:q.unsigned_event.created_at,sign_approved_at_utc:status==='consented'?null:q.unsigned_event.created_at,signed_at_utc:status==='signed'?c.result.checked_at_utc:null,native_result_json:status==='signed'?canonicalize(c.result):null,completion_reserve:status==='signed'?'':signetPublicReceiptReserve(canonicalize(q)),...signetPublicReceiptFlags};}
+for(const [i,c]of v.cases.entries())test(`public receipt ${i} preserves both approvals and historical consented/prepared/signed states`,()=>{for(const status of ['consented','prepared','signed']){const r=row(c,status);assert.equal(validateSignetPublicReceipt(r.wallet_id,r.trade_id,c.request.proof.local_author_pubkey,r,w,'1792409000').status,status);}});
+test('public receipt journal rejects altered privacy, peer, signature, amount, reserve or approval ordering',()=>{
+ const c=v.cases[0],r=row(c,'signed');for(const change of [x=>x.wallet_id='aa'.repeat(32),x=>x.peer_inner_event_id='aa'.repeat(32),x=>x.publication_authorized=true,x=>x.extra=false,x=>x.sign_approved_at_utc='1792404001',x=>x.signed_at_utc=x.approval_deadline_utc,x=>{const q=JSON.parse(x.request_json);q.disclosure.signature_can_be_redistributed=false;x.request_json=canonicalize(q);},x=>{const q=JSON.parse(x.request_json);q.unsigned_event.payload.receipt_body.base_amount='1';x.request_json=canonicalize(q);},x=>x.native_result_json=null,x=>x.completion_reserve='0']){const copy=structuredClone(r);change(copy);assert.throws(()=>validateSignetPublicReceipt(r.wallet_id,r.trade_id,c.request.proof.local_author_pubkey,copy,w,'1792409000'));}
+ const pending=row(c,'prepared');pending.completion_reserve='';assert.throws(()=>validateSignetPublicReceipt(r.wallet_id,r.trade_id,c.request.proof.local_author_pubkey,pending,w,'1792409000'));
+});

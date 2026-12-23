@@ -1,0 +1,12 @@
+import type {BrowserSwapSnapshot} from './journal.js';
+export type WalletReadySendOptions={approve:(request:Readonly<{operation:'SEND_READY';session_id:string;ready_json:string;relay_urls:readonly string[];expires_at_utc:string;funds_authorized:false}>,signal:AbortSignal)=>boolean|Promise<boolean>};
+export type WalletReadyPublication=Readonly<{relay_url:string;request_id:string;event_id:string;action_id:string;outer_json:string;started_at_utc:string;completed_at_utc:string|null;status:'started'|'accepted'|'rejected'|'unknown';code:string|null}>;
+export type WalletReadyHistory=Readonly<{local_event_id:string|null;peer_event_id:string|null;peer_inner_json:string|null;peer_sources:readonly Record<string,unknown>[];publications:readonly WalletReadyPublication[];funds_authorized:false;secret_exposure_authorized:false}>;
+export type ReadyHistoryVerifier={validate_browser_private_history(raw:string,revision:string,epoch:string):string};
+export function walletReadyHistory(snapshot:BrowserSwapSnapshot,revision:string,epoch:string,verifier:ReadyHistoryVerifier):WalletReadyHistory{
+ const verified=JSON.parse(verifier.validate_browser_private_history(JSON.stringify(snapshot),revision,epoch));if(verified.funds_authorized!==false||verified.secret_exposure_authorized!==false)throw Error('invalid READY history proof');
+ const local=typeof snapshot.runtime.local_ready_json==='string'?JSON.parse(snapshot.runtime.local_ready_json).event_id:null,peer=typeof snapshot.runtime.peer_ready_json==='string'?snapshot.runtime.peer_ready_json:null,publications:WalletReadyPublication[]=[];
+ for(const [field,v] of Object.entries(snapshot.private_material)){if(!field.startsWith('private_relay_attempt_'))continue;const a=v as Record<string,string>;if(a.action_id!==local+':READY')continue;const e=JSON.parse(a.outer_json),d=snapshot.runtime['private_relay_delivery_'+a.request_id] as Record<string,string>|undefined;publications.push({relay_url:a.relay_url,request_id:a.request_id,event_id:e.event_id,action_id:a.action_id,outer_json:a.outer_json,started_at_utc:a.started_at_utc,completed_at_utc:d?.observed_at_utc??null,status:(d?.status??'started') as WalletReadyPublication['status'],code:d?.code??null});}
+ const sources=snapshot.runtime.private_ready_sources as Record<string,Record<string,unknown>>|undefined;
+ return {local_event_id:local,peer_event_id:peer?JSON.parse(peer).event_id:null,peer_inner_json:peer,peer_sources:Object.entries(sources??{}).map(([relay_url,v])=>({relay_url,...v})),publications,funds_authorized:false,secret_exposure_authorized:false};
+}

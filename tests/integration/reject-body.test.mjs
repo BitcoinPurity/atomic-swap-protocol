@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {riskFixture} from '../helpers/reveal-risk.mjs';
+const c=riskFixture().context;
+test('owned REJECT body commits original maker/taker linkage and bounded reason without settlement fields',async()=>{const {rejectBody}=await import('../../web/dist/wallet-reject.js'),p=rejectBody(JSON.stringify(c.order),JSON.stringify(c.take),'ef'.repeat(32),'maker-declined',String(BigInt(c.now_utc)+60n),c.now_utc);assert.equal(p.message_type,'REJECT');assert.equal(p.author_pubkey,c.order.author_pubkey);assert.deepEqual(p.payload,{order_id:c.order.event_id,take_id:c.take.event_id,reason_code:'maker-declined'});assert.equal(p.expires_at,String(BigInt(c.now_utc)+60n));});
+test('REJECT construction rejects ambiguous expiry, expired or unrelated TAKE and malformed reasons/nonces',async()=>{const {rejectBody}=await import('../../web/dist/wallet-reject.js');for(const changes of [{reason:'space reason'},{reason:'a'.repeat(65)},{nonce:'ff'},{expires:'01'},{expires:c.now_utc},{take:{...c.take,payload:{...c.take.payload,order_id:'00'.repeat(32)}}}])assert.throws(()=>rejectBody(JSON.stringify(c.order),JSON.stringify(changes.take??c.take),changes.nonce??'ef'.repeat(32),changes.reason??'maker-declined',changes.expires??String(BigInt(c.now_utc)+60n),c.now_utc));});

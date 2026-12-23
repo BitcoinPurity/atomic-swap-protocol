@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' wss: https: ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Purity Protocol Lab</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Page navigation"><a href="trading.html?demo=maker">Live demo</a> <a href="trading.html">Trading and recovery</a></nav>
+      <span class="tag">BTC1 / BTC · REGTEST</span>
+      <h1>Purity Protocol Lab</h1>
+      <p>Choose your relays and chain data endpoints, then verify protocol messages in the browser.</p>
+    </header>
+    <main>
+      <p class="notice">
+        Experimental implementation ·
+        Mainnet is disabled. This page verifies messages and chain data. Wallet creation and swaps are outside this page. Full trading and recovery are in development.
+      </p>
+      <p id="status" role="status" aria-live="polite">Loading WASM…</p>
+      <section>
+        <h2>Connect to relays</h2>
+        <label for="relays">WebSocket URLs (one per line)</label
+        ><textarea id="relays" rows="2" spellcheck="false">
+ws://127.0.0.1:8787/ws</textarea
+        >
+        <div class="actions">
+          <button id="connect" disabled>Connect and subscribe</button
+          ><button id="disconnect">Disconnect</button>
+        </div>
+        <p>
+          Received and signed from multiple entry points ID Heavy. Relay
+          The receipt of the letter does not represent acceptance of the order or completion of the transaction.
+        </p>
+        <ol id="connections"></ol>
+      </section>
+      <section>
+        <h2>Verify and publish messages</h2>
+        <label for="event">Complete signed event JSON</label
+        ><textarea
+          id="event"
+          rows="7"
+          spellcheck="false"
+          placeholder="Paste a complete event that conforms to v1"
+        ></textarea>
+        <div class="actions">
+          <button id="verify" disabled>Verify signature</button
+          ><button id="publish" disabled>Publish to connected relays</button>
+        </div>
+        <pre id="verification" aria-live="polite"></pre>
+      </section>
+      <section>
+        <h2>Received public events</h2>
+        <p>
+          Local signature authentication only enters cache. Order update is marker
+          The statement is not evidence of a chain deal.
+        </p>
+        <button id="clear">Clear local public events</button>
+        <ul id="events"></ul>
+      </section>
+      <section>
+        <h2>Exact amount conversion</h2>
+        <div class="grid">
+          <label
+            >Price numerator N<input
+              id="price-n"
+              value="1000"
+              inputmode="numeric" /></label
+          ><label
+            >Price denominator D<input
+              id="price-d"
+              value="1"
+              inputmode="numeric" /></label
+          ><label
+            >Base amount in smallest units<input
+              id="base-amount"
+              value="100000000"
+              inputmode="numeric"
+          /></label>
+        </div>
+        <button id="quote" disabled>Convert (base precision: 8)</button
+        ><output id="quote-result" aria-live="polite"></output>
+      </section>
+      <section>
+        <h2>Custom chain data endpoint</h2>
+        <label for="chain">Chain-access HTTPS URL (HTTP allowed for local tests)</label
+        ><input
+          id="chain"
+          type="url"
+          value="http://127.0.0.1:8788/v1/query"
+        /><label for="profile">Expected chain profile ID</label
+        ><input
+          id="profile"
+          pattern="[0-9a-f]{64}"
+          spellcheck="false"
+          placeholder="64 lowercase hex characters"
+        /><button id="tip">Read and verify the regtest chain tip</button>
+        <pre id="chain-result" aria-live="polite"></pre>
+        <p>
+          Access must be selected by the user. service-end reconciliation node
+          With fixed anchor; Browser displays data only, not yet complete block workload validation.
+        </p>
+      </section>
+    </main>
+    <footer>
+      No default official service. No accounts required. Private key and exchange secrets should not be pasted to this page.
+    </footer>
+    <script type="module" src="dist/app.js"></script>
+  </body>
+</html>
