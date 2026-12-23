@@ -324,6 +324,8 @@ const signetWindowDepth = 11n;
 const maxHeaderPage = 2016;
 // A retained mainnet window must reach a block that is still on the chain after a reorganization.
 const mainnetWindow = 144;
+// Windows start on a multiple of the stored header chunk, so that windows at later tips share chunks.
+const mainnetWindowStep = 64;
 const windowHex = mainnet ? new RegExp(`^(?:[0-9a-f]{160}){1,${mainnetWindow}}$`) : /^[0-9a-f]{1920}$/;
 const maxElectrumPositions = 1024;
 const evidenceAuthority = Object.freeze({source_authenticated: false, funds_authorized: false, broadcast_authorized: false,
@@ -353,10 +355,21 @@ async function syncMainnetHeaders(chain: SignetChain, verifier: SignetVerifier, 
       retried = true; start = from(maxHeaderPage - mainnetWindow);
       continue;
     }
-    if (page.end >= page.height) return {activation_block_hash: page.activation_block_hash, height: String(page.height),
-      tip_hash: page.tip_hash, headers_hex: window(chain, String(page.height), mainnetWindow)};
+    if (page.end >= page.height) {
+      const oldest = Math.max(0, page.height + 1 - mainnetWindow - forkHeight);
+      const first = forkHeight + Math.ceil(oldest / mainnetWindowStep) * mainnetWindowStep;
+      return {activation_block_hash: page.activation_block_hash, height: String(page.height),
+        tip_hash: page.tip_hash, headers_hex: window(chain, String(page.height), page.height + 1 - first)};
+    }
     start = page.end + 1;
   }
+}
+
+/** Retained mainnet evidence opens only against authenticated headers, which a page load discards. */
+export async function authenticateRetainedHeaders(raw: string, verifier: SignetVerifier, signal: AbortSignal): Promise<void> {
+  const {tip, headers_hex} = JSON.parse(raw).header;
+  if (Number(verifier.mainnet_header_height?.(tip.chain)) < Number(tip.height) - headers_hex.length / 160)
+    await syncMainnetHeaders(tip.chain, verifier, signal, fetch);
 }
 
 function proveInclusion(path: SignetPath, height: string, row: Readonly<{txid: string; tx_hex: string; merkle?: MerkleProof}>): void {

@@ -7,6 +7,7 @@ import {mountSignetCancelUI} from "./signet-cancel-ui.js";
 import {mountSignetTerminalUI} from "./signet-terminal-ui.js";
 import {parseSignetDemo, signetDemoOffer as demoOffer} from "./signet-demo-state.js";
 import {arrangeDemoPanel, mountSignetDemo} from "./signet-demo-ui.js";
+import {publicNetwork} from "./public-network.js";
 import {PUBLIC_SIGNET_ELECTRUM, readElectrumWalletOutputs} from "./signet-electrum.js";
 import {
   BrowserSignetWallet, redeemPreflightDeadline, maxSignetRecoveryFileBytes, type SignetRefundApproval, type RefundPreflightApproval, type RefundBroadcastApproval,
@@ -543,7 +544,7 @@ export function mountSignetWalletUI(
         const url = URL.createObjectURL(new Blob([JSON.stringify(packet)], {type: "application/json"}));
         const link = document.createElement("a");
         link.href = url;
-        link.download = (recovery ? "purity-signet-recovery-" : "purity-signet-wallet-") + packet.id + ".json";
+        link.download = `purity-${publicNetwork}-${recovery ? "recovery" : "wallet"}-` + packet.id + ".json";
         try { link.click(); }
         finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
         status.textContent = `Browser requested to download ${label}. Confirm that the file was saved. `;

@@ -12,6 +12,7 @@ import {signetFundingPreflightDeadline} from "./signet-wallet-vault.js";
 import {canonicalJson} from "./canonical.js";
 import type {SignetReaderSession} from "./signet-observation-ui.js";
 import {parseSignetEndpoints} from "./signet-reader.js";
+import {mainnet} from "./public-network.js";
 import {PUBLIC_SIGNET_ELECTRUM, SignetTipMovedError} from "./signet-electrum.js";
 import type {WalletFundingRiskPolicy} from "./wallet-funding.js";
 import {signingUint} from "./wallet-signing.js";
@@ -419,7 +420,8 @@ export function mountSignetFundingUI(host: Host) {
           }
           if (result && result.kind !== "pending" && result.kind !== "retry") {
             status.textContent = {
-              "no-anchor": "The wallet has no verifiable isolated inputs. Add suitable test coins.",
+              "no-anchor": mainnet ? "The wallet has no verifiable isolated inputs. Add a confirmed coin that descends from a coinbase mined after the fork." :
+                "The wallet has no verifiable isolated inputs. Add suitable test coins.",
               "ancestry-unavailable": "Electrum could not verify the ancestry of some inputs. Automatic coin selection found no usable inputs. Import known input locators in advanced settings or add confirmed test coins with shorter transaction ancestry.",
               insufficient: host.demo ? "There are not enough eligible confirmed test coins." : "The available balance or fee budget is too low.",
               declined: "Balance consolidation was declined.",

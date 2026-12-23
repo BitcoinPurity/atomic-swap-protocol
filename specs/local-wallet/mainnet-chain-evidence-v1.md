@@ -34,7 +34,7 @@ For Bitcoin the required target changes only when the height is a multiple of 20
 
 For Purity the required target is `aserti3` relative to the anchor at height 961632, with the anchor's target as reference and the timestamp of height 961631 as anchor time. The exponent is `((T - T_anchor) - 600 * (H - 961632 + 1)) * 65536 / 86400`, where `T` and `H` are the timestamp and height of the preceding block, and the division truncates toward zero. The activation block is pinned by hash, so its target needs no separate rule.
 
-A path MAY be extended with later headers. Extension applies the same checks from the current tip. A reorganization is represented by a new path. Chain work is the sum of the work of the authenticated headers. The verifier keeps one authenticated header chain for each of the two chains and replaces it only with one that has more work. A window of retained headers is valid only when it connects to that chain, so an evidence record can be reopened after a page load only when the headers have been read again. The trusted-window import used by the Signet demo MUST be refused for mainnet.
+A path MAY be extended with later headers. Extension applies the same checks from the current tip. A reorganization is represented by a new path. Chain work is the sum of the work of the authenticated headers. The verifier keeps one authenticated header chain for each of the two chains and replaces it only with one that has more work. A window of retained headers is valid only when it connects to that chain, so an evidence record can be reopened after a page load only when the headers have been read again. The wallet reads them before it opens such a record. A window holds at most 144 headers and starts at the activation height or a multiple of 64 blocks above it, so that windows at later tips share stored chunks. The trusted-window import used by the Signet demo MUST be refused for mainnet.
 
 ## Inclusion proofs
 
@@ -59,7 +59,9 @@ One Electrum service per chain reports all facts. It cannot invent a confirmatio
 - The chain profiles, asset profiles and network context differ, so a signed order, take or accept from one network fails validation on another.
 - Every stored record and every reviewed summary carries `network`. The wallet MUST refuse a record, backup or recovery bundle whose network differs from the selected one.
 - Mainnet uses its own browser database and the `/electrum/mainnet/` routes.
-- Mainnet database keys MUST be derived from the slot name with a key that depends on the unlock key. Test networks keep readable slot names.
+- Mainnet uses the browser database `purity-mainnet-wallet-v1`. Its record names MUST NOT be readable without the unlock key. Test networks keep readable names.
+
+A mainnet record name `type/wallet/key…` is stored as `wallet/s0/s1…`, where `s0` covers the type and each later `s` covers one key segment. The name key is HKDF-SHA256 of the unlock key with the wallet ID as salt and `Purity/SignetWallet/v1/slot-names-v1` as info. Each segment is padded with zero bytes to 64 bytes. Its tag is the first 16 bytes of HMAC-SHA256 over `tag`, the readable segments before it joined with `/` and starting with the wallet ID, a zero byte, and the padded segment. The padded segment is then XORed with the two HMAC-SHA256 blocks over `mask`, the tag, and a counter byte 0 or 1. The stored segment is the hex form of tag and result. The encoding is deterministic, so rows that share a prefix can be queried together, and a changed or moved segment fails to open. Encrypted record values and backups keep the readable name, so a restored wallet stores the same records under different names.
 
 ## Input isolation
 

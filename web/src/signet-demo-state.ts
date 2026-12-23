@@ -1,9 +1,12 @@
+import {mainnet} from "./public-network.js";
+
 export type SignetDemo = {role: "maker" | "taker"; order: string | null};
 
 let demoWallets = false, walletsOpened = false;
 
 /** Demo trust applies only to wallets kept apart from the origin's ordinary wallets. */
 export function useSignetDemoWallets(): void {
+  if (mainnet) throw Error("The demo is unavailable on mainnet");
   if (walletsOpened && !demoWallets) throw Error("Signet demo mode must be chosen before any wallet is opened");
   demoWallets = true;
 }
@@ -14,6 +17,7 @@ export function signetDemoWalletsActive(): boolean {
 
 export function signetWalletDatabase(): string {
   walletsOpened = true;
+  if (mainnet) return "purity-mainnet-wallet-v1";
   return demoWallets ? "purity-signet-demo-wallet-v1" : "purity-signet-wallet-v1";
 }
 

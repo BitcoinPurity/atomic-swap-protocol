@@ -17,6 +17,7 @@ pub use funding_fees::{build_browser_funding_fee, finalize_browser_funding_fee};
 mod mempool;
 mod participant;
 mod public_redeem_history;
+mod slot_name;
 pub use chain::{verify_browser_chain, BrowserOutpointScan, BrowserSignetHeaderPath};
 pub use electrum::{
     verify_browser_electrum_outpoint, verify_browser_electrum_transaction,
@@ -38,6 +39,7 @@ pub use participant::{
 pub use public_redeem_history::{
     validate_browser_initiator_redeem_history, validate_browser_participant_redeem_history,
 };
+pub use slot_name::{open_wallet_slot, seal_wallet_slot};
 mod refund;
 mod refund_history;
 pub use refund_history::{

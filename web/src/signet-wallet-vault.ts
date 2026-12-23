@@ -1,3 +1,4 @@
+import {mainnet, publicNetwork, type PublicNetwork} from "./public-network.js";
 import {signetWalletDatabase} from "./signet-demo-state.js";
 import {readyPrivateContinuationFormat,validateReadyPrivateContinuation,type ReadyPrivateContinuation,type ReadyPrivateContinuationApproval} from "./signet-ready-private-continuation.js";
 import {fundingNoticePrivateReserve,validateFundingNoticePrivate,type FundingNoticePrivateSource,type SignetFundingNoticePrivate,type SignetFundingNoticePrivateApproval} from "./signet-funding-notice-private.js";
@@ -21,7 +22,7 @@ import {validateSignetPublicReceipt, signetPublicReceiptReserve, signetPublicRec
 import {validateSignetReceiptDelivery, validateSignetPeerReceipt, type SignetReceiptDelivery, type SignetReceiptSendApproval, type SignetReceiptSendResult, type SignetPeerReceipt, type ReceiptTransportKind, type ReceiptDeliverySource, type AnyReceiptDelivery, type AnyPeerReceipt, type SignetPublicReceiptDelivery, type SignetPeerPublicReceipt, type ReceiptSendBase, type SignetPublicReceiptPrivateSendApproval} from "./signet-receipt-transport.js";
 import {validateSignetReceiptProposal, signetReceiptProposalReserve, type SignetReceiptProposal, type SignetReceiptProposalApproval} from "./signet-receipt-proposal.js";
 import {validateSignetInventoryResolution, signetInventoryReserve, type SignetInventoryResolution, type SignetInventoryApproval} from "./signet-inventory-journal.js";
-import {SignetTipMovedError, withSignetEvidenceHistory, reviewSignetEvidenceHistory, inspectSignetScriptEvidence, validateSignetRefundPackageHint, validateSignetFundingPackageHint, validateSignetFundingCancelPackageHint, type SignetFundingPackageHint, type SignetRefundPackageHint, type SignetScriptEvidenceInspection, type SignetVerifier, type SignetHistorySummary, type SignetHistoryEvidence} from "./signet-reader.js";
+import {authenticateRetainedHeaders, SignetTipMovedError, withSignetEvidenceHistory, reviewSignetEvidenceHistory, inspectSignetScriptEvidence, validateSignetRefundPackageHint, validateSignetFundingPackageHint, validateSignetFundingCancelPackageHint, type SignetFundingPackageHint, type SignetRefundPackageHint, type SignetScriptEvidenceInspection, type SignetVerifier, type SignetHistorySummary, type SignetHistoryEvidence} from "./signet-reader.js";
 import {parseSignetFundingLocators, parseSavedSignetFundingLocators, fundingLocatorIndex, type SignetFundingLocator,
   type SignetElectrumFundingPoint} from "./signet-funding-locators.js";
 import {PUBLIC_SIGNET_MEMPOOL} from "./signet-public-mempool.js";
@@ -270,7 +271,8 @@ type SealedWallet<T extends Format> = Readonly<{
   recovery_only?: true;
 }>;
 type Vault = SealedWallet<typeof vaultFormat>;
-type WalletKeys = Readonly<{vault: CryptoKey; funding: CryptoKey}>;
+type WalletKeys = Readonly<{vault: CryptoKey; funding: CryptoKey; names: Uint8Array | null}>;
+type SlotNames = Readonly<{seal(slot: string): string; open(name: string): string}>;
 type ProtocolRow = [string, SealedFunding];
 function protocolAfter(rows: readonly ProtocolRow[], changes: readonly ProtocolRow[]): ProtocolRow[] {
   const merged = new Map(rows);
@@ -334,7 +336,7 @@ export type SignetOrderSignatureRecoveryApproval = (request: Readonly<typeof ter
 }>, signal: AbortSignal) => boolean | Promise<boolean>;
 export type SignetMakerOrderApproval = (
   request: Readonly<{
-    operation: "SIGN_SIGNET_ORDER"; network: "signet"; wallet_id: string; session_nonce: string;
+    operation: "SIGN_SIGNET_ORDER"; network: PublicNetwork; wallet_id: string; session_nonce: string;
     prepared_json: string; approval_deadline_utc: string; funds_authorized: false; broadcast_authorized: false;
   }>, signal: AbortSignal,
 ) => boolean | Promise<boolean>;
@@ -673,7 +675,7 @@ export type SignetFundingRiskReview = Readonly<{
 }>;
 
 type SignetFundingTemplate = Readonly<{
-  network: "signet";
+  network: PublicNetwork;
   chain: Chain;
   leg: "first" | "second";
   trade_id: string;
@@ -1212,9 +1214,44 @@ async function deriveKey(raw: Uint8Array, id: string, format: Format | typeof fu
   }
 }
 
+async function deriveNameKey(raw: Uint8Array, id: string): Promise<Uint8Array> {
+  if (!(raw instanceof Uint8Array) || raw.length !== 32) throw invalid();
+  const copy = new Uint8Array(raw);
+  try {
+    const key = await crypto.subtle.importKey("raw", copy, "HKDF", false, ["deriveBits"]);
+    return new Uint8Array(await crypto.subtle.deriveBits({
+      name: "HKDF", hash: "SHA-256", salt: bytes(id), info: encoder.encode(domain + "/slot-names-v1"),
+    }, key, 256));
+  } finally {
+    copy.fill(0);
+  }
+}
+
 async function walletKeys(raw: Uint8Array, id: string): Promise<WalletKeys> {
-  const [vault, funding] = await Promise.all([deriveKey(raw, id, vaultFormat), deriveKey(raw, id, fundingFormat)]);
-  return {vault, funding};
+  const [vault, funding, names] = await Promise.all([
+    deriveKey(raw, id, vaultFormat), deriveKey(raw, id, fundingFormat), mainnet ? deriveNameKey(raw, id) : null,
+  ]);
+  return {vault, funding, names};
+}
+
+const slotNames = new WeakMap<IDBDatabase, SlotNames>();
+
+async function walletDatabase({names}: WalletKeys, wasm: SignetWalletVerifier): Promise<IDBDatabase> {
+  const db = await database();
+  if (names) slotNames.set(db, {seal: slot => wasm.seal_wallet_slot(names, slot), open: name => wasm.open_wallet_slot(names, name)});
+  return db;
+}
+
+function storedSlot(db: IDBDatabase, slot: string): string {
+  return slotNames.get(db)?.seal(slot) ?? slot;
+}
+
+/** Lists the rows of one wallet by readable name, in the order of those names. */
+function walletSlots(db: IDBDatabase, id: string, keys: readonly IDBValidKey[]): [slot: string, index: number][] {
+  const names = slotNames.get(db);
+  return keys.flatMap((key, index): [string, number][] =>
+    typeof key === "string" && key.split("/")[names ? 0 : 1] === id ? [[names?.open(key) ?? key, index]] : [])
+    .sort(([a], [b]) => a < b ? -1 : 1);
 }
 
 async function fundingSlot(parts: readonly string[]): Promise<string> {
@@ -1248,9 +1285,11 @@ function readFunding(db: IDBDatabase, range: IDBKeyRange): Promise<[string, Seal
   return new Promise((resolve, reject) => {
     const tx = db.transaction(fundingStore, "readonly");
     const records = tx.objectStore(fundingStore);
-    const keys = records.getAllKeys(range);
-    const values = records.getAll(range);
-    tx.oncomplete = () => resolve(keys.result.map((slot, i) => [String(slot), values.result[i]]));
+    const lower = storedSlot(db, range.lower);
+    const stored = range.lower === range.upper ? IDBKeyRange.only(lower) : IDBKeyRange.bound(lower, lower + "~");
+    const keys = records.getAllKeys(stored);
+    const values = records.getAll(stored);
+    tx.oncomplete = () => resolve(walletSlots(db, range.lower.split("/")[1], keys.result).map(([slot, i]) => [slot, values.result[i]]));
     tx.onabort = tx.onerror = () => reject(invalid());
   });
 }
@@ -1269,14 +1308,12 @@ function readWalletJournal(db: IDBDatabase, id: string): Promise<StoredJournalRo
     let failure: unknown;
     values.onsuccess = () => {
       try {
-        for (const [index, slot] of keys.result.entries()) {
-          if (typeof slot === "string" && slot.split("/")[1] === id) {
-            checkRecoverySlot(slot, id);
-            const row: StoredJournalRow[1] = values.result[index];
-            if (row === true ? !slot.startsWith("input/") :
-                slot.startsWith("input/") || !row || !(row.ciphertext instanceof ArrayBuffer)) throw invalid();
-            rows.push([slot, row]);
-          }
+        for (const [slot, index] of walletSlots(db, id, keys.result)) {
+          checkRecoverySlot(slot, id);
+          const row: StoredJournalRow[1] = values.result[index];
+          if (row === true ? !slot.startsWith("input/") :
+              slot.startsWith("input/") || !row || !(row.ciphertext instanceof ArrayBuffer)) throw invalid();
+          rows.push([slot, row]);
         }
       } catch (error) { failure = error; tx.abort(); }
     };
@@ -1359,6 +1396,11 @@ export class BrowserSignetWallet {
     this.#keys = keys;
     this.#vault = vault;
     this.#wasm = {
+      seal_wallet_slot: wasm.seal_wallet_slot,
+      open_wallet_slot: wasm.open_wallet_slot,
+      mainnet_header_height: wasm.mainnet_header_height,
+      add_mainnet_headers: wasm.add_mainnet_headers,
+      mainnet_header_window: wasm.mainnet_header_window,
       BrowserSignetHeaderPath: wasm.BrowserSignetHeaderPath,
       inspect_electrum_script_history: wasm.inspect_electrum_script_history,
       derive_browser_signet_wallet_public: wasm.derive_browser_signet_wallet_public,
@@ -1470,7 +1512,7 @@ export class BrowserSignetWallet {
     capable();
     if (typeof id !== "string" || !hex32.test(id)) throw invalid();
     const keys = await walletKeys(unlockKey, id);
-    const db = await database();
+    const db = await walletDatabase(keys, wasm);
     let wallet: BrowserSignetWallet | undefined;
     try {
       const row = await navigator.locks.request(domain + "/" + id, () => readVault(db, id));
@@ -1564,7 +1606,7 @@ export class BrowserSignetWallet {
   static async #install(
     row: Vault, keys: WalletKeys, wasm: SignetWalletVerifier, journal?: readonly StoredJournalRow[], signal?: AbortSignal,
   ): Promise<BrowserSignetWallet> {
-    const db = await database();
+    const db = await walletDatabase(keys, wasm);
     try {
       await navigator.locks.request(domain + "/" + row.id, {signal}, () => new Promise<void>((resolve, reject) => {
         signal?.throwIfAborted();
@@ -1585,7 +1627,7 @@ export class BrowserSignetWallet {
             const records = tx.objectStore(fundingStore);
             for (const [slot, value] of journal) {
               signal?.throwIfAborted();
-              records.add(value, slot);
+              records.add(value, storedSlot(db, slot));
             }
           }
         } catch (error) { failure = error; cancel(); }
@@ -1723,7 +1765,7 @@ export class BrowserSignetWallet {
     await new Promise<void>((resolve, reject) => {
       const tx = this.#db.transaction([store, fundingStore], "readwrite", {durability: "strict"});
       const journal = tx.objectStore(fundingStore), vault = tx.objectStore(store).get(this.id);
-      const sourceReads = sources.map(([slot]) => journal.get(slot));
+      const sourceReads = sources.map(([slot]) => journal.get(storedSlot(this.#db, slot)));
       const current: ProtocolRow[] = [], currentJournal: StoredJournalRow[] = [], recoverySizes = new Map<string, number>();
       const keys = journal.getAllKeys(), values = journal.getAll();
       let failure: unknown;
@@ -1734,19 +1776,15 @@ export class BrowserSignetWallet {
       if (signal?.aborted) cancel();
       values.onsuccess = () => {
         try {
-          for (const [index, slot] of keys.result.entries()) {
-            if (typeof slot === "string") {
-              const [prefix, owner] = slot.split("/");
-              if (owner === this.id) {
-                checkRecoverySlot(slot, this.id);
-                const value = values.result[index];
-                if (value === true ? prefix !== "input" : !value || !(value.ciphertext instanceof ArrayBuffer) || value.ciphertext.byteLength < 16)
-                  throw invalid();
-                if (journalSnapshot) currentJournal.push([slot, value]);
-                recoverySizes.set(slot, slot.length + (value === true ? 4 : value.ciphertext.byteLength - 16) + 6);
-                if (protocolPrefixes.has(prefix)) current.push([slot, value]);
-              }
-            }
+          for (const [slot, index] of walletSlots(this.#db, this.id, keys.result)) {
+            const prefix = slot.split("/")[0];
+            checkRecoverySlot(slot, this.id);
+            const value = values.result[index];
+            if (value === true ? prefix !== "input" : !value || !(value.ciphertext instanceof ArrayBuffer) || value.ciphertext.byteLength < 16)
+              throw invalid();
+            if (journalSnapshot) currentJournal.push([slot, value]);
+            recoverySizes.set(slot, slot.length + (value === true ? 4 : value.ciphertext.byteLength - 16) + 6);
+            if (protocolPrefixes.has(prefix)) current.push([slot, value]);
           }
           if (evidenceOnly) this.#active(); else this.#writable();
           check();
@@ -1763,8 +1801,8 @@ export class BrowserSignetWallet {
           if (capped && (recoverySizes.size > maxRecoveryRows || recoveryBytes > maxRecoveryBytes))
             throw Error("Signet negotiation exceeds the portable recovery limit");
           for (const [slot, row] of changes) {
-            if (rows.some(([key]) => key === slot) || sources.some(([key, value]) => key === slot && value !== undefined)) journal.put(row, slot);
-            else journal.add(row, slot);
+            if (rows.some(([key]) => key === slot) || sources.some(([key, value]) => key === slot && value !== undefined)) journal.put(row, storedSlot(this.#db, slot));
+            else journal.add(row, storedSlot(this.#db, slot));
           }
         } catch (error) { failure = error; tx.abort(); }
       };
@@ -3002,7 +3040,7 @@ export class BrowserSignetWallet {
       });
       deadline = Math.min(deadline, Number(JSON.parse(prepared_json).body.expires_at));
       check();
-      const request = Object.freeze({operation: "SIGN_SIGNET_ORDER" as const, network: "signet" as const, wallet_id: this.id,
+      const request = Object.freeze({operation: "SIGN_SIGNET_ORDER" as const, network: publicNetwork, wallet_id: this.id,
         session_nonce: nonce, prepared_json, approval_deadline_utc: String(deadline), funds_authorized: false as const, broadcast_authorized: false as const});
       if (await signingApproval(approve, request, stop) !== true) throw Error("Signet ORDER signature declined");
       check();
@@ -3152,7 +3190,7 @@ export class BrowserSignetWallet {
       });
       const body = JSON.parse(prepared_json).body;
       scope.cap(body.expires_at);
-      const request = Object.freeze({operation: "SIGN_SIGNET_TAKE" as const, network: "signet" as const, wallet_id: this.id,
+      const request = Object.freeze({operation: "SIGN_SIGNET_TAKE" as const, network: publicNetwork, wallet_id: this.id,
         session_nonce: nonce, order_id: body.payload.order_id as string, take_id: null, prepared_json,
         approval_deadline_utc: scope.deadline(), funds_authorized: false as const, broadcast_authorized: false as const});
       if (await signingApproval(approve, request, scope.stop) !== true) throw Error("Signet TAKE signature declined");
@@ -3197,7 +3235,7 @@ export class BrowserSignetWallet {
       const body = JSON.parse(prepared_json).body;
       if (state.rejects.some(row => row.take_id === body.payload.take_id)) throw Error("Signet TAKE already has a rejection intent");
       scope.cap(body.expires_at, body.payload.reservation_deadline, body.payload.settlement.deadlines.first_funding_utc);
-      const request = Object.freeze({operation: "SIGN_SIGNET_ACCEPT" as const, network: "signet" as const, wallet_id: this.id,
+      const request = Object.freeze({operation: "SIGN_SIGNET_ACCEPT" as const, network: publicNetwork, wallet_id: this.id,
         session_nonce: nonce, order_id: body.payload.order_id as string, take_id: body.payload.take_id as string, prepared_json,
         approval_deadline_utc: scope.deadline(), funds_authorized: false as const, broadcast_authorized: false as const});
       if (await signingApproval(approve, request, scope.stop) !== true) throw Error("Signet ACCEPT signature declined");
@@ -3277,7 +3315,7 @@ export class BrowserSignetWallet {
       const entropy = {nonce: hex(crypto.getRandomValues(new Uint8Array(32))), aux: hex(crypto.getRandomValues(new Uint8Array(32)))};
       const created_at_utc = scope.clock(), prepared_json = await this.#withSeed(seed => prepare(seed, parent, state.view.ledger_json, draft_json, entropy.nonce, created_at_utc));
       const body = JSON.parse(prepared_json).body; scope.cap(body.expires_at);
-      const request = Object.freeze({operation: "SIGN_SIGNET_CONTROL" as const, network: "signet" as const, wallet_id: this.id,
+      const request = Object.freeze({operation: "SIGN_SIGNET_CONTROL" as const, network: publicNetwork, wallet_id: this.id,
         order_nonce: parent, session_nonce: nonce, order_id: body.payload.order_id as string, take_id: null, prepared_json,
         approval_deadline_utc: scope.deadline(), funds_authorized: false as const, broadcast_authorized: false as const});
       if (!await signingApproval(approve, request, scope.stop)) throw Error("Signet control signature declined");
@@ -3320,7 +3358,7 @@ export class BrowserSignetWallet {
       const body = JSON.parse(prepared_json).body, take_id = body.payload.take_id as string; scope.cap(body.expires_at);
       if (state.rejects.some(row => row.take_id === take_id) || state.accepts.some(row => JSON.parse(row.take_json).event_id === take_id))
         throw Error("Signet TAKE already has a local decision intent");
-      const request = Object.freeze({operation: "SIGN_SIGNET_REJECT" as const, network: "signet" as const, wallet_id: this.id,
+      const request = Object.freeze({operation: "SIGN_SIGNET_REJECT" as const, network: publicNetwork, wallet_id: this.id,
         order_nonce: parent, session_nonce: nonce, order_id: body.payload.order_id as string, take_id, prepared_json,
         approval_deadline_utc: scope.deadline(), funds_authorized: false as const, broadcast_authorized: false as const});
       if (!await signingApproval(approve, request, scope.stop)) throw Error("Signet rejection signature declined");
@@ -3371,7 +3409,7 @@ export class BrowserSignetWallet {
         return {take, raw, context_json, prepared_json: JSON.stringify({context, ownership, funds_authorized: false})};
       });
       const context = JSON.parse(context_json);
-      const request = Object.freeze({operation: "BIND_SIGNET_ACCEPT" as const, network: "signet" as const, wallet_id: this.id,
+      const request = Object.freeze({operation: "BIND_SIGNET_ACCEPT" as const, network: publicNetwork, wallet_id: this.id,
         session_nonce: nonce, order_id: context.order.event_id as string, take_id: take.event_id, prepared_json,
         approval_deadline_utc: scope.deadline(), funds_authorized: false as const, broadcast_authorized: false as const});
       if (await signingApproval(approve, request, scope.stop) !== true) throw Error("Signet ACCEPT binding declined");
@@ -3733,14 +3771,14 @@ export class BrowserSignetWallet {
         const reader = selected[leg.chain];
         const tip = await (typeof reader.getIndexedSnapshot === "function"
           ? reader.getIndexedSnapshot(stop) : reader.getVerifiedSnapshot(stop));
-        if (tip.network !== "signet" || tip.chain !== leg.chain || tip.funds_authorized !== false ||
+        if (tip.network !== publicNetwork || tip.chain !== leg.chain || tip.funds_authorized !== false ||
             tip.activation_block_hash !== identity[leg.chain].activation_block_hash)
           throw Error("Signet swap watch snapshot identity mismatch");
         const raw = typeof reader.captureScriptEvidence === "function" && this.#wasm.BrowserSignetHeaderPath
           ? await reader.captureScriptEvidence(tip, leg.script_pubkey, tip.height, stop) : null;
         const inspection = raw === null ? undefined : inspectSignetScriptEvidence(raw, this.#evidenceVerifier());
         const scan = inspection?.discovery ?? await reader.discoverConfirmedScript(tip, leg.script_pubkey, tip.height, stop);
-        if (scan.network !== "signet" || scan.chain !== leg.chain || scan.tip_hash !== tip.tip_hash ||
+        if (scan.network !== publicNetwork || scan.chain !== leg.chain || scan.tip_hash !== tip.tip_hash ||
             scan.tip_height !== tip.height || scan.start_height !== tip.height || scan.script_pubkey !== leg.script_pubkey ||
             scan.funds_authorized !== false)
           throw Error("Signet swap watch scan mismatch");
@@ -4141,7 +4179,7 @@ export class BrowserSignetWallet {
         const leg = watch.ownership[name], tip = round.tips[leg.chain], reader = selected[leg.chain], anchor = watch[name];
         if (reader.getVerifiedBlockHash(tip, anchor.height) !== anchor.block_hash) throw Error("Signet cancellation watch anchor changed");
         const scan = await reader.discoverConfirmedScript(tip, leg.script_pubkey, anchor.height, scope.stop);
-        if (scan.network !== "signet" || scan.chain !== leg.chain || scan.tip_hash !== tip.tip_hash || scan.tip_height !== tip.height ||
+        if (scan.network !== publicNetwork || scan.chain !== leg.chain || scan.tip_hash !== tip.tip_hash || scan.tip_height !== tip.height ||
             scan.start_height !== anchor.height || scan.script_pubkey !== leg.script_pubkey || scan.funds_authorized !== false ||
             scan.mempool_status !== "unknown" || scan.utxo_status !== "unknown" || scan.matches.length > 256 ||
             scan.matches.some(v => v.spend !== null) || name === watch.ownership.local_leg && scan.matches.length)
@@ -4505,7 +4543,7 @@ export class BrowserSignetWallet {
       const {tip, scan} = await this.#scanSwapWatchLeg(watch, m.leg, reader, stop, undefined, positions);
       if (!Array.isArray(tip.sources) || tip.sources.length < 1 || tip.sources.length > 16 || new Set(tip.sources).size !== tip.sources.length) throw invalid();
       const cancelScan = await reader.discoverConfirmedScript(tip, m.return_script, anchor.height, stop);
-      if (cancelScan.network !== "signet" || cancelScan.chain !== m.chain || cancelScan.tip_hash !== tip.tip_hash || cancelScan.tip_height !== tip.height ||
+      if (cancelScan.network !== publicNetwork || cancelScan.chain !== m.chain || cancelScan.tip_hash !== tip.tip_hash || cancelScan.tip_height !== tip.height ||
           cancelScan.start_height !== anchor.height || cancelScan.script_pubkey !== m.return_script || cancelScan.funds_authorized !== false) throw invalid();
       const observed_at_utc = String(Math.floor(Date.now() / 1000));
       if (transportUint(observed_at_utc) < transportUint(previous?.updated_at_utc ?? m.completed_at_utc!) || transportUint(tip.observed_at_utc) > transportUint(observed_at_utc)) throw Error("Signet cancellation observation clock moved backwards");
@@ -4542,7 +4580,7 @@ export class BrowserSignetWallet {
             output.amount_sat !== (kind === "cancel" ? m.net_amount_sat : source.local.amount_sat) ||
             output.script_pubkey !== (kind === "cancel" ? m.return_script : watch.ownership[m.leg].script_pubkey)) throw invalid();
         const raw = await reader.getVerifiedTransaction(tip, height, txid, output.wtxid, stop);
-        if (raw.network !== "signet" || raw.chain !== m.chain || raw.height !== height || raw.block_hash !== block_hash || raw.tip_hash !== tip.tip_hash ||
+        if (raw.network !== publicNetwork || raw.chain !== m.chain || raw.height !== height || raw.block_hash !== block_hash || raw.tip_hash !== tip.tip_hash ||
             raw.tip_height !== tip.height || raw.txid !== txid || raw.wtxid !== output.wtxid || raw.funds_authorized !== false ||
             !this.#wasm.signet_funding_mempool_wtxid || this.#wasm.signet_funding_mempool_wtxid(raw.tx_hex, txid) !== output.wtxid ||
             (expectedWtxid !== null && output.wtxid === expectedWtxid && raw.tx_hex !== expected)) throw Error("Signet cancellation confirmed transaction bytes mismatch");
@@ -4683,7 +4721,7 @@ export class BrowserSignetWallet {
       const {tip, scan} = await this.#scanSwapWatchLeg(watch, m.leg, reader, stop, undefined, positions);
       if (!Array.isArray(tip.sources) || tip.sources.length < 1 || tip.sources.length > 16 || new Set(tip.sources).size !== tip.sources.length || scan.matches.length > 256 || scan.mempool_status !== "unknown" || scan.utxo_status !== "unknown") throw invalid();
       const cancelScan = await reader.discoverConfirmedScript(tip, m.return_script, anchor.height, stop);
-      if (cancelScan.network !== "signet" || cancelScan.chain !== m.chain || cancelScan.tip_hash !== tip.tip_hash || cancelScan.tip_height !== tip.height ||
+      if (cancelScan.network !== publicNetwork || cancelScan.chain !== m.chain || cancelScan.tip_hash !== tip.tip_hash || cancelScan.tip_height !== tip.height ||
           cancelScan.start_height !== anchor.height || cancelScan.script_pubkey !== m.return_script || cancelScan.funds_authorized !== false ||
           cancelScan.matches.length > 256 || cancelScan.mempool_status !== "unknown" || cancelScan.utxo_status !== "unknown") throw invalid();
       const observed_at_utc = String(Math.floor(Date.now() / 1000));
@@ -4802,7 +4840,7 @@ export class BrowserSignetWallet {
           entries.some(e => e.attempt.action === "broadcast" && e.view.status === "accepted")) throw invalid();
       for (const chain of ["bitcoin", "purity"] as const) {
         const t = r.tips[chain];
-        if (!t || t.network !== "signet" || t.chain !== chain || t.activation_block_hash !== this.#vault[chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] || t.funds_authorized !== false ||
+        if (!t || t.network !== publicNetwork || t.chain !== chain || t.activation_block_hash !== this.#vault[chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] || t.funds_authorized !== false ||
             transportUint(t.observed_at_utc) > transportUint(a.approved_at_utc) || transportUint(a.approval_deadline_utc) > transportUint(t.observed_at_utc) + transportUint(source.parameters.max_tip_age_seconds)) throw invalid();
       }
       if (a.action === "preflight") {
@@ -4988,7 +5026,7 @@ export class BrowserSignetWallet {
           Object.keys(terminalFlags).some(k => r[k] !== false) || !tip || tip.tip_hash !== a.scope.tip_hash || tip.height !== a.scope.tip_height || !tip.sources.includes(a.scope.endpoint)) throw invalid();
       for (const chain of ["bitcoin", "purity"] as const) {
         const t = r.tips[chain];
-        if (!t || t.network !== "signet" || t.chain !== chain || t.activation_block_hash !== this.#vault[chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] || t.funds_authorized !== false ||
+        if (!t || t.network !== publicNetwork || t.chain !== chain || t.activation_block_hash !== this.#vault[chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] || t.funds_authorized !== false ||
             transportUint(t.observed_at_utc) > transportUint(a.approved_at_utc) || transportUint(a.approval_deadline_utc) > transportUint(t.observed_at_utc) + transportUint(c.record.parameters.max_tip_age_seconds)) throw invalid();
       }
       if (a.action === "preflight") { if (a.preflight_attempt_id !== null || transportUint(a.blocks!) === 0n || transportUint(a.blocks!) > 1008n) throw invalid(); }
@@ -5666,7 +5704,8 @@ export class BrowserSignetWallet {
   #evidenceVerifier(): SignetVerifier {
     const constructor = this.#wasm.BrowserSignetHeaderPath;
     if (!constructor) throw Error("Signet Native evidence verifier unavailable");
-    return {BrowserSignetHeaderPath: constructor, inspect_electrum_script_history: this.#wasm.inspect_electrum_script_history};
+    const {inspect_electrum_script_history, mainnet_header_height, add_mainnet_headers, mainnet_header_window} = this.#wasm;
+    return {BrowserSignetHeaderPath: constructor, inspect_electrum_script_history, mainnet_header_height, add_mainnet_headers, mainnet_header_window};
   }
 
   async #watchEvidenceSlot(watch: SignetSwapWatch, side: WatchSide): Promise<string> {
@@ -5674,7 +5713,12 @@ export class BrowserSignetWallet {
   }
 
   async #watchEvidenceMaterial(watch: SignetSwapWatch, side: WatchSide, raw: string,
-    inspection = inspectSignetScriptEvidence(raw, this.#evidenceVerifier())): Promise<WatchEvidenceMaterial> {
+    inspection?: SignetScriptEvidenceInspection): Promise<WatchEvidenceMaterial> {
+    if (!inspection) {
+      const verifier = this.#evidenceVerifier();
+      if (mainnet) await authenticateRetainedHeaders(raw, verifier, this.#lifetime.signal);
+      inspection = inspectSignetScriptEvidence(raw, verifier);
+    }
     const leg = watch.ownership[side], anchor = watch[side], object = JSON.parse(raw);
     if (inspection.header.tip.chain !== leg.chain || inspection.script_pubkey !== leg.script_pubkey ||
         inspection.start_height !== anchor.height || BigInt(inspection.header.observed_at_utc) > BigInt(Math.floor(Date.now() / 1000)))
@@ -5691,8 +5735,8 @@ export class BrowserSignetWallet {
     if (object?.format !== "purity-signet-script-evidence-v1") return null;
     const leg = watch.ownership[side], anchor = watch[side], {header, discovery} = object;
     if (canonicalJson(object) !== raw || object.script_pubkey !== leg.script_pubkey || object.start_height !== anchor.height ||
-        header?.tip?.network !== "signet" || header.tip.chain !== leg.chain || !hex32.test(header.tip.tip_hash) ||
-        discovery?.network !== "signet" || discovery.chain !== leg.chain || discovery.script_pubkey !== leg.script_pubkey ||
+        header?.tip?.network !== publicNetwork || header.tip.chain !== leg.chain || !hex32.test(header.tip.tip_hash) ||
+        discovery?.network !== publicNetwork || discovery.chain !== leg.chain || discovery.script_pubkey !== leg.script_pubkey ||
         discovery.start_height !== anchor.height || discovery.tip_hash !== header.tip.tip_hash || discovery.tip_height !== header.tip.height ||
         !Array.isArray(discovery.matches) || discovery.matches.length > 256 ||
         transportUint(header.tip.height) < transportUint(anchor.height) || transportUint(header.tip.height) > 0xffffffffn ||
@@ -5954,7 +5998,7 @@ export class BrowserSignetWallet {
       signed_tx_hex: original.local!.record.signed_tx_hex, frozen_at_utc: original.local!.context_at_utc,
     });
     const bound = JSON.parse(verify(terms.chain, record.context_json, actor, binding_json, clock()));
-    if (bound.format !== "purity-signet-contract-binding-v1" || bound.network !== "signet" || bound.chain !== terms.chain ||
+    if (bound.format !== "purity-signet-contract-binding-v1" || bound.network !== publicNetwork || bound.chain !== terms.chain ||
         bound.trade_id !== tradeId || bound.agreement_id !== watch.ownership.agreement_id || bound.leg !== leg || bound.local_author_pubkey !== actor ||
         bound.outpoint_txid !== funding.txid || bound.outpoint_vout !== funding.vout || bound.amount_sat !== terms.amount_sat || bound.script_pubkey !== terms.script_pubkey ||
         bound.funding_wtxid !== (funding.reference.local_wtxid ?? null) || bound.notice_event_id !== (funding.reference.notice_event_id ?? null) ||
@@ -5973,7 +6017,7 @@ export class BrowserSignetWallet {
       await check();
       const tip = await (typeof reader.getWatchSnapshot === "function"
         ? reader.getWatchSnapshot(anchor.height, stop) : reader.getVerifiedSnapshot(stop));
-      if (tip.network !== "signet" || tip.chain !== terms.chain || tip.activation_block_hash !== this.#vault[terms.chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] ||
+      if (tip.network !== publicNetwork || tip.chain !== terms.chain || tip.activation_block_hash !== this.#vault[terms.chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] ||
           tip.funds_authorized !== false || transportUint(tip.observed_at_utc) > transportUint(clock()) || transportUint(tip.height) < transportUint(anchor.height) ||
           reader.getVerifiedBlockHash(tip, anchor.height) !== anchor.block_hash || typeof reader.withConfirmedSpend !== "function")
         throw Error("Signet contract spend reader is outside its original watch context");
@@ -5981,7 +6025,7 @@ export class BrowserSignetWallet {
       if (!wtxid) {
         const scan = await reader.discoverConfirmedScript(tip, terms.script_pubkey, anchor.height, stop);
         const matches = scan.matches.filter(m => m.txid === funding.txid && m.vout === funding.vout);
-        if (scan.network !== "signet" || scan.chain !== terms.chain || scan.tip_hash !== tip.tip_hash || scan.tip_height !== tip.height ||
+        if (scan.network !== publicNetwork || scan.chain !== terms.chain || scan.tip_hash !== tip.tip_hash || scan.tip_height !== tip.height ||
             scan.script_pubkey !== terms.script_pubkey || scan.start_height !== anchor.height || scan.funds_authorized !== false || matches.length !== 1 ||
             matches[0].amount_sat !== terms.amount_sat || matches[0].script_pubkey !== terms.script_pubkey || matches[0].is_coinbase || !matches[0].wtxid)
           throw Error("Signet contract review requires the confirmed original peer funding");
@@ -6111,7 +6155,7 @@ export class BrowserSignetWallet {
       for (const [tip, name] of [[snapshot, chain], [other, oppositeChain]] as const) {
         const at = transportUint(clock()), mtp = transportUint(tip.mtp), observed = transportUint(tip.observed_at_utc);
         fundingLocatorIndex(tip.height);
-        if (tip.network !== "signet" || tip.chain !== name || tip.activation_block_hash !== identity[name].activation_block_hash ||
+        if (tip.network !== publicNetwork || tip.chain !== name || tip.activation_block_hash !== identity[name].activation_block_hash ||
             tip.funds_authorized !== false || !hex32.test(tip.tip_hash) || !hex32.test(tip.segment_work) || observed > at || observed < mtp ||
             mtp > at || at - mtp > transportUint(risk.max_tip_age_seconds)) throw Error("Signet input isolation chain identity or freshness mismatch");
         const until = mtp + transportUint(risk.max_tip_age_seconds);
@@ -6146,7 +6190,7 @@ export class BrowserSignetWallet {
           const proof: SignetIsolationProof = JSON.parse(canonicalJson(summary.proof));
           current();
           if (Object.keys(proof).sort().join() !== "amount_sat,creation_block,creation_height,format,funds_authorized,intended_chain,intended_root_block,intended_tip,mempool_status,network,opposite_chain,opposite_coinbase_txid,opposite_root_block,opposite_tip,outpoint_txid,outpoint_vout,root_height,root_txid,script_pubkey,utxo_status" ||
-              proof.format !== "purity-signet-input-isolation-v1" || proof.network !== "signet" || proof.intended_chain !== chain || proof.opposite_chain !== oppositeChain ||
+              proof.format !== "purity-signet-input-isolation-v1" || proof.network !== publicNetwork || proof.intended_chain !== chain || proof.opposite_chain !== oppositeChain ||
               proof.intended_tip !== snapshot.tip_hash || proof.opposite_tip !== other.tip_hash || proof.root_height !== locator.root_height ||
               proof.outpoint_txid !== input.txid || proof.outpoint_vout !== input.vout || proof.amount_sat !== input.amount || proof.script_pubkey !== input.script_pubkey ||
               proof.creation_height !== creation.toString() || proof.creation_block !== intended.getVerifiedBlockHash(snapshot, creation.toString()) ||
@@ -6173,7 +6217,7 @@ export class BrowserSignetWallet {
       const nativeTip = (tip: BrowserSignetSnapshot) => ({tip_hash: tip.tip_hash, height: tip.height, segment_work: tip.segment_work, mtp: tip.mtp});
       const nativeExpiry = [transportUint(snapshot.mtp) + transportUint(risk.max_tip_age_seconds),
         transportUint(other.mtp) + transportUint(risk.max_tip_age_seconds), ...nativeInputs.map(i => transportUint(i.isolation.expires_at_utc))].reduce((a, b) => a < b ? a : b);
-      const expected = {format: "purity-signet-funding-isolation-review-v1", network: "signet", request_id: reviewId, binding: expectedBinding,
+      const expected = {format: "purity-signet-funding-isolation-review-v1", network: publicNetwork, request_id: reviewId, binding: expectedBinding,
         policy: risk, input_count: String(inputs.size), inputs: nativeInputs.sort((a, b) => Number(a.input_index) - Number(b.input_index))
           .map(i => ({input_index: i.input_index, isolation: {...i.isolation, checked_at_utc: reviewed_at_utc}})),
         tips: {intended: nativeTip(snapshot), opposite: nativeTip(other)}, created_at_utc: created, checked_at_utc: reviewed_at_utc,
@@ -6260,7 +6304,7 @@ export class BrowserSignetWallet {
         events = {maker_event_id: signed.find(e => e.author_pubkey === t.maker_pubkey)?.event_id,
           taker_event_id: signed.find(e => e.author_pubkey === t.taker_pubkey)?.event_id};
       }
-      const expected = {format: pair ? "purity-signet-current-receipt-pair-v1" : "purity-signet-current-receipt-proof-v1",network: "signet",
+      const expected = {format: pair ? "purity-signet-current-receipt-pair-v1" : "purity-signet-current-receipt-proof-v1",network: publicNetwork,
         receipt_body: body,receipt_id,network_context: c.order.network_context,local_author_pubkey: current.local_author_pubkey,
         isolated_settlement_request_id: current.request_id,accept_event_id: current.accept_event_id,
         first_tip: current.settlement.first.tip_hash,second_tip: current.settlement.second.tip_hash,checked_at_utc: at,expires_at_utc: current.expires_at_utc,
@@ -6336,7 +6380,7 @@ export class BrowserSignetWallet {
         wallet_pubkey: identity[t.chain].pubkey, signed_tx_hex: original.local.record.signed_tx_hex,
         frozen_at_utc: original.local.context_at_utc} : {type: "notice", leg, event: JSON.parse(peer.notice.event_json)};
       const bound = JSON.parse(verify(t.chain, record.context_json, actor, canonicalJson(bindings[leg]), clock()));
-      if (bound.format !== "purity-signet-contract-binding-v1" || bound.network !== "signet" || bound.chain !== t.chain || bound.leg !== leg ||
+      if (bound.format !== "purity-signet-contract-binding-v1" || bound.network !== publicNetwork || bound.chain !== t.chain || bound.leg !== leg ||
           bound.trade_id !== tradeId || bound.agreement_id !== watch.ownership.agreement_id || bound.accept_event_id !== JSON.parse(record.context_json).accept.event_id ||
           bound.local_author_pubkey !== actor || bound.outpoint_txid !== funding[leg].txid || bound.outpoint_vout !== funding[leg].vout ||
           bound.amount_sat !== t.amount_sat || bound.script_pubkey !== t.script_pubkey ||
@@ -6363,7 +6407,7 @@ export class BrowserSignetWallet {
             throw Error("Signet " + t.chain + " settlement history is incomplete or paused");
           const tip = await (typeof reader.getWatchSnapshot === "function"
             ? reader.getWatchSnapshot(anchor.height, stop, positions) : reader.getVerifiedSnapshot(stop));
-          if (tip.network !== "signet" || tip.chain !== t.chain || tip.activation_block_hash !== this.#vault[t.chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] ||
+          if (tip.network !== publicNetwork || tip.chain !== t.chain || tip.activation_block_hash !== this.#vault[t.chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] ||
               tip.funds_authorized !== false || transportUint(tip.observed_at_utc) > transportUint(clock()) || transportUint(tip.height) < transportUint(anchor.height) ||
               reader.getVerifiedBlockHash(tip, anchor.height) !== anchor.block_hash) throw Error("Signet settlement reader is outside its original watch context");
           const raw = await reader.captureScriptEvidence(tip, t.script_pubkey, anchor.height, stop, undefined, true);
@@ -6376,7 +6420,7 @@ export class BrowserSignetWallet {
             const scan = demoSettlement ? inspectSignetScriptEvidence(raw, this.#evidenceVerifier()).discovery
               : await reader.discoverConfirmedScript(tip, t.script_pubkey, anchor.height, stop);
             const matches = scan.matches.filter(m => m.txid === funding[leg].txid && m.vout === funding[leg].vout);
-            if (scan.network !== "signet" || scan.chain !== t.chain || scan.tip_hash !== tip.tip_hash || scan.tip_height !== tip.height || scan.script_pubkey !== t.script_pubkey ||
+            if (scan.network !== publicNetwork || scan.chain !== t.chain || scan.tip_hash !== tip.tip_hash || scan.tip_height !== tip.height || scan.script_pubkey !== t.script_pubkey ||
                 scan.start_height !== anchor.height || scan.funds_authorized !== false || matches.length !== 1 || matches[0].is_coinbase || matches[0].amount_sat !== t.amount_sat ||
                 matches[0].script_pubkey !== t.script_pubkey) throw Error("Signet settlement original peer funding is not confirmed");
             wtxid = matches[0].wtxid;
@@ -6393,7 +6437,7 @@ export class BrowserSignetWallet {
                 finalSignal.throwIfAborted(); const at = clock(), proofs = [first, second], summaries = [firstSummary, secondSummary];
                 const contracts = watchSides.map((leg, i) => {
                   const base = JSON.parse(proofs[i].finish(at)), {checked_at_utc: _old, ...prior} = summaries[i], {checked_at_utc: _now, ...fresh} = base;
-                  if (canonicalJson(prior) !== canonicalJson(fresh) || base.format !== "purity-signet-confirmed-spend-v1" || base.network !== "signet" ||
+                  if (canonicalJson(prior) !== canonicalJson(fresh) || base.format !== "purity-signet-confirmed-spend-v1" || base.network !== publicNetwork ||
                       base.chain !== watch.ownership[leg].chain || base.script_pubkey !== watch.ownership[leg].script_pubkey || base.amount_sat !== funding[leg].amount_sat ||
                       base.start_height !== watch[leg].height || base.funding_txid !== current[i].point.txid || base.funding_vout !== current[i].point.vout ||
                       base.funding_wtxid !== current[i].point.wtxid || base.tip_hash !== current[i].tip.tip_hash || base.tip_height !== current[i].tip.height ||
@@ -6416,7 +6460,7 @@ export class BrowserSignetWallet {
                   const expiry = [...contracts.map(c => transportUint(c.expires_at_utc)), ...histories.map(h => transportUint(h.expires_at_utc)),
                     ...contracts.map((c, i) => transportUint(c.observed_at_utc) + transportUint(risk[watchSides[i]].max_age))].reduce((x, y) => x < y ? x : y);
                   if (Object.keys(s).sort().join() !== "accept_event_id,agreement_id,broadcast_authorized,checked_at_utc,decision,expires_at_utc,first,first_verified_reorg_floor,format,funds_authorized,history,history_completeness_proved,inventory_release_authorized,local_author_pubkey,network,outcome,policy,receipt_authorized,recovery_reactivated,request_id,second,second_verified_reorg_floor,secret_exposure_authorized,source_authenticated,trade_id,utc_lower,utc_upper" ||
-                      s.format !== "purity-signet-settlement-review-v1" || s.network !== "signet" || !hex32.test(s.request_id) || s.trade_id !== tradeId ||
+                      s.format !== "purity-signet-settlement-review-v1" || s.network !== publicNetwork || !hex32.test(s.request_id) || s.trade_id !== tradeId ||
                       s.agreement_id !== watch.ownership.agreement_id || s.accept_event_id !== JSON.parse(record.context_json).accept.event_id || s.local_author_pubkey !== actor ||
                       canonicalJson(s.first) !== canonicalJson(contracts[0]) || canonicalJson(s.second) !== canonicalJson(contracts[1]) ||
                       canonicalJson(s.history) !== canonicalJson({first: histories[0], second: histories[1]}) || canonicalJson(s.policy) !== canonicalJson(risk) ||
@@ -6449,7 +6493,7 @@ export class BrowserSignetWallet {
                     raw = encoder.encode(canonicalJson({settlement_request_id: s.request_id, funding_isolation_request_id: f.request_id, created_at_utc: at})), bytes = new Uint8Array(64 + raw.length);
                   bytes.set(tag); bytes.set(tag, 32); bytes.set(raw, 64);
                   const requestId = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
-                  const expected = {format: "purity-signet-isolated-settlement-review-v1", network: "signet", request_id: requestId,
+                  const expected = {format: "purity-signet-isolated-settlement-review-v1", network: publicNetwork, request_id: requestId,
                     trade_id: tradeId, agreement_id: watch.ownership.agreement_id, accept_event_id: s.accept_event_id, local_author_pubkey: actor,
                     local_leg: localLeg, local_chain: watch.ownership[localLeg].chain, input_isolation_scope: "local_funding_only", local_funding_inclusion_bound: true,
                     outcome: s.outcome, settlement: s, funding_isolation: f, created_at_utc: at, checked_at_utc: at, expires_at_utc: String(combinedExpiry),
@@ -6530,7 +6574,7 @@ export class BrowserSignetWallet {
       const anchor = watch[leg];
       const tip = await (typeof reader.getWatchSnapshot === "function"
         ? reader.getWatchSnapshot(anchor.height, stop, positions) : reader.getVerifiedSnapshot(stop));
-      if (tip.network !== "signet" || tip.chain !== terms.chain || tip.activation_block_hash !== this.#vault[terms.chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] ||
+      if (tip.network !== publicNetwork || tip.chain !== terms.chain || tip.activation_block_hash !== this.#vault[terms.chain + "_anchor" as "bitcoin_anchor" | "purity_anchor"] ||
           tip.funds_authorized !== false || BigInt(tip.height) < BigInt(anchor.height) || reader.getVerifiedBlockHash(tip, anchor.height) !== anchor.block_hash)
         throw Error("Signet current history proof is outside its watch context");
       const raw = await reader.captureScriptEvidence(tip, terms.script_pubkey, anchor.height, stop);
@@ -6737,7 +6781,7 @@ export class BrowserSignetWallet {
     const tip = await (typeof reader.getWatchSnapshot === "function"
       ? reader.getWatchSnapshot(anchor.height, stop, previousHeight ?? undefined) : reader.getVerifiedSnapshot(stop));
     const activation = leg.chain === "bitcoin" ? this.#vault.bitcoin_anchor : this.#vault.purity_anchor;
-    if (tip.network !== "signet" || tip.chain !== leg.chain || tip.activation_block_hash !== activation || tip.funds_authorized !== false)
+    if (tip.network !== publicNetwork || tip.chain !== leg.chain || tip.activation_block_hash !== activation || tip.funds_authorized !== false)
       throw new SignetWatchReadError("invalid_observation", "Signet watch chain identity mismatch");
     if (BigInt(tip.height) < BigInt(anchor.height) || reader.getVerifiedBlockHash(tip, anchor.height) !== anchor.block_hash)
       throw new SignetWatchReadError("anchor_changed", "Signet READY watch anchor is outside the verified chain");
@@ -6748,7 +6792,7 @@ export class BrowserSignetWallet {
       }) : null;
     const scan = raw === null ? await reader.discoverConfirmedScript(tip, leg.script_pubkey, anchor.height, stop)
       : (retained?.raw === raw ? retained.inspection : inspectSignetScriptEvidence(raw, this.#evidenceVerifier())).discovery;
-    if (scan.network !== "signet" || scan.chain !== leg.chain || scan.tip_hash !== tip.tip_hash ||
+    if (scan.network !== publicNetwork || scan.chain !== leg.chain || scan.tip_hash !== tip.tip_hash ||
         scan.tip_height !== tip.height || scan.start_height !== anchor.height || scan.script_pubkey !== leg.script_pubkey ||
         scan.funds_authorized !== false)
       throw new SignetWatchReadError("invalid_observation", "Signet READY watch scan mismatch");
@@ -7103,7 +7147,7 @@ export class BrowserSignetWallet {
           const tip = capture?.tip ?? await (typeof reader.getWatchSnapshot === "function"
             ? reader.getWatchSnapshot(watch[leg].height, scope) : reader.getVerifiedSnapshot(scope));
           const activation = state.chain === "bitcoin" ? this.#vault.bitcoin_anchor : this.#vault.purity_anchor;
-          if (tip.network !== "signet" || tip.chain !== state.chain || tip.activation_block_hash !== activation ||
+          if (tip.network !== publicNetwork || tip.chain !== state.chain || tip.activation_block_hash !== activation ||
               tip.funds_authorized !== false || tip.tip_hash !== latest.tip_hash || tip.height !== latest.tip_height ||
               reader.getVerifiedBlockHash(tip, watch[leg].height) !== watch[leg].block_hash)
             throw Error("Signet watch resume observation tip changed");
@@ -7318,7 +7362,7 @@ export class BrowserSignetWallet {
     const metadata = recovered?.record.metadata ?? this.#checkedSignedFunding(raw, template);
     const context_at_utc = metadata.format === signedFundingFormat ? metadata.signed_at_utc : metadata.evaluated_at_utc;
     const signedContext = JSON.parse(record.context_json);
-    if (template.network !== "signet" || template.chain !== leg.chain || template.leg !== local_leg ||
+    if (template.network !== publicNetwork || template.chain !== leg.chain || template.leg !== local_leg ||
         template.trade_id !== trade_id || template.agreement_id !== agreement_id || template.chain_profile !== leg.chain_profile ||
         template.asset_profile !== leg.asset_profile || template.htlc_amount !== leg.amount_sat || template.htlc_vout !== "0" ||
         signedContext.now_utc !== context_at_utc ||
@@ -8161,7 +8205,7 @@ export class BrowserSignetWallet {
           const reader = selected[chain];
           const tip = await (typeof reader.getIndexedSnapshot === "function" ? reader.getIndexedSnapshot(stop) : reader.getVerifiedSnapshot(stop));
           const activation = chain === "bitcoin" ? this.#vault.bitcoin_anchor : this.#vault.purity_anchor;
-          if (tip.network !== "signet" || tip.chain !== chain || tip.funds_authorized !== false ||
+          if (tip.network !== publicNetwork || tip.chain !== chain || tip.funds_authorized !== false ||
               tip.activation_block_hash !== activation || tip.tip_hash !== latest.tip_hash || tip.height !== latest.tip_height)
             throw Error("Signet funding notice observation tip changed");
           return {reader, tip};
@@ -8497,7 +8541,7 @@ export class BrowserSignetWallet {
       const tx = this.#db.transaction([store, fundingStore], "readwrite", {durability: "strict"});
       const journal = tx.objectStore(fundingStore);
       const vault = tx.objectStore(store).get(this.id);
-      const reads = sources.map(([source]) => journal.get(source));
+      const reads = sources.map(([source]) => journal.get(storedSlot(this.#db, source)));
       let failure: unknown;
       const commit = () => {
         try {
@@ -8508,10 +8552,10 @@ export class BrowserSignetWallet {
                 const expected = sources[index][1];
                 return expected ? !sameSealedFunding(read.result, expected) : read.result !== undefined;
               })) throw Error("Signet wallet source changed before commit");
-          for (const release of releases) journal.delete(release);
-          for (const reservation of reservations) journal.add(true, reservation);
-          if (replace) journal.put(sealed, slot);
-          else journal.add(sealed, slot);
+          for (const release of releases) journal.delete(storedSlot(this.#db, release));
+          for (const reservation of reservations) journal.add(true, storedSlot(this.#db, reservation));
+          if (replace) journal.put(sealed, storedSlot(this.#db, slot));
+          else journal.add(sealed, storedSlot(this.#db, slot));
         } catch (error) { failure = error; tx.abort(); }
       };
       if (!bounded) reads[reads.length - 1].onsuccess = commit;
@@ -8521,15 +8565,16 @@ export class BrowserSignetWallet {
           try {
             const entry = cursor.result;
             if (entry) {
-              if (typeof entry.key === "string" && entry.key.split("/")[1] === this.id) {
-                checkRecoverySlot(entry.key, this.id);
+              for (const [key] of walletSlots(this.#db, this.id, [entry.key])) {
+                checkRecoverySlot(key, this.id);
                 const value = entry.value;
-                if (value === true ? !entry.key.startsWith("input/") : !value || !(value.ciphertext instanceof ArrayBuffer) || value.ciphertext.byteLength < 16) throw invalid();
-                sizes.set(entry.key, entry.key.length + (value === true ? 4 : value.ciphertext.byteLength - 16) + 6);
-                if (journalSnapshot) currentJournal.push([entry.key, value]);
+                if (value === true ? !key.startsWith("input/") : !value || !(value.ciphertext instanceof ArrayBuffer) || value.ciphertext.byteLength < 16) throw invalid();
+                sizes.set(key, key.length + (value === true ? 4 : value.ciphertext.byteLength - 16) + 6);
+                if (journalSnapshot) currentJournal.push([key, value]);
               }
               entry.continue(); return;
             }
+            currentJournal.sort(([a], [b]) => a < b ? -1 : 1);
             if (journalSnapshot && (currentJournal.length !== journalSnapshot.length || currentJournal.some(([key, value], i) => {
               const [expectedKey, expected] = journalSnapshot[i];
               return key !== expectedKey || (value === true || expected === true ? value !== expected : !sameSealedFunding(value, expected));
@@ -8780,7 +8825,7 @@ export class BrowserSignetWallet {
         }, stop, other);
       } else {
         const scan = await opposite.discoverConfirmedScript(other, pinned.peerScript, other.height, stop);
-        if (scan.network !== "signet" || scan.chain !== oppositeChain || scan.tip_hash !== other.tip_hash ||
+        if (scan.network !== publicNetwork || scan.chain !== oppositeChain || scan.tip_hash !== other.tip_hash ||
             scan.tip_height !== other.height || scan.start_height !== other.height || scan.script_pubkey !== pinned.peerScript ||
             scan.funds_authorized !== false)
           throw Error("Signet peer chain scan capability mismatch");
@@ -9005,7 +9050,7 @@ export class BrowserSignetWallet {
       request, identity[chain].pubkey));
     checkCurrent();
     const template = rebuild();
-    if (template.network !== "signet" || template.chain !== chain || template.leg !== leg ||
+    if (template.network !== publicNetwork || template.chain !== chain || template.leg !== leg ||
         template.htlc_vout !== "0" || template.change_vout !== "1" || template.fee_sat !== fee_sat ||
         template.funds_authorized !== false || template.signing_authorized !== false || template.broadcast_authorized !== false ||
         ![template.txid, template.trade_id, template.agreement_id, template.chain_profile, template.asset_profile]
@@ -9091,7 +9136,7 @@ export class BrowserSignetWallet {
         throw Error("Signet peer first funding risk agreement mismatch");
     } else if (!reuseFirstFundingEvidence) {
       const scan = await reader.discoverConfirmedScript(tip, script, tip.height, stop);
-      if (scan.network !== "signet" || scan.chain !== opposite || scan.tip_hash !== tip.tip_hash ||
+      if (scan.network !== publicNetwork || scan.chain !== opposite || scan.tip_hash !== tip.tip_hash ||
           scan.tip_height !== tip.height || scan.start_height !== tip.height || scan.script_pubkey !== script ||
           scan.funds_authorized !== false)
         throw Error("Signet peer chain scan capability mismatch");
@@ -9169,13 +9214,13 @@ export class BrowserSignetWallet {
     const snapshot = pinned ?? await (typeof reader.getIndexedSnapshot === "function"
       ? reader.getIndexedSnapshot(stop) : reader.getVerifiedSnapshot(stop));
     reader.assertCurrentSnapshot(snapshot);
-    if (snapshot.network !== "signet" || snapshot.chain !== notice.chain || snapshot.funds_authorized !== false ||
+    if (snapshot.network !== publicNetwork || snapshot.chain !== notice.chain || snapshot.funds_authorized !== false ||
         snapshot.activation_block_hash !== identity[notice.chain].activation_block_hash)
       throw Error("Signet peer first funding snapshot identity mismatch");
     const confirmed = await reader.getConfirmedOutpoint(
       snapshot, notice.script_pubkey, creationHeight, notice.txid, notice.vout, stop);
     const output = confirmed.output;
-    if (confirmed.network !== "signet" || confirmed.chain !== notice.chain || confirmed.tip_hash !== snapshot.tip_hash ||
+    if (confirmed.network !== publicNetwork || confirmed.chain !== notice.chain || confirmed.tip_hash !== snapshot.tip_hash ||
         confirmed.tip_height !== snapshot.height || confirmed.funds_authorized !== false || output.is_coinbase !== false ||
         output.chain_status !== "no_confirmed_spend" || output.spend !== null || output.txid !== notice.txid ||
         output.vout !== notice.vout || output.script_pubkey !== notice.script_pubkey || output.amount_sat !== notice.amount_sat ||
@@ -9246,7 +9291,7 @@ export class BrowserSignetWallet {
       await new Promise<void>((resolve, reject) => {
         const tx = this.#db.transaction([store, fundingStore], "readwrite", {durability: "strict"});
         const current = tx.objectStore(store).get(this.id);
-        const journal = tx.objectStore(fundingStore), paused = journal.get(cooperative[0]), recoverySizes = new Map<string, number>();
+        const journal = tx.objectStore(fundingStore), paused = journal.get(storedSlot(this.#db, cooperative[0])), recoverySizes = new Map<string, number>();
         const keys = journal.getAllKeys(), values = journal.getAll();
         let failure: unknown;
         const cancel = () => {
@@ -9258,13 +9303,11 @@ export class BrowserSignetWallet {
         stop.addEventListener("abort", cancel, {once: true});
         values.onsuccess = () => {
           try {
-            for (const [index, slot] of keys.result.entries()) {
-              if (typeof slot === "string" && slot.split("/")[1] === this.id) {
-                checkRecoverySlot(slot, this.id);
-                const row = values.result[index];
-                if (row === true ? !slot.startsWith("input/") : !row || !(row.ciphertext instanceof ArrayBuffer) || row.ciphertext.byteLength < 16) throw invalid();
-                recoverySizes.set(slot, slot.length + (row === true ? 4 : row.ciphertext.byteLength - 16) + 6);
-              }
+            for (const [slot, index] of walletSlots(this.#db, this.id, keys.result)) {
+              checkRecoverySlot(slot, this.id);
+              const row = values.result[index];
+              if (row === true ? !slot.startsWith("input/") : !row || !(row.ciphertext instanceof ArrayBuffer) || row.ciphertext.byteLength < 16) throw invalid();
+              recoverySizes.set(slot, slot.length + (row === true ? 4 : row.ciphertext.byteLength - 16) + 6);
             }
             stop.throwIfAborted();
             if (paused.result !== undefined) throw Error("Signet funding freeze paused by termination");
@@ -9277,12 +9320,12 @@ export class BrowserSignetWallet {
             if (recoverySizes.size > maxRecoveryRows || 32 + (recoverySizes.size ? 1 : 2) + [...recoverySizes.values()].reduce((n, size) => n + size, 0) > maxRecoveryBytes)
               throw Error("Signet frozen funding exceeds the portable recovery limit");
             for (const reservation of reservations) {
-              const write = journal.add(true, reservation);
+              const write = journal.add(true, storedSlot(this.#db, reservation));
               write.onerror = () => {
                 if (write.error?.name === "ConstraintError") failure = Error("Signet funding input already reserved");
               };
             }
-            journal.add(sealed, slot);
+            journal.add(sealed, storedSlot(this.#db, slot));
           } catch (error) {
             failure = error;
             tx.abort();
@@ -9838,7 +9881,7 @@ export class BrowserSignetWallet {
           output.confirmations !== String(BigInt(tip.height) - BigInt(output.creation_height) + 1n))
         throw Error("Signet redeem requires the confirmed, unspent peer funding");
       const proof = await reader.getVerifiedTransaction(tip, output.creation_height, funding_txid, output.wtxid, stop);
-      if (proof.network !== "signet" || proof.chain !== chain || proof.tip_hash !== tip.tip_hash || proof.tip_height !== tip.height ||
+      if (proof.network !== publicNetwork || proof.chain !== chain || proof.tip_hash !== tip.tip_hash || proof.tip_height !== tip.height ||
           proof.block_hash !== output.creation_block_hash || proof.height !== output.creation_height ||
           proof.txid !== funding_txid || proof.wtxid !== output.wtxid || proof.funds_authorized !== false)
         throw Error("Signet redeem funding proof mismatch");
@@ -9876,7 +9919,7 @@ export class BrowserSignetWallet {
         const signed = JSON.parse(sign(seed, nonce, JSON.stringify({...JSON.parse(context_json), now_utc: signed_at_utc}),
           JSON.stringify({funding_notice: JSON.parse(notice.event_json), funding_tx_hex: proof.tx_hex,
             funding_wtxid: proof.wtxid, fees: budget})));
-        if (signed.format !== "purity-signet-redeem-signature-v1" || signed.network !== "signet" || signed.branch !== "redeem" ||
+        if (signed.format !== "purity-signet-redeem-signature-v1" || signed.network !== publicNetwork || signed.branch !== "redeem" ||
             Object.entries(scope).some(([name, value]) => signed[name] !== value) ||
             signed.funding_wtxid !== evidence.funding_wtxid || signed.funds_authorized !== false ||
             signed.broadcast_authorized !== false || signed.secret_exposure_authorized !== false)
@@ -9981,7 +10024,7 @@ export class BrowserSignetWallet {
     for (const [leg, reader, tip] of [["first", firstReader, firstTip], ["second", secondReader, secondTip]] as const) {
       const chain = watch.ownership[leg].chain;
       const anchor = chain === "bitcoin" ? this.#vault.bitcoin_anchor : this.#vault.purity_anchor;
-      if (tip.network !== "signet" || tip.chain !== chain || tip.funds_authorized !== false ||
+      if (tip.network !== publicNetwork || tip.chain !== chain || tip.funds_authorized !== false ||
           tip.activation_block_hash !== anchor || reader.getVerifiedBlockHash(tip, watch[leg].height) !== watch[leg].block_hash)
         throw Error("Signet reveal watch anchor is outside the verified chain");
     }
@@ -9993,7 +10036,7 @@ export class BrowserSignetWallet {
     const scoped = JSON.stringify({...JSON.parse(context_json), now_utc: String(start)});
     const risk = await firstReader.assessSwapReveal(firstTip, secondReader, secondTip, scoped, JSON.stringify(request),
       {first: watch.first.height, second: watch.second.height}, stop);
-    if (risk.format !== "purity-signet-reveal-review-v1" || risk.network !== "signet" || risk.trade_id !== tradeId ||
+    if (risk.format !== "purity-signet-reveal-review-v1" || risk.network !== publicNetwork || risk.trade_id !== tradeId ||
         risk.agreement_id !== candidate.agreement_id || risk.funds_authorized !== false || risk.secret_exposure_authorized !== false ||
         (demo ? BigInt(risk.utc_lower) < start || BigInt(risk.utc_upper) !== BigInt(risk.utc_lower) + BigInt(approved.max_clock_uncertainty) :
           risk.utc_lower !== review.utc_lower || risk.utc_upper !== review.utc_upper) ||
@@ -10170,7 +10213,7 @@ export class BrowserSignetWallet {
         const signed = JSON.parse(assemble(seed, nonce, scoped, JSON.stringify({boundary: marker,
           funding_notice: JSON.parse(peer.notice.event_json), fees: staged.fees,
           unsigned_tx_hex: staged.unsigned_tx_hex, signature_hex: staged.signature_hex})));
-        if (signed.format !== "purity-signet-first-redeem-v1" || signed.network !== "signet" || signed.chain !== candidate.chain ||
+        if (signed.format !== "purity-signet-first-redeem-v1" || signed.network !== publicNetwork || signed.chain !== candidate.chain ||
             signed.funds_authorized !== false || signed.broadcast_authorized !== false || signed.secret_exposure_authorized !== false)
           throw Error("invalid Signet first redeem assembler response");
         const {chain, trade_id, agreement_id, funding_notice_id, funding_txid, funding_wtxid, txid, wtxid, vsize, signed_tx_hex} = signed;
@@ -10253,7 +10296,7 @@ export class BrowserSignetWallet {
         throw Error("Signet Participant redeem first-leg funding changed or spent");
       const transaction = async ({reader, tip}: typeof first, height: string, block: string, txid: string, wtxid: string) => {
         const proof = await reader.getVerifiedTransaction(tip, height, txid, wtxid, stop);
-        if (proof.network !== "signet" || proof.chain !== tip.chain || proof.tip_hash !== tip.tip_hash || proof.tip_height !== tip.height ||
+        if (proof.network !== publicNetwork || proof.chain !== tip.chain || proof.tip_hash !== tip.tip_hash || proof.tip_height !== tip.height ||
             proof.height !== height || proof.block_hash !== block || proof.txid !== txid || proof.wtxid !== wtxid ||
             proof.funds_authorized !== false) throw Error("Signet Participant redeem transaction proof mismatch");
         return proof.tx_hex;
@@ -10315,7 +10358,7 @@ export class BrowserSignetWallet {
           observed_txid: observed.txid, observed_wtxid: observed.wtxid, fees: staged.fees,
           unsigned_tx_hex: staged.unsigned_tx_hex, signature_hex: staged.signature_hex,
         }), firstRaw, local.local.record.signed_tx_hex, observedRaw));
-        if (signed.format !== "purity-signet-participant-redeem-v1" || signed.network !== "signet" ||
+        if (signed.format !== "purity-signet-participant-redeem-v1" || signed.network !== publicNetwork ||
             signed.observed_txid !== observed.txid || signed.observed_wtxid !== observed.wtxid) throw invalid();
         const {trade_id, agreement_id, chain, funding_notice_id, funding_txid, funding_wtxid, observed_funding_notice_id,
           observed_funding_txid, observed_funding_wtxid, txid, wtxid, vsize, fee_sat, signed_tx_hex,
@@ -11259,7 +11302,7 @@ export class BrowserSignetWallet {
         const at = live();
         const {context_json, request_json, signed_tx_hex: funding} = local.record;
         const signed = JSON.parse(sign(seed, nonce, context_json, request_json, funding, feeJson));
-        if (signed.format !== "purity-signet-refund-candidate-v1" || signed.network !== "signet" || signed.branch !== "refund" ||
+        if (signed.format !== "purity-signet-refund-candidate-v1" || signed.network !== publicNetwork || signed.branch !== "refund" ||
             signed.trade_id !== tradeId || signed.agreement_id !== scope.agreement_id || signed.leg !== leg || signed.chain !== chain ||
             signed.funding_txid !== funding_txid || signed.funding_wtxid !== funding_wtxid || signed.funding_vout !== funding_vout ||
             signed.refund_locktime !== scope.refund_locktime || signed.fee_sat !== fee_sat || signed.funds_authorized !== false ||
@@ -11673,7 +11716,7 @@ export class BrowserSignetWallet {
     if (conflict?.endpoint === PUBLIC_SIGNET_MEMPOOL[chain])
       throw Error("Signet refund replacement requires node package evidence");
     const activation = chain === "bitcoin" ? this.#vault.bitcoin_anchor : this.#vault.purity_anchor;
-    if (snapshot.network !== "signet" || snapshot.chain !== chain || snapshot.activation_block_hash !== activation ||
+    if (snapshot.network !== publicNetwork || snapshot.chain !== chain || snapshot.activation_block_hash !== activation ||
         snapshot.funds_authorized !== false || !hex32.test(snapshot.tip_hash))
       throw Error("Signet refund snapshot identity mismatch");
     if (!/^[1-9][0-9]{0,9}$/.test(snapshot.mtp) || BigInt(snapshot.mtp) <= BigInt(scope.refund_locktime))
@@ -11685,7 +11728,7 @@ export class BrowserSignetWallet {
     const confirmed = priorOutpoint?.tip_hash === snapshot.tip_hash && priorOutpoint.tip_height === snapshot.height
       ? priorOutpoint : await reader.getConfirmedOutpoint(snapshot, script, creationHeight, funding_txid, funding_vout, stop);
     const output = confirmed.output;
-    if (confirmed.network !== "signet" || confirmed.chain !== chain || confirmed.funds_authorized !== false ||
+    if (confirmed.network !== publicNetwork || confirmed.chain !== chain || confirmed.funds_authorized !== false ||
         confirmed.tip_hash !== snapshot.tip_hash || confirmed.tip_height !== snapshot.height ||
         output.txid !== funding_txid || output.vout !== funding_vout || output.wtxid !== funding_wtxid ||
         output.script_pubkey !== script || output.amount_sat !== String(BigInt(scope.net_amount_sat) + BigInt(scope.fee_sat)) || output.is_coinbase !== false ||
@@ -12047,7 +12090,7 @@ export class BrowserSignetWallet {
     const {context_json, request_json, signed_tx_hex} = local.record;
     const checked = JSON.parse(verify(scope.chain, context_json, request_json, identity[scope.chain].pubkey,
       signed_tx_hex, record.signed_tx_hex, scope.fee_sat));
-    if (checked.format !== "purity-signet-verified-refund-v1" || checked.network !== "signet" ||
+    if (checked.format !== "purity-signet-verified-refund-v1" || checked.network !== publicNetwork ||
         Object.entries(scope).some(([name, value]) => checked[name] !== value) ||
         checked.txid !== candidate.txid || checked.wtxid !== candidate.wtxid || checked.vsize !== candidate.vsize ||
         checked.funds_authorized !== false || checked.broadcast_authorized !== false || checked.secret_exposure_authorized !== false)
@@ -12785,7 +12828,7 @@ export class BrowserSignetWallet {
       try {
         tip = await (typeof reader.getIndexedSnapshot === "function" ? reader.getIndexedSnapshot(stop) : reader.getVerifiedSnapshot(stop));
         const anchor = state.chain === "bitcoin" ? this.#vault.bitcoin_anchor : this.#vault.purity_anchor;
-        if (tip.network !== "signet" || tip.chain !== state.chain || tip.funds_authorized !== false ||
+        if (tip.network !== publicNetwork || tip.chain !== state.chain || tip.funds_authorized !== false ||
             tip.activation_block_hash !== anchor || tip.tip_hash !== state.latest.tip_hash || tip.height !== state.latest.tip_height)
           return {observation: state, hint: null};
         hint = await reader.getFundingMempoolHint(tip, attempt.endpoint, attempt.txid, stop);
@@ -13176,9 +13219,9 @@ export class BrowserSignetWallet {
       }
       return typeof reader.getIndexedSnapshot === "function" ? reader.getIndexedSnapshot(stop) : reader.getVerifiedSnapshot(stop);
     }));
-    if (snapshot.network !== "signet" || snapshot.chain !== chain ||
+    if (snapshot.network !== publicNetwork || snapshot.chain !== chain ||
         snapshot.activation_block_hash !== identity[chain].activation_block_hash || snapshot.funds_authorized !== false ||
-        other.network !== "signet" || other.chain !== oppositeChain ||
+        other.network !== publicNetwork || other.chain !== oppositeChain ||
         other.activation_block_hash !== identity[oppositeChain].activation_block_hash || other.funds_authorized !== false)
       throw Error("Signet wallet chain identity mismatch");
 
@@ -13263,7 +13306,7 @@ export class BrowserSignetWallet {
     if (local.status === "rejected") throw local.reason;
     const confirmed = local.value;
     const output = confirmed.output;
-    if (confirmed.network !== "signet" || confirmed.chain !== snapshot.chain || confirmed.tip_hash !== snapshot.tip_hash ||
+    if (confirmed.network !== publicNetwork || confirmed.chain !== snapshot.chain || confirmed.tip_hash !== snapshot.tip_hash ||
         confirmed.tip_height !== snapshot.height || confirmed.funds_authorized !== false || output.txid !== coin.txid ||
         output.vout !== coin.vout || output.creation_height !== coin.height || output.creation_block_hash !== coin.block_hash ||
         output.amount_sat !== coin.amount_sat || output.script_pubkey !== script || output.confirmations !== depth.toString() ||
@@ -13285,7 +13328,7 @@ export class BrowserSignetWallet {
     const isolation = await intended.verifyIsolatedInput(snapshot, opposite, other, request,
       {intended_min_depth, opposite_min_depth}, stop);
     if (isolation.script_pubkey !== script) throw Error("Signet input does not match the wallet script");
-    if (isolation.format !== "purity-signet-input-isolation-v1" || isolation.network !== "signet" ||
+    if (isolation.format !== "purity-signet-input-isolation-v1" || isolation.network !== publicNetwork ||
         isolation.intended_chain !== chain || isolation.opposite_chain !== oppositeChain ||
         isolation.intended_tip !== snapshot.tip_hash || isolation.opposite_tip !== other.tip_hash ||
         isolation.outpoint_txid !== request.outpoint_txid || isolation.outpoint_vout !== request.outpoint_vout ||
@@ -13299,7 +13342,7 @@ export class BrowserSignetWallet {
     const confirmed = await intended.getConfirmedOutpoint(snapshot, script, isolation.creation_height,
       request.outpoint_txid, request.outpoint_vout, stop);
     const output = confirmed.output;
-    if (confirmed.network !== "signet" || confirmed.chain !== chain ||
+    if (confirmed.network !== publicNetwork || confirmed.chain !== chain ||
         confirmed.tip_hash !== snapshot.tip_hash || confirmed.tip_height !== snapshot.height ||
         confirmed.funds_authorized !== false || confirmed.utxo_status !== "unknown" || confirmed.mempool_status !== "unknown" ||
         output.txid !== isolation.outpoint_txid || output.vout !== isolation.outpoint_vout ||
@@ -13357,6 +13400,7 @@ export class BrowserSignetWallet {
   }
 
   close(): void {
+    this.#keys?.names?.fill(0);
     this.#keys = undefined;
     this.#lifetime.abort(Error("Signet wallet operation cancelled"));
     this.#db.close();

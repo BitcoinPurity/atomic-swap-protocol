@@ -1,3 +1,4 @@
+import {publicNetwork} from "./public-network.js";
 import {canonicalJson} from "./canonical.js";
 import {signetReceiptProposalFlags} from "./signet-receipt-proposal.js";
 import type {SignetWalletVerifier} from "./signet-wallet.js";
@@ -24,7 +25,7 @@ export function validateSignetPublicReceipt(wallet:string,trade:string,actor:str
  const q=JSON.parse(row.request_json),p=q.proof,u=q.unsigned_event,c=JSON.parse(row.context_json),peer=c[c.order.author_pubkey===actor?"take":"order"].author_pubkey;
  if(![c.order.author_pubkey,c.take.author_pubkey].includes(actor)||Object.keys(q.binding).sort().join()!=="operation_nonce,source_digest,wallet_id"||q.binding.wallet_id!==wallet||q.binding.operation_nonce!==row.operation_nonce||!hash(q.binding.source_digest)||
   Object.keys(p).sort().join()!=="accept_event_id,broadcast_authorized,checked_at_utc,expires_at_utc,first_tip,format,funds_authorized,history_completeness_proved,inventory_release_authorized,isolated_settlement_request_id,local_author_pubkey,network,network_context,receipt_authorized,receipt_body,receipt_id,recovery_reactivated,second_tip,secret_exposure_authorized,source_authenticated"||
-  p.format!=="purity-signet-current-receipt-proof-v1"||p.network!=="signet"||p.local_author_pubkey!==actor||p.network_context!==c.order.network_context||p.accept_event_id!==c.accept.event_id||
+  p.format!=="purity-signet-current-receipt-proof-v1"||p.network!==publicNetwork||p.local_author_pubkey!==actor||p.network_context!==c.order.network_context||p.accept_event_id!==c.accept.event_id||
   ![p.first_tip,p.second_tip,p.isolated_settlement_request_id,p.receipt_id].every(hash)||p.checked_at_utc!==row.created_at_utc||!hash(u.nonce))throw invalid();
  const peerClaim=JSON.parse(wasm.validate_signet_receipt_proposal_claim(row.context_json,peer,q.peer_proposal_json,now)),pe=JSON.parse(q.peer_proposal_json);
  const deadline=String([uint(row.created_at_utc)+30n,uint(p.expires_at_utc),uint(u.expires_at),uint(pe.expires_at)].reduce((a,b)=>a<b?a:b));

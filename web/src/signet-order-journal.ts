@@ -1,3 +1,4 @@
+import {type PublicNetwork} from "./public-network.js";
 import type {AnySignetMakerAccept} from "./signet-accept-signature-recovery.js";
 import type {AnySignetMakerControl} from "./signet-control-signature-recovery.js";
 import {canonicalJson} from "./canonical.js";
@@ -35,7 +36,7 @@ export type SignetMakerReject = Original & Readonly<{
 }>;
 export type SignetOrderActionApproval = (
   request: Readonly<{
-    operation: "SIGN_SIGNET_CONTROL" | "SIGN_SIGNET_REJECT"; network: "signet"; wallet_id: string;
+    operation: "SIGN_SIGNET_CONTROL" | "SIGN_SIGNET_REJECT"; network: PublicNetwork; wallet_id: string;
     order_nonce: string; session_nonce: string; order_id: string; take_id: string | null; prepared_json: string;
     approval_deadline_utc: string; funds_authorized: false; broadcast_authorized: false;
   }>, signal: AbortSignal,
@@ -52,7 +53,7 @@ export type SignetMakerLedger = SignetOrderLedgerRow & Readonly<{
 export type SignetNegotiationApproval = (
   request: Readonly<{
     operation: "SIGN_SIGNET_TAKE" | "SIGN_SIGNET_ACCEPT" | "BIND_SIGNET_ACCEPT";
-    network: "signet"; wallet_id: string; session_nonce: string; order_id: string; take_id: string | null;
+    network: PublicNetwork; wallet_id: string; session_nonce: string; order_id: string; take_id: string | null;
     prepared_json: string; approval_deadline_utc: string; funds_authorized: false; broadcast_authorized: false;
   }>, signal: AbortSignal,
 ) => boolean | Promise<boolean>;

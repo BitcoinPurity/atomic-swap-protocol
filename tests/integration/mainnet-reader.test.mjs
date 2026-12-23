@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {blockHash,headerTime,mainnetCoinbases as coinbases,mainnetGateway,mainnetHeaders,mainnetNow} from '../helpers/mainnet-gateway.mjs';
 
 globalThis.location={search:'?network=mainnet'};
-const {BrowserSignetReader,SignetTipMovedError,inspectSignetHeaderEvidence,inspectSignetScriptEvidence}=await import('../../web/dist/signet-reader.js');
+const {BrowserSignetReader,SignetTipMovedError,authenticateRetainedHeaders,inspectSignetHeaderEvidence,inspectSignetScriptEvidence}=await import('../../web/dist/signet-reader.js');
 const {PUBLIC_SIGNET_ELECTRUM}=await import('../../web/dist/signet-electrum.js');
 const {publicNetwork}=await import('../../web/dist/public-network.js');
 const require=createRequire(import.meta.url),module='../../target/wasm-node/purity_wasm.js';
@@ -148,4 +148,41 @@ test('retained evidence reopens only against headers that this page authenticate
   assert.equal(inspectSignetScriptEvidence(recent,later).discovery.matches[0].txid,row.txid);
   reader.close();next.close();
  }
+});
+
+test('retained evidence reads headers again only when the page does not know them',async()=>{
+ const {fetch}=globalThis,signal=new AbortController().signal;
+ try{
+  for(const chain of chains){
+   const gateway=mainnetGateway(),wasm=load(),first=load(),reader=open(chain,gateway,first);
+   const raw=await reader.captureScriptEvidence(await reader.getVerifiedSnapshot(),scriptOf(first,coinbases[chain]),'961638');
+   const short=JSON.parse(raw);short.header.headers_hex=short.header.headers_hex.slice(-1920);
+   const recent=JSON.stringify(short);
+   globalThis.fetch=gateway.fetch;gateway.requests.length=0;
+   await authenticateRetainedHeaders(raw,wasm,signal);
+   assert.deepEqual(names(gateway),[]);
+   await authenticateRetainedHeaders(recent,wasm,signal);
+   assert.deepEqual(names(gateway),['header-page']);
+   assert.equal(inspectSignetScriptEvidence(recent,wasm).header.tip.height,'961737');
+   await authenticateRetainedHeaders(recent,wasm,signal);
+   assert.deepEqual(names(gateway),['header-page']);
+   reader.close();
+  }
+ }finally{globalThis.fetch=fetch;}
+});
+
+test('windows at later tips start on the same stored header chunk',async()=>{
+ const {fetch}=globalThis,windows=[];
+ const verifier=height=>({mainnet_header_height:()=>String(height),add_mainnet_headers(){},mainnet_header_window(_chain,tip,count){windows.push([Number(tip)-count+1,count]);return '';}});
+ try{
+  for(const height of [961780,961781,961844,965000,965001]){
+   globalThis.fetch=async(_url,{body})=>{
+    const {start}=JSON.parse(body);
+    return Response.json({chain:'bitcoin',activation_block_hash:blockHash(mainnetHeaders.bitcoin[0]),tip_height:height,tip_hash:'11'.repeat(32),start,headers_hex:'00'.repeat(80*(height-start+1))});
+   };
+   const raw=JSON.stringify({header:{tip:{chain:'bitcoin',height:String(height+2)},headers_hex:'00'.repeat(80)}});
+   await authenticateRetainedHeaders(raw,verifier(height),new AbortController().signal);
+  }
+ }finally{globalThis.fetch=fetch;}
+ assert.deepEqual(windows,[[961637,144],[961701,81],[961701,144],[964901,100],[964901,101]]);
 });
