@@ -3,7 +3,8 @@ export {PUBLIC_SIGNET_ELECTRUM} from "./public-network.js";
 
 type Chain = "bitcoin" | "purity";
 /** Passed to the verifier unchanged; `position` counts from zero. */
-export type MerkleProof = Readonly<{position: string; branch: readonly string[]}>;
+export type MerkleProof = Readonly<{position: string; branch: readonly string[];
+  coinbase?: Readonly<{tx_hex: string; branch: readonly string[]}>}>;
 type ConfirmedOutput = Readonly<{txid: string; vout: number; height: number; amount_sat: number; block_hash?: string | null}>;
 type SignetTip = Readonly<{height: string; tip_hash: string; activation_block_hash: string}>;
 type HistoryTransaction = Readonly<{txid: string; height: number; block_hash: string; tx_hex: string; merkle?: MerkleProof}>;
@@ -23,6 +24,8 @@ export class SignetTipMovedError extends Error {
 const hash = /^[0-9a-f]{64}$/;
 const maxHeight = 0xffffffff;
 const maxMoney = 2_100_000_000_000_000;
+/** Anyone can pay to a public script, so only the size of the replies keeps this list short. */
+export const maxScriptRows = 16384;
 const integer = (value: unknown, minimum: number, maximum: number): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= minimum && value <= maximum;
 
@@ -88,10 +91,14 @@ export async function readElectrumHeaderPage(chain: Chain, start: number, count:
 /** A mainnet row without a proof is refused here; the verifier checks the proof itself. */
 function merkleProof(value: unknown): {merkle?: MerkleProof} {
   if (!mainnet) return {};
-  const {position, branch} = (value ?? {}) as Record<string, unknown>;
-  if (!integer(position, 0, maxHeight) || !Array.isArray(branch) || branch.length > 32 ||
-      branch.some(node => typeof node !== "string" || !hash.test(node))) throw Error("Electrum row has no Merkle proof");
-  return {merkle: {position: String(position), branch}};
+  const {position, branch, coinbase} = (value ?? {}) as Record<string, unknown>;
+  const nodes = (branch: unknown): branch is string[] => Array.isArray(branch) && branch.length <= 32 &&
+    branch.every(node => typeof node === "string" && hash.test(node));
+  if (!integer(position, 0, maxHeight) || !nodes(branch)) throw Error("Electrum row has no Merkle proof");
+  if (coinbase === undefined) return {merkle: {position: String(position), branch}};
+  const first = (coinbase ?? {}) as Record<string, unknown>;
+  if (!transactionHex(first.tx_hex) || !nodes(first.branch)) throw Error("Electrum row has no Merkle proof");
+  return {merkle: {position: String(position), branch, coinbase: {tx_hex: first.tx_hex, branch: first.branch}}};
 }
 
 export async function readElectrumPositions(chain: Chain, tip: SignetTip, heights: readonly number[], signal: AbortSignal, fetcher: typeof fetch): Promise<SignetIndexedPosition[]> {
@@ -170,7 +177,7 @@ export async function readElectrumWalletOutputs(
   if (!value || value.chain !== chain || value.activation_block_hash !== activation || value.scripthash !== scripthash ||
       typeof value.tip_hash !== "string" || !hash.test(value.tip_hash) || !integer(value.height, forkHeight, maxHeight) ||
       !Array.isArray(value.outputs)) throw Error("invalid Electrum wallet observation");
-  if (value.outputs.length > 16384) throw Error("Electrum script history is too large");
+  if (value.outputs.length > maxScriptRows) throw Error("Electrum script history is too large");
   const points = new Set<string>();
   const outputs = value.outputs.map((output: Record<string, unknown>): ConfirmedOutput => {
     if (!output || typeof output.txid !== "string" || !hash.test(output.txid) || !integer(output.vout, 0, maxHeight) ||
@@ -308,7 +315,7 @@ export async function readElectrumScriptHistory(
   if (!value || value.chain !== chain || value.activation_block_hash !== tip.activation_block_hash ||
       value.scripthash !== scripthash || value.height !== height || value.tip_hash !== tip.tip_hash || value.tip_height !== tipHeight ||
       !Array.isArray(value.transactions)) throw Error("invalid Electrum history observation");
-  if (value.transactions.length > 16384) throw Error("Electrum script history is too large");
+  if (value.transactions.length > maxScriptRows) throw Error("Electrum script history is too large");
   let length = 0;
   return value.transactions.map((entry: Record<string, unknown>) => {
     if (!entry || !integer(entry.height, height, tipHeight) || typeof entry.txid !== "string" || !hash.test(entry.txid) ||

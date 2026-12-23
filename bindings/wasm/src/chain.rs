@@ -28,13 +28,26 @@ pub(super) fn public_signet_chain(chain: &str) -> Result<ChainKind, JsValue> {
 pub(super) struct ElectrumMerkle {
     position: String,
     branch: Vec<TxMerkleNode>,
+    coinbase: Option<ElectrumCoinbase>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ElectrumCoinbase {
+    tx_hex: String,
+    branch: Vec<TxMerkleNode>,
 }
 
 impl ElectrumMerkle {
     pub(super) fn proof(&self) -> Result<InclusionProof, JsValue> {
+        let coinbase = self.coinbase.as_ref().map(|first| {
+            let transaction = crate::transactions::transaction(&first.tx_hex)?;
+            Ok::<_, JsValue>((transaction, first.branch.clone()))
+        });
         Ok(InclusionProof {
             position: isolation_vout(&self.position)?,
             branch: self.branch.clone(),
+            coinbase: coinbase.transpose()?,
         })
     }
 }

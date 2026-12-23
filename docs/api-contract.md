@@ -57,8 +57,9 @@ The local web server opens `/electrum/mainnet/` only when `--mainnet-electrum-bi
 
 - `window`, `positions`, `spend-time`, `ancestry`, `ancestry-walk`, `mempool` and the `ancestor_lookback` request are not available. The browser takes this data from authenticated headers and proven rows.
 - `header-page` takes `chain`, `start` and `count` (at most 2016) and returns consecutive raw headers with the current tip.
+- `history` returns every confirmed transaction that touches the script, including payments from strangers. It fails when the script has more than 16,384 rows or the raw transactions exceed 7,900,000 hex characters. The browser verifier also refuses a history whose rows with their proofs exceed 8,000,000 bytes.
 - `outputs` rows carry no proof and are hints only. A coin must pass a proven read before it can fund a swap.
-- Every other confirmed transaction row carries `merkle`, an object with the zero-based `position` and the `branch` hashes returned by `blockchain.transaction.get_merkle`.
+- Every other confirmed transaction row carries `merkle`, an object with the zero-based `position` and the `branch` hashes returned by `blockchain.transaction.get_merkle`. When a node pair on the branch has the form of a 64-byte transaction, `merkle` also carries `coinbase`, an object with the `tx_hex` and `branch` of the first transaction of the block.
 - The gateway checks the block hash at the activation height before it serves a connection. The browser repeats this check.
 
 The gateway forwards data only. The browser verifies headers and Merkle branches under [mainnet chain evidence](../specs/local-wallet/mainnet-chain-evidence-v1.md).

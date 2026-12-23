@@ -176,22 +176,25 @@ fn shared_mainnet_headers_serve_windows_at_the_tip_and_at_earlier_blocks() {
 }
 
 #[test]
-fn a_known_mainnet_chain_yields_only_to_more_work_and_keeps_orphaned_windows_readable() {
+fn a_known_mainnet_chain_yields_to_no_less_work_and_keeps_orphaned_windows_readable() {
     for chain in CHAINS {
         let headers = recorded(chain);
         let raw = encode(&headers);
+        let now = u64::from(headers.iter().map(|header| header.time).max().unwrap());
         let mut store = SignetHeaderPath::mainnet_checkpoint(chain).unwrap();
         assert_eq!(store.tip_height(), FIRST - 1);
-        assert!(store.adopt(FIRST + 1, &raw[80..]).is_err());
-        store.adopt(FIRST, &raw[..95 * 80]).unwrap();
+        assert!(store.adopt(FIRST + 1, &raw[80..], now).is_err());
+        assert!(store.adopt(FIRST, &raw[..95 * 80], now).unwrap());
         // A service that lags behind repeats known headers.
-        store.adopt(FIRST + 80, &raw[80 * 80..90 * 80]).unwrap();
+        assert!(store
+            .adopt(FIRST + 80, &raw[80 * 80..90 * 80], now)
+            .unwrap());
         assert_eq!(store.tip_height(), FIRST + 94);
 
         let mut stronger = store.clone();
         synthetic(&mut stronger, 1, 0x1600_ffff);
         let kept = stronger.tip_hash();
-        assert!(stronger.adopt(FIRST + 90, &raw[90 * 80..]).is_err());
+        assert!(!stronger.adopt(FIRST + 90, &raw[90 * 80..], now).unwrap());
         assert_eq!(stronger.tip_hash(), kept);
         let orphan = stronger.with_headers(FIRST + 90, &raw[90 * 80..]).unwrap();
         assert_eq!(orphan.tip_hash(), headers[100].block_hash());
@@ -205,9 +208,32 @@ fn a_known_mainnet_chain_yields_only_to_more_work_and_keeps_orphaned_windows_rea
         );
         assert!(stronger.with_headers(FIRST + 96, &raw[96 * 80..]).is_err());
 
+        let mut rival = store.clone();
+        synthetic(&mut rival, 1, headers[95].bits.to_consensus());
+        let replaced = rival.tip_hash();
+        assert!(rival
+            .adopt(FIRST + 90, &raw[90 * 80..96 * 80], now)
+            .unwrap());
+        assert_ne!(rival.tip_hash(), replaced);
+        assert_eq!(rival.tip_hash(), headers[95].block_hash());
+
         synthetic(&mut store, 3, 0x1d00_ffff);
-        store.adopt(FIRST + 90, &raw[90 * 80..]).unwrap();
+        assert!(store.adopt(FIRST + 90, &raw[90 * 80..], now).unwrap());
         assert_eq!(store.tip_hash(), headers[100].block_hash());
+        assert_eq!(store.tip_height(), TIP);
+    }
+}
+
+#[test]
+fn a_known_mainnet_chain_refuses_headers_from_the_future() {
+    for chain in CHAINS {
+        let headers = recorded(chain);
+        let raw = encode(&headers);
+        let newest = u64::from(headers.iter().map(|header| header.time).max().unwrap());
+        let mut store = SignetHeaderPath::mainnet_checkpoint(chain).unwrap();
+        assert!(store.adopt(FIRST, &raw, newest - 7201).is_err());
+        assert_eq!(store.tip_height(), FIRST - 1);
+        assert!(store.adopt(FIRST, &raw, newest - 7200).unwrap());
         assert_eq!(store.tip_height(), TIP);
     }
 }
@@ -357,6 +383,7 @@ fn mainnet_inclusion_requires_the_exact_branch_position_and_height() {
         let proof = InclusionProof {
             position: 0,
             branch,
+            coinbase: None,
         };
         path.check_inclusion(FIRST, &coinbase, Some(&proof))
             .unwrap();
@@ -400,11 +427,13 @@ fn merkle_roots_reject_duplicated_right_nodes_and_node_sized_transactions() {
     let left = InclusionProof {
         position: 0,
         branch: vec![node],
+        coinbase: None,
     };
     assert!(left.root(&transaction).is_ok());
     let duplicate = InclusionProof {
         position: 1,
         branch: vec![node],
+        coinbase: None,
     };
     assert!(duplicate.root(&transaction).is_err());
     let mut sized = transaction.clone();
@@ -412,6 +441,57 @@ fn merkle_roots_reject_duplicated_right_nodes_and_node_sized_transactions() {
     sized.output[0].script_pubkey = bitcoin::ScriptBuf::from_bytes(vec![0x51; 4]);
     assert_eq!(sized.base_size(), 64);
     assert!(left.root(&sized).is_err());
+}
+
+#[test]
+fn the_depth_of_the_first_transaction_tells_a_node_from_a_mined_transaction() {
+    let first = genesis_block(Network::Bitcoin).txdata.remove(0);
+    let mut absent = first.clone();
+    absent.input[0].previous_output.vout = 0;
+    let mut half = [0; 32];
+    while half[4] != 1 {
+        absent.lock_time =
+            bitcoin::absolute::LockTime::from_consensus(absent.lock_time.to_consensus_u32() + 1);
+        half = absent.compute_txid().to_byte_array();
+    }
+    let node = |bytes: [u8; 32]| TxMerkleNode::from_byte_array(bytes);
+    let above = |left: [u8; 32], right: [u8; 32]| {
+        TxMerkleNode::hash(&[left, right].concat()).to_byte_array()
+    };
+    let first_id = first.compute_txid().to_byte_array();
+    for script in 0..=4 {
+        // This half completes a transaction that can be mined and that names `absent`.
+        let mut mined = first.clone();
+        mined.input[0].script_sig = bitcoin::ScriptBuf::from_bytes(vec![0x51; script]);
+        mined.output[0].script_pubkey = bitcoin::ScriptBuf::from_bytes(vec![0x51; 4 - script]);
+        let raw = serialize(&mined);
+        assert_eq!(raw.len(), 64);
+        let other: [u8; 32] = raw[32..].try_into().unwrap();
+        let pair = above(half, other);
+        // Four real transactions, of which the third and fourth have such IDs.
+        let left = above(first_id, [7; 32]);
+        let proof = |coinbase| InclusionProof {
+            position: 2,
+            branch: vec![node(other), node(left)],
+            coinbase,
+        };
+        let honest = vec![node([7; 32]), node(pair)];
+        let root = proof(Some((first.clone(), honest.clone()))).root(&absent);
+        assert_eq!(root.unwrap(), node(above(left, pair)));
+        assert!(proof(None).root(&absent).is_err());
+        assert!(proof(Some((absent.clone(), honest))).root(&absent).is_err());
+        let elsewhere = vec![node([7; 32]), node([6; 32])];
+        assert!(proof(Some((first.clone(), elsewhere)))
+            .root(&absent)
+            .is_err());
+        // Two real transactions, of which the second is the 64-byte one.
+        let forged = InclusionProof {
+            position: 2,
+            branch: vec![node(other), node(first_id)],
+            coinbase: Some((first.clone(), vec![node(pair)])),
+        };
+        assert!(forged.root(&absent).is_err());
+    }
 }
 
 #[test]
@@ -427,6 +507,7 @@ fn signet_rows_refuse_a_merkle_claim_and_networks_never_mix() {
     let proof = InclusionProof {
         position: 0,
         branch: vec![],
+        coinbase: None,
     };
     signet.check_inclusion(327_022, &transaction, None).unwrap();
     assert!(signet
@@ -477,10 +558,12 @@ fn mainnet_isolation_requires_an_inclusion_proof_for_every_transaction() {
     let single = InclusionProof {
         position: 0,
         branch: vec![],
+        coinbase: None,
     };
     let second = InclusionProof {
         position: 1,
         branch: vec![TxMerkleNode::from_byte_array([7; 32])],
+        coinbase: None,
     };
     let a = unmined(
         ChainKind::Purity,

@@ -28,13 +28,13 @@ A mainnet path starts at the activation height and extends the checkpoint. The v
 4. The compact target equals the required target defined below.
 5. The block hash does not exceed that target.
 
-The caller MUST also reject a path whose newest timestamp is more than 7200 seconds ahead of its clock.
+The verifier takes the caller's clock with each page of headers. It MUST reject the page, and keep its known chain unchanged, when any timestamp is more than 7200 seconds ahead of that clock.
 
 For Bitcoin the required target changes only when the height is a multiple of 2016. The new target is the previous target multiplied by the timespan between the first and last header of the period, clamped to a quarter and four times 1209600 seconds, divided by 1209600, and capped at the limit. The checkpoint contains height 961632, the first header of the current period.
 
 For Purity the required target is `aserti3` relative to the anchor at height 961632, with the anchor's target as reference and the timestamp of height 961631 as anchor time. The exponent is `((T - T_anchor) - 600 * (H - 961632 + 1)) * 65536 / 86400`, where `T` and `H` are the timestamp and height of the preceding block, and the division truncates toward zero. The activation block is pinned by hash, so its target needs no separate rule.
 
-A path MAY be extended with later headers. Extension applies the same checks from the current tip. A reorganization is represented by a new path. Chain work is the sum of the work of the authenticated headers. The verifier keeps one authenticated header chain for each of the two chains and replaces it only with one that has more work. A window of retained headers is valid only when it connects to that chain, so an evidence record can be reopened after a page load only when the headers have been read again. The wallet reads them before it opens such a record. A window holds at most 144 headers and starts at the activation height or a multiple of 64 blocks above it, so that windows at later tips share stored chunks. The trusted-window import used by the Signet demo MUST be refused for mainnet.
+A path MAY be extended with later headers. Extension applies the same checks from the current tip. A reorganization is represented by a new path. Chain work is the sum of the work of the authenticated headers. The verifier keeps one authenticated header chain for each of the two chains and never replaces it with one that has less work. Competing blocks at one height have equal work, so the chain that the service currently reports is used. A service whose chain has less work is treated as a moved tip, and the read is repeated later. A window of retained headers is valid only when it connects to that chain, so an evidence record can be reopened after a page load only when the headers have been read again. The wallet reads them before it opens such a record. A window holds at most 144 headers and starts at the activation height or a multiple of 64 blocks above it, so that windows at later tips share stored chunks. The trusted-window import used by the Signet demo MUST be refused for mainnet.
 
 ## Inclusion proofs
 
@@ -43,13 +43,16 @@ Every transaction that the wallet treats as confirmed MUST carry its zero-based 
 - recompute the txid from the raw transaction;
 - refuse a transaction whose serialization without witness data is exactly 64 bytes;
 - refuse a branch longer than 32 hashes, or a position that does not fit the branch length;
+- require a coinbase proof, as described below, when a node pair on the branch has the form of a 64-byte transaction;
 - compare the computed root with the Merkle root of the authenticated header at that height.
+
+A mined 64-byte transaction could pass for an inner node above a transaction that is in no block. The only such transaction that can be mined has one input, one output and four script bytes. A pair of nodes has this form when byte 4 is 1, byte 41 is a script length `s` of at most 4, byte `46 + s` is 1 and byte `55 + s` is `4 - s`. Senders can choose transaction IDs that give an honest pair this form, so the form alone MUST NOT refuse a row. The row then also carries `coinbase`, with the raw first transaction of the block as `tx_hex` and its `branch`. The verifier MUST check that this transaction is a coinbase, that its branch at position 0 leads to the same root, and that both branches have the same length. The length is the depth of the tree, and a false inner node makes the branch longer than that. The coinbase at position 0 itself needs no such proof, because half of a 64-byte transaction cannot match its fixed first bytes.
 
 A row without a branch MUST be refused on mainnet. A branch MUST be refused on Signet, whose rows are trusted service reports.
 
 ## What the service can still do
 
-One Electrum service per chain reports all facts. The local gateway has a default service for Purity only. That service gets no extra trust, and every check in this document applies to it. A service cannot invent a confirmation without mining on the pinned chain. It can withhold a transaction, a spend, or newer blocks. The wallet therefore keeps the tip freshness limits, treats a missing row as unknown rather than absent, and never releases a reservation on absence alone. The service also learns every queried script and txid with the client's address. Summaries keep `source_authenticated: false`, because authentication covers headers and inclusion and not completeness.
+One Electrum service per chain reports all facts. The local gateway has a default service for Purity only. That service gets no extra trust, and every check in this document applies to it. A service cannot invent a confirmation without mining on the pinned chain. It can withhold a transaction, a spend, or newer blocks. The wallet therefore keeps the tip freshness limits (the interface starts at a median time age of 21600 seconds on mainnet), treats a missing row as unknown rather than absent, and never releases a reservation on absence alone. The service also learns every queried script and txid with the client's address. Summaries keep `source_authenticated: false`, because authentication covers headers and inclusion and not completeness.
 
 ## Network separation
 

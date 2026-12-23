@@ -71,7 +71,7 @@ def _electrum_connection(identity, deadline, network):
                 if remaining <= 0:
                     raise TimeoutError('Electrum request expired')
                 script_list = method in SCRIPT_LISTS
-                stream.settimeout(min(12 if script_list else 5, remaining))
+                stream.settimeout(remaining if batch else min(12 if script_list else 5, remaining))
                 def message(index, arguments):
                     return {'jsonrpc': '2.0', 'id': index, 'method': method, 'params': arguments}
                 first_id = request_id + 1
@@ -348,11 +348,32 @@ def signet_electrum_ancestry(chain: str, txid: str, *, walk: bool = False):
                 **(dict(transactions=transactions) if walk else transactions[0]))
 
 
-def inclusion_proof(inclusion, height):
-    if (not isinstance(inclusion, dict) or type(inclusion.get('block_height')) is not int or
-            inclusion['block_height'] != height or type(inclusion.get('pos')) is not int or not 0 <= inclusion['pos'] <= 0xffffffff):
-        raise ValueError('invalid Electrum transaction placement')
-    return dict(position=inclusion['pos'], branch=merkle_branch(inclusion))
+def inclusion_proofs(call, rows):
+    proofs, unclear = [], {}
+    for txid, height, inclusion in rows:
+        if (not isinstance(inclusion, dict) or type(inclusion.get('block_height')) is not int or
+                inclusion['block_height'] != height or type(inclusion.get('pos')) is not int or not 0 <= inclusion['pos'] <= 0xffffffff):
+            raise ValueError('invalid Electrum transaction placement')
+        proof = dict(position=inclusion['pos'], branch=merkle_branch(inclusion))
+        proofs.append(proof)
+        node = bytes.fromhex(txid)[::-1]
+        for level, sibling in enumerate(proof['branch']):
+            sibling = bytes.fromhex(sibling)[::-1]
+            pair = sibling + node if inclusion['pos'] >> level & 1 else node + sibling
+            script = pair[41]
+            # The verifier needs the tree depth when a node has the form of a 64-byte transaction.
+            if pair[4] == 1 and script <= 4 and pair[46 + script] == 1 and pair[55 + script] == 4 - script:
+                unclear.setdefault(height, []).append(proof)
+                break
+            node = sha256(sha256(pair).digest()).digest()
+    firsts = list(batched(call, 'blockchain.transaction.id_from_pos', [[height, 0, True] for height in unclear]))
+    if not all(isinstance(first, dict) and isinstance(first.get('tx_hash'), str) and HASH.fullmatch(first['tx_hash']) for first in firsts):
+        raise ValueError('invalid Electrum coinbase identity')
+    coinbases = batched(call, 'blockchain.transaction.get', [[first['tx_hash']] for first in firsts])
+    for unclear_proofs, first, raw in zip(unclear.values(), firsts, coinbases, strict=True):
+        for proof in unclear_proofs:
+            proof['coinbase'] = dict(tx_hex=checked_transaction_hex(raw), branch=merkle_branch(first))
+    return proofs
 
 
 def merkle_branch(reply):
@@ -403,7 +424,8 @@ def signet_electrum_position(chain: str, txid: str, scripthash: str, vout: int |
             block_hash = header_id(call('blockchain.block.header', [height]))
         proof = {}
         if network == 'mainnet' and height is not None:
-            proof = dict(merkle=inclusion_proof(call('blockchain.transaction.get_merkle', [txid, height]), height))
+            [merkle] = inclusion_proofs(call, [(txid, height, call('blockchain.transaction.get_merkle', [txid, height]))])
+            proof = dict(merkle=merkle)
         availability = {}
         if vout is not None:
             outputs = call('blockchain.scripthash.listunspent', [scripthash])
@@ -433,7 +455,7 @@ def signet_electrum_transaction(chain: str, height: int, txid: str | None = None
         if txid is None:
             reply = call('blockchain.transaction.id_from_pos', [height, 0, network == 'mainnet'])
             if network == 'mainnet':
-                branch = merkle_branch(reply)
+                merkle = dict(position=0, branch=merkle_branch(reply))
             txid = reply['tx_hash'] if isinstance(reply, dict) and set(reply) <= {'tx_hash', 'merkle'} else reply
             if not isinstance(txid, str) or not HASH.fullmatch(txid):
                 raise ValueError('invalid Electrum coinbase identity')
@@ -453,14 +475,27 @@ def signet_electrum_transaction(chain: str, height: int, txid: str | None = None
                 raise ValueError('invalid Electrum transaction placement')
             position = inclusion['pos']
             if network == 'mainnet':
-                branch = merkle_branch(inclusion)
+                [merkle] = inclusion_proofs(call, [(txid, height, inclusion)])
         raw = transaction_hex(call, txid)
         block_hash = header_id(call('blockchain.block.header', [height])) if height != tip_height else tip_hash
         if tip_identity(call('blockchain.headers.subscribe', []), network) != (tip_height, tip_hash):
             raise ValueError('Electrum tip changed')
     return dict(chain=chain, activation_block_hash=electrum_service(chain, network)[2], txid=txid, height=height,
                 tip_hash=tip_hash, tip_height=tip_height, tx_hex=raw, block_hash=block_hash, position=position,
-                **(dict(merkle=dict(position=position, branch=branch)) if network == 'mainnet' else {}))
+                **(dict(merkle=merkle) if network == 'mainnet' else {}))
+
+
+def batched(call, method, arguments, size=32):
+    for start in range(0, len(arguments), size):
+        group = arguments[start:start + size]
+        try:
+            replies = call(method, group, batch=True)
+        except ValueError:
+            # Some services limit the total size of one reply.
+            if len(group) == 1:
+                raise
+            replies = batched(call, method, group, (len(group) + 1) // 2)
+        yield from replies
 
 
 def signet_electrum_history(chain: str, scripthash: str, height: int | None = None, *, network: str = 'signet'):
@@ -487,26 +522,24 @@ def signet_electrum_history(chain: str, scripthash: str, height: int | None = No
                 selected.append((txid, created))
         if height is None and len(selected) > 32:
             raise ValueError('too many unconfirmed contract transactions')
-        blocks = {tip_height: tip_hash}
         transactions = []
         remaining = 7_900_000
-        for txid, created in selected:
-            raw = transaction_hex(call, txid)
-            remaining -= len(raw)
+        for (txid, _), raw in zip(selected, batched(call, 'blockchain.transaction.get', [[txid] for txid, _ in selected]), strict=True):
+            remaining -= len(checked_transaction_hex(raw))
             if remaining < 0:
                 raise ValueError('Electrum history exceeds transaction byte budget')
-            entry = dict(txid=txid, tx_hex=raw)
-            if height is not None:
-                if created not in blocks:
-                    blocks[created] = header_id(call('blockchain.block.header', [created]))
-                entry.update(height=created, block_hash=blocks[created])
-            transactions.append(entry)
+            transactions.append(dict(txid=txid, tx_hex=raw))
+        if height is not None:
+            heights = sorted({created for _, created in selected} - {tip_height})
+            headers = batched(call, 'blockchain.block.header', [[at] for at in heights])
+            blocks = {tip_height: tip_hash} | {at: header_id(header) for at, header in zip(heights, headers, strict=True)}
+            for row, (_, created) in zip(transactions, selected, strict=True):
+                row.update(height=created, block_hash=blocks[created])
         if network == 'mainnet':
-            for start in range(0, len(transactions), 32):
-                group = transactions[start:start + 32]
-                inclusions = call('blockchain.transaction.get_merkle', [[row['txid'], row['height']] for row in group], batch=True)
-                for row, inclusion in zip(group, inclusions, strict=True):
-                    row['merkle'] = inclusion_proof(inclusion, row['height'])
+            inclusions = batched(call, 'blockchain.transaction.get_merkle', [[row['txid'], row['height']] for row in transactions])
+            rows = [(row['txid'], row['height'], inclusion) for row, inclusion in zip(transactions, inclusions, strict=True)]
+            for row, merkle in zip(transactions, inclusion_proofs(call, rows), strict=True):
+                row['merkle'] = merkle
         if tip_identity(call('blockchain.headers.subscribe', []), network) != (tip_height, tip_hash):
             raise ValueError('Electrum tip changed')
     return dict(chain=chain, activation_block_hash=electrum_service(chain, network)[2], scripthash=scripthash, height=height,

@@ -111,6 +111,29 @@ test('an older Signet watch stays indexed across observation, recheck and cold o
   expect(result.reopened).toEqual(result.latest);
 });
 
+test('hundreds of small payments to a contract script do not stop its Signet watch', async ({page}) => {
+  await installEvidenceWatch(page, {initialPurity: 327022});
+  const result = await page.evaluate(async () => {
+    const h = window.evidenceHarness, state = h.states.purity;
+    const leg = h.watch.ownership.first.chain === 'purity' ? 'first' : 'second', script = h.watch.ownership[leg].script_pubkey;
+    const digest = async data => new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+    state.height = 327023;
+    state.transactions = await Promise.all(Array.from({length: 300}, async (_, index) => {
+      const tx_hex = '0200000001' + index.toString(16).padStart(64, '0') + '0000000000ffffffff01' + '4a01000000000000' +
+        (script.length / 2).toString(16).padStart(2, '0') + script + '00000000';
+      const id = await digest(await digest(Uint8Array.from(tx_hex.match(/../g), byte => parseInt(byte, 16))));
+      return {txid: Array.from(id.reverse(), byte => byte.toString(16).padStart(2, '0')).join(''), tx_hex, height: 327023, block_hash: h.fixtures.purity.hashes[1]};
+    }));
+    const cycle = await h.wallet.observeSwapWatch(h.trade, h.readers), evidence = await h.wallet.getSwapWatchEvidence(h.trade);
+    const id = h.wallet.id; h.wallet.close();
+    const session = await h.Wallet.open(id, h.unlock, h.w);
+    let reopened;
+    try {reopened = await session.getSwapWatchEvidence(h.trade);} finally {session.close();}
+    return {outcome: cycle[leg].outcome, pause: cycle[leg].pause, outputs: cycle[leg].latest?.matches.length, unchanged: JSON.stringify(evidence) === JSON.stringify(reopened)};
+  });
+  expect(result).toEqual({outcome: 'observed', pause: null, outputs: 300, unchanged: true});
+});
+
 test('large indexed Signet transaction evidence deduplicates encrypted chunks and restores exactly', async ({page, browser}) => {
   const {trade} = await installEvidenceWatch(page, {initialPurity: 327022});
   const result = await page.evaluate(async () => {

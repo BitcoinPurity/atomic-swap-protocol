@@ -41,6 +41,7 @@ test('the mainnet page names mainnet, warns about real funds and shows only the 
   await expect(page.locator(`#signet-wallet-${chain}-start`)).toHaveValue('961637');
   await expect(page.locator(`#signet-${chain}-endpoints`)).toHaveValue(`gateway:mainnet-${chain}`);
  }
+ await expect(page.locator('#signet-max-tip-age')).toHaveValue('21600');
  await page.locator('#signet-observation-panel > summary').click();
  await createThroughUI(page);
  const leftovers=()=>page.locator('body').evaluate(body=>[body.innerText,...Array.from(body.querySelectorAll('[aria-label],[placeholder]'),node=>node.getAttribute('aria-label')+' '+node.getAttribute('placeholder'))]
@@ -131,6 +132,35 @@ test('mainnet wallets use bc1 addresses and a separate database, and hide their 
  },{...crossed,backupKey})).toEqual([true,true,1]);
 });
 
+test('a mainnet record read ends when the wallet is locked or a stored name is damaged',async({page})=>{
+ await page.goto(mainnetPage);
+ await createThroughUI(page);
+ expect(await page.evaluate(async unlockKey=>{
+  const [{BrowserSignetWallet:Wallet},wasm]=await Promise.all([import('/dist/signet-wallet-vault.js'),import('/wasm/purity_wasm.js')]);
+  const [id]=await Wallet.list(),records=IDBObjectStore.prototype,{getAll}=records,outcomes=[];
+  let sealed;
+  const verifier={...wasm,seal_wallet_slot:(names,slot)=>{sealed=wasm.seal_wallet_slot(names,`record/${id}/${'b1'.repeat(32)}`);return wasm.seal_wallet_slot(names,slot);}};
+  const open=()=>Wallet.open(id,Uint8Array.from(unlockKey.match(/../g),value=>parseInt(value,16)),verifier);
+  const settled=read=>Promise.race([read.then(()=>'finished',()=>'refused'),new Promise(resolve=>setTimeout(resolve,5000,'pending'))]);
+  const put=(name,remove)=>new Promise((resolve,reject)=>{
+   const q=indexedDB.open('purity-mainnet-wallet-v1');q.onerror=()=>reject(q.error);
+   q.onsuccess=()=>{const tx=q.result.transaction('funding','readwrite');if(remove)tx.objectStore('funding').delete(remove);tx.objectStore('funding').put({},name);
+    tx.oncomplete=()=>{q.result.close();resolve();};tx.onabort=()=>reject(tx.error);};
+  });
+  let wallet=await open();
+  outcomes.push(await settled(wallet.listFrozenFunding()));
+  await put(sealed);
+  records.getAll=function(...range){const request=getAll.apply(this,range);if(this.name==='funding')queueMicrotask(()=>wallet.close());return request;};
+  outcomes.push(await settled(wallet.listFrozenFunding()));
+  records.getAll=getAll;
+  wallet=await open();
+  await put(sealed.slice(0,-2)+(sealed.endsWith('00')?'11':'00'),sealed);
+  outcomes.push(await settled(wallet.listFrozenFunding()));
+  wallet.close();
+  return outcomes;
+ },unlockKey)).toEqual(['finished','refused','refused']);
+});
+
 test('mainnet chain tips come only from authenticated headers',async({page})=>{
  const gateway=mainnetGateway();
  await page.route('**/electrum/**',async route=>{
@@ -143,6 +173,7 @@ test('mainnet chain tips come only from authenticated headers',async({page})=>{
  await page.locator('#signet-observation-verify').click();
  // The recorded Bitcoin tip is days older than the recorded Purity tip.
  await expect(page.locator('#signet-observation-status')).toContainText('Could not read Electrum chain tips.');
+ await expect(page.locator('#signet-observation-status')).toContainText('raise the maximum chain tip MTP age in the chain monitoring settings');
  for(const chain of ['bitcoin','purity'])await expect(page.locator(`#signet-${chain}-tip`)).toBeEmpty();
  expect(gateway.requests.map(([name,{chain,start}])=>[name,chain,start]).sort()).toEqual([['header-page','bitcoin',961637],['header-page','purity',961637]]);
  expect(await page.evaluate(async()=>{

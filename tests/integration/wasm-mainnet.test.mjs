@@ -19,9 +19,10 @@ const {coinbases}=json('tests/fixtures/mainnet-coinbases-961638.json');
 const time=raw=>Buffer.from(raw,'hex').readUInt32LE(68);
 /** Authenticates recorded headers in a fresh instance and returns the path at their tip. */
 const path=(wasm,chain,rows=headers[chain])=>{
- wasm.add_mainnet_headers(chain,'961637',rows.join(''));
+ wasm.add_mainnet_headers(chain,'961637',rows.join(''),now);
  return wasm.BrowserSignetHeaderPath.from_mainnet_window(chain,String(961636+rows.length),rows.slice(-12).join(''));
 };
+const now=String(Math.max(...Object.values(headers).flat().map(time)));
 const mtp=rows=>rows.slice(-11).map(time).sort((a,b)=>a-b)[5];
 const seed=new Uint8Array(32).fill(7),nonce='07'.repeat(32);
 
@@ -69,16 +70,17 @@ test('mainnet instances authenticate header pages and refuse every Signet import
   const wasm=load('mainnet'),all=headers[chain],Path=wasm.BrowserSignetHeaderPath;
   assert.equal(wasm.mainnet_header_height(chain),'961636');
   assert.throws(()=>wasm.mainnet_header_window(chain,'961637',12));
-  assert.throws(()=>wasm.add_mainnet_headers(chain,'961638',all.slice(1).join('')));
-  assert.throws(()=>wasm.add_mainnet_headers(other,'961637',all.join('')));
+  assert.throws(()=>wasm.add_mainnet_headers(chain,'961638',all.slice(1).join(''),now));
+  assert.throws(()=>wasm.add_mainnet_headers(other,'961637',all.join(''),now));
   const flipped=[...all];flipped[50]=flipped[50].slice(0,-2)+(flipped[50].endsWith('00')?'01':'00');
-  assert.throws(()=>wasm.add_mainnet_headers(chain,'961637',flipped.join('')));
+  assert.throws(()=>wasm.add_mainnet_headers(chain,'961637',flipped.join(''),now));
+  assert.throws(()=>wasm.add_mainnet_headers(chain,'961637',all.join(''),String(Math.max(...all.map(time))-7201)));
   assert.equal(wasm.mainnet_header_height(chain),'961636');
-  wasm.add_mainnet_headers(chain,'961637',all.slice(0,60).join(''));
-  assert.throws(()=>wasm.add_mainnet_headers(chain,'961698',all.slice(61).join('')));
+  assert.equal(wasm.add_mainnet_headers(chain,'961637',all.slice(0,60).join(''),now),true);
+  assert.throws(()=>wasm.add_mainnet_headers(chain,'961698',all.slice(61).join(''),now));
   assert.equal(wasm.mainnet_header_height(chain),'961696');
-  wasm.add_mainnet_headers(chain,'961686',all.slice(49).join(''));
-  wasm.add_mainnet_headers(chain,'961686',all.slice(49,60).join(''));
+  wasm.add_mainnet_headers(chain,'961686',all.slice(49).join(''),now);
+  wasm.add_mainnet_headers(chain,'961686',all.slice(49,60).join(''),now);
   assert.equal(wasm.mainnet_header_height(chain),'961737');
   assert.equal(wasm.mainnet_header_height(other),'961636');
   assert.equal(wasm.mainnet_header_window(chain,'961700',12),all.slice(52,64).join(''));
@@ -94,7 +96,7 @@ test('mainnet instances authenticate header pages and refuse every Signet import
   assert.throws(()=>Path.from_electrum_headers(chain,all.join('')));
   assert.throws(()=>Path.from_electrum_window(chain,'961737',all.slice(-12).join('')));
   const signet=load('signet');
-  assert.throws(()=>signet.add_mainnet_headers(chain,'961637',all.join('')));
+  assert.throws(()=>signet.add_mainnet_headers(chain,'961637',all.join(''),now));
   assert.throws(()=>signet.mainnet_header_height(chain));
   assert.throws(()=>signet.BrowserSignetHeaderPath.from_mainnet_window(chain,'961648',all.slice(0,12).join('')));
  }
@@ -111,6 +113,9 @@ test('mainnet inclusion needs the recorded branch and exact position',()=>{
   assert.throws(()=>check({...row.merkle,position:'1'}));
   assert.throws(()=>check({...row.merkle,position:0}));
   assert.throws(()=>check({...row.merkle,extra:true}));
+  const first={tx_hex:row.tx_hex,branch:row.merkle.branch};
+  assert.equal(check({...row.merkle,coinbase:first}),row.txid);
+  for(const coinbase of [{...first,extra:true},{...first,tx_hex:'00'},{tx_hex:row.tx_hex}])assert.throws(()=>check({...row.merkle,coinbase}));
   assert.throws(()=>check({position:'0',branch:row.merkle.branch.slice(1)}));
   assert.throws(()=>check(coinbases[chain==='bitcoin'?'purity':'bitcoin'].merkle));
   at.free();

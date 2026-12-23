@@ -83,6 +83,8 @@ pub(super) enum Difficulty {
 pub struct InclusionProof {
     pub position: u32,
     pub branch: Vec<TxMerkleNode>,
+    /// The first transaction of the block with its branch, which shows the depth of the tree.
+    pub coinbase: Option<(Transaction, Vec<TxMerkleNode>)>,
 }
 
 impl InclusionProof {
@@ -95,6 +97,7 @@ impl InclusionProof {
             return Err(Error::Chain);
         }
         let mut node = transaction.compute_txid().to_byte_array();
+        let mut unclear = false;
         for (level, sibling) in self.branch.iter().enumerate() {
             let sibling = sibling.to_byte_array();
             let right = self.position >> level & 1 == 1;
@@ -106,10 +109,34 @@ impl InclusionProof {
                 [sibling, node]
             } else {
                 [node, sibling]
-            };
-            node = sha256d::Hash::hash(&pair.concat()).to_byte_array();
+            }
+            .concat();
+            // A 64-byte transaction that can be mined has one input, one output and four script bytes.
+            let script = usize::from(pair[41]);
+            unclear |= pair[4] == 1
+                && script <= 4
+                && pair[46 + script] == 1
+                && usize::from(pair[55 + script]) == 4 - script;
+            node = sha256d::Hash::hash(&pair).to_byte_array();
         }
-        Ok(TxMerkleNode::from_byte_array(node))
+        let root = TxMerkleNode::from_byte_array(node);
+        // Such a transaction could pass for a node above a transaction that is in no block. Senders can
+        // give honest nodes the same form, so the depth of the first transaction decides.
+        if unclear && !(self.position == 0 && transaction.is_coinbase()) {
+            let (coinbase, branch) = self.coinbase.as_ref().ok_or(Error::Chain)?;
+            let first = Self {
+                position: 0,
+                branch: branch.clone(),
+                coinbase: None,
+            };
+            if !coinbase.is_coinbase()
+                || branch.len() != self.branch.len()
+                || first.root(coinbase)? != root
+            {
+                return Err(Error::Chain);
+            }
+        }
+        Ok(root)
     }
 }
 
@@ -213,17 +240,25 @@ impl SignetHeaderPath {
         Ok(path)
     }
 
-    /// Adopts headers from the service. A known chain only yields to one with more work.
-    pub fn adopt(&mut self, start: u64, encoded: &[u8]) -> Result<(), Error> {
+    /// Adopts headers from the service, unless they end a chain with less work than the known one.
+    /// Returns whether the known chain holds them.
+    pub fn adopt(
+        &mut self,
+        start: u64,
+        encoded: &[u8],
+        observed_at_utc: u64,
+    ) -> Result<bool, Error> {
         let next = self.with_headers(start, encoded)?;
+        next.check_header_clock(observed_at_utc)?;
         if self.verified_block_hash(next.height).ok() == Some(next.tip_hash()) {
-            return Ok(());
+            return Ok(true);
         }
-        if next.segment_work <= self.segment_work {
-            return Err(Error::Chain);
+        // Competing blocks at one height have equal work, so the service decides between them.
+        if next.segment_work < self.segment_work {
+            return Ok(false);
         }
         *self = next;
-        Ok(())
+        Ok(true)
     }
 
     /// Raw headers of the last `count` blocks through `height`.

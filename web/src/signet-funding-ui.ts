@@ -10,7 +10,7 @@ import type {BrowserSignetWallet, SignetSwapWatch, SignetWalletFrozenFunding, An
   SignetFundingDisclosureHistory, SignetFundingBroadcastHistory, SignetLocalFundingNotice, SignetFrozenFundingInputs} from "./signet-wallet-vault.js";
 import {signetFundingPreflightDeadline} from "./signet-wallet-vault.js";
 import {canonicalJson} from "./canonical.js";
-import type {SignetReaderSession} from "./signet-observation-ui.js";
+import {staleTipHint, type SignetReaderSession} from "./signet-observation-ui.js";
 import {parseSignetEndpoints} from "./signet-reader.js";
 import {mainnet} from "./public-network.js";
 import {PUBLIC_SIGNET_ELECTRUM, SignetTipMovedError} from "./signet-electrum.js";
@@ -403,13 +403,15 @@ export function mountSignetFundingUI(host: Host) {
             ["Chain", chainNames[request.chain]], ["Receiving chain services", request.endpoint], ["Personal receipt address", request.address],
             ["Amount to be paid (minimal unit)", request.amount_sat], ["Fees (minimal unit)", request.fee_sat],
           ], request.approval_deadline_utc, approvalSignal);
-        let pending: string | undefined;
+        let pending: string | undefined, missed: unknown;
         while (Date.now() < deadline) {
+          missed = undefined;
           const result = await wallet.prepareAutomaticFundingInputs(ownership.trade_id, readers, inputPolicy, fees, limits, approveTransfer, peer, stop)
             .catch(error => {
               stop.throwIfAborted();
               if (error instanceof SignetTipMovedError) return {kind: "retry"} as const;
               if (!pending) throw error;
+              missed = error;
               return null;
             });
           check();
@@ -430,7 +432,7 @@ export function mountSignetFundingUI(host: Host) {
             return;
           }
           if (result?.kind === "pending") pending = result.txid;
-          status.textContent = pending ? "Waiting for the isolation transaction to reach the required confirmations. " + pending : "The chain tip or original record changed. Retrying coin selection…";
+          status.textContent = pending ? "Waiting for the isolation transaction to reach the required confirmations. " + pending + (host.demo ? "" : staleTipHint(missed)) : "The chain tip or original record changed. Retrying coin selection…";
           await new Promise<void>((resolve, reject) => {
             const timer = setTimeout(() => {
               stop.removeEventListener("abort", cancel);
@@ -445,7 +447,7 @@ export function mountSignetFundingUI(host: Host) {
           });
         }
         if (!selectedInputs) {
-          status.textContent = pending ? "The funding window has closed. Check the original consolidation transaction in advanced coin selection. " + pending : "The funding window has closed.";
+          status.textContent = pending ? "The funding window has closed. Check the original consolidation transaction in advanced coin selection. " + pending + (host.demo ? "" : staleTipHint(missed)) : "The funding window has closed.";
           return;
         }
       }
@@ -544,19 +546,23 @@ export function mountSignetFundingUI(host: Host) {
   });
   reconcile.onclick = () => action(reconcile, "Reconciling original funding and witness...", async (wallet, signal, check) => {
     const id = selected!.ownership.trade_id, url = broadcasts.some(v => v.endpoint === endpoint.value) ? endpoint.value : undefined;
-    const result = await host.withReaders(signal, (readers, stop) => wallet.reconcileSwapFundingBroadcast(id, readers, stop, url));
-    check(); await load(wallet, check); reconciliation.textContent = JSON.stringify(result, null, 2); status.textContent = "This check has been documented; Unknown is not an absentee certificate and does not automatically open for re-issuance. ";
+    const faults: unknown[] = [];
+    const result = await host.withReaders(signal, (readers, stop) =>
+      wallet.reconcileSwapFundingBroadcast(id, readers, stop, url, (_leg, error) => faults.push(error)));
+    check(); await load(wallet, check); reconciliation.textContent = JSON.stringify(result, null, 2); status.textContent = "This check has been documented; Unknown is not an absentee certificate and does not automatically open for re-issuance. " +
+      (host.demo ? "" : staleTipHint(faults));
   });
   noticeSign.onclick = () => action(noticeSign, "Reconciling original funds notification...", async (wallet, signal, check) => {
-    const watch = selected!, seconds = lifetime.value;
-    await host.withReaders(signal, (readers, stop) => wallet.observeSwapWatch(watch.ownership.trade_id, readers, stop)); check();
+    const watch = selected!, seconds = lifetime.value, faults: unknown[] = [];
+    await host.withReaders(signal, (readers, stop) =>
+      wallet.observeSwapWatch(watch.ownership.trade_id, readers, stop, (_leg, error) => faults.push(error))); check();
     const end = String(Math.min(Math.floor(Date.now() / 1000) + 30, Number(watch.ownership.local_leg === "first" ? watch.ownership.first_funding_utc : watch.ownership.second_funding_utc)));
     const allowed = await fundingConsent("Sign Signet Funding Notifications", "Sign and encrypt the original contribution notification only; Do Not Send. Notify the original transaction to be bound with both parties READY, not to change contract or funds txid and deliver a separate approval. ", [
       ["Original Exchange", watch.ownership.trade_id], ["Original contribution txid/wtxid", signed!.template.txid + " / " + signed!.wtxid], ["Validity period (sec)", seconds],
     ], end, signal); check();
     if (!allowed) { status.textContent = "Declined signing the funding notice. "; return; }
     try {await wallet.stageSwapFundingNotice(watch.ownership.trade_id, seconds, signal);}
-    catch(error){if(!signal.aborted){try{check();await load(wallet,check);}catch{clear();update();}}else{clear();update();}throw error;}
+    catch(error){if(error instanceof Error)error.cause??=faults;if(!signal.aborted){try{check();await load(wallet,check);}catch{clear();update();}}else{clear();update();}throw error;}
     check(); await load(wallet, check); status.textContent = "Original funds notification signed and encrypted, not sent. ";
   });
   noticeRecover.onclick = () => {

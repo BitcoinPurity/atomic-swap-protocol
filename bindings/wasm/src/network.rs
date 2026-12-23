@@ -67,17 +67,19 @@ pub fn mainnet_header_height(chain: &str) -> Result<String, JsValue> {
         .map_err(|_| JsValue::from_str("mainnet headers are unavailable"))
 }
 
-/// Authenticates one page of consecutive headers and adopts it when it adds work.
+/// Authenticates one page of consecutive headers. False means that the known chain has more work.
 #[wasm_bindgen]
 pub fn add_mainnet_headers(
     chain: &str,
     start_height: &str,
     headers_hex: &str,
-) -> Result<(), JsValue> {
+    observed_at_utc: &str,
+) -> Result<bool, JsValue> {
     let raw = bytes(headers_hex, MAX_HEADER_PAGE * Header::SIZE)?;
     let start = integer(start_height)?;
+    let observed = integer(observed_at_utc)?;
     with_mainnet_headers(public_signet_chain(chain)?, |known| {
-        known.adopt(start, &raw)
+        known.adopt(start, &raw, observed)
     })
     .map_err(|_| JsValue::from_str("invalid mainnet headers"))
 }

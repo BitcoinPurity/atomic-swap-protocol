@@ -7,7 +7,7 @@ import { maxSignetAncestryBlocks, maxSignetAncestrySpends } from "./signet-fundi
 import { broadcastElectrumTransaction, ElectrumIndexedReadUnavailableError, PUBLIC_SIGNET_ELECTRUM, SignetTipMovedError, readElectrumIndexedTransaction, readElectrumFeeRate, readElectrumNearbyAncestor,
   readElectrumHeaderPage, readElectrumPositions, readElectrumPurityAncestor, readElectrumPurityAncestryWalk, readElectrumRawTransaction, readElectrumScriptHistory, readElectrumContractMempool,
   readElectrumSpendTime, readElectrumTip, readElectrumTransactionPosition, readElectrumWalletOutputs,
-  readElectrumWindow, type MerkleProof, type SignetIndexedPosition } from "./signet-electrum.js";
+  maxScriptRows, readElectrumWindow, type MerkleProof, type SignetIndexedPosition } from "./signet-electrum.js";
 
 type SignetChain = "bitcoin" | "purity";
 
@@ -298,7 +298,7 @@ export type SignetVerifier = {
     from_electrum_window?(chain: string, height: string, headers: string): SignetPath;
     from_mainnet_window?(chain: string, height: string, headers: string): SignetPath};
   mainnet_header_height?(chain: string): string;
-  add_mainnet_headers?(chain: string, start: string, headers: string): void;
+  add_mainnet_headers?(chain: string, start: string, headers: string, observed: string): boolean;
   mainnet_header_window?(chain: string, height: string, count: number): string;
   BrowserSignetFundingIsolationReview?: SignetFundingIsolationReviewConstructor;
   signet_funding_mempool_wtxid?(raw: string, txid: string): string;
@@ -342,7 +342,7 @@ function windowPath(verifier: SignetVerifier, chain: string, height: string, hea
 }
 
 /** Brings the verifier's authenticated headers to the service tip and returns the window that ends there. */
-async function syncMainnetHeaders(chain: SignetChain, verifier: SignetVerifier, signal: AbortSignal, fetcher: typeof fetch) {
+async function syncMainnetHeaders(chain: SignetChain, verifier: SignetVerifier, signal: AbortSignal, fetcher: typeof fetch, clock: () => string) {
   const {mainnet_header_height: known, add_mainnet_headers: add, mainnet_header_window: window} = verifier;
   if (!known || !add || !window) throw Error("mainnet header verifier is unavailable");
   const from = (blocks: number) => Math.max(forkHeight, Number(known(chain)) + 1 - blocks);
@@ -350,11 +350,13 @@ async function syncMainnetHeaders(chain: SignetChain, verifier: SignetVerifier, 
   let start = from(mainnetWindow), retried = false;
   for (;;) {
     const page = await readElectrumHeaderPage(chain, start, maxHeaderPage, signal, fetcher);
-    try { add(chain, String(start), page.headers_hex); } catch (error) {
+    let adopted;
+    try { adopted = add(chain, String(start), page.headers_hex, clock()); } catch (error) {
       if (retried || start === from(maxHeaderPage - mainnetWindow)) throw error;
       retried = true; start = from(maxHeaderPage - mainnetWindow);
       continue;
     }
+    if (!adopted) throw new SignetTipMovedError("Electrum tip has less work than the known chain");
     if (page.end >= page.height) {
       const oldest = Math.max(0, page.height + 1 - mainnetWindow - forkHeight);
       const first = forkHeight + Math.ceil(oldest / mainnetWindowStep) * mainnetWindowStep;
@@ -369,7 +371,7 @@ async function syncMainnetHeaders(chain: SignetChain, verifier: SignetVerifier, 
 export async function authenticateRetainedHeaders(raw: string, verifier: SignetVerifier, signal: AbortSignal): Promise<void> {
   const {tip, headers_hex} = JSON.parse(raw).header;
   if (Number(verifier.mainnet_header_height?.(tip.chain)) < Number(tip.height) - headers_hex.length / 160)
-    await syncMainnetHeaders(tip.chain, verifier, signal, fetch);
+    await syncMainnetHeaders(tip.chain, verifier, signal, fetch, () => String(Math.floor(Date.now() / 1000)));
 }
 
 function proveInclusion(path: SignetPath, height: string, row: Readonly<{txid: string; tx_hex: string; merkle?: MerkleProof}>): void {
@@ -479,7 +481,7 @@ export function inspectSignetScriptEvidence(raw: string, verifier: SignetVerifie
   if (JSON.parse(raw)?.format !== "purity-signet-electrum-script-evidence-v1")
     throw Error("Signet chain review accepts only retained Electrum evidence");
   const value = evidence(raw, "purity-signet-electrum-script-evidence-v1", "discovery,format,header,script_pubkey,start_block_hash,start_height,transactions");
-  if (!Array.isArray(value.transactions) || value.transactions.length > 256 || typeof value.script_pubkey !== "string" ||
+  if (!Array.isArray(value.transactions) || value.transactions.length > maxScriptRows || typeof value.script_pubkey !== "string" ||
       !/^(?:[0-9a-f]{2})+$/.test(value.script_pubkey) || !verifier.inspect_electrum_script_history ||
       ![electrumHeaderEvidence, electrumWindowEvidence].includes((value.header as {format: string} | null)?.format ?? ""))
     throw Error("invalid retained Electrum script history");
@@ -960,7 +962,7 @@ export class BrowserSignetReader {
       if (current.tip_hash === prior.tip.tip_hash) knownWindow = {...current, headers_hex: prior.headers};
     }
     const {activation_block_hash, height, tip_hash, headers_hex} = knownWindow ?? await waitForRequest(
-      mainnet ? syncMainnetHeaders(this.#chain, this.#wasm, read.signal, this.#fetch) :
+      mainnet ? syncMainnetHeaders(this.#chain, this.#wasm, read.signal, this.#fetch, this.#clock) :
         readElectrumWindow(this.#chain, read.signal, this.#fetch), read.signal,
     ).catch(error => {read.check(); throw error;});
     const path = windowPath(this.#wasm, this.#chain, height, headers_hex);
@@ -1516,7 +1518,7 @@ export class BrowserSignetReader {
       if (discovery.network !== publicNetwork || discovery.chain !== this.#chain || discovery.script_pubkey !== script ||
           discovery.start_height !== startHeight || discovery.tip_hash !== snapshot.tip_hash || discovery.tip_height !== snapshot.height ||
           discovery.funds_authorized !== false || discovery.mempool_status !== "unknown" || discovery.utxo_status !== "unknown" ||
-          !Array.isArray(discovery.matches) || discovery.matches.length > 256 || !scan.confirmed_spend)
+          !Array.isArray(discovery.matches) || discovery.matches.length > maxScriptRows || !scan.confirmed_spend)
         throw Error("invalid Signet confirmed-spend scan");
       const matches = (discovery.matches as SignetScriptMatch[]).filter(m => m.txid === funding.txid && m.vout === funding.vout);
       if (matches.length !== 1 || matches[0].is_coinbase || matches[0].wtxid !== funding.wtxid || !matches[0].spend)
@@ -1601,7 +1603,6 @@ export class BrowserSignetReader {
       return {name, reader, selected, height, terms, noticeId: hash(notice.event_id), txid: hash(payload.txid),
         wtxid: hash(request[name + "_funding_wtxid"]), script: "0020" + hash(payload.script_hash)};
     });
-    const [a, b] = legs;
     const last = [0n, 0n];
     const clock = () => {
       for (const [i, reader] of readers.entries()) {
@@ -1610,7 +1611,7 @@ export class BrowserSignetReader {
         last[i] = now;
       }
     };
-    const evaluate = (firstScan: SignetScan, secondScan: SignetScan, scoped = contextJson, input = requestJson) => {
+    const evaluate = (firstScan: SignetScan, secondScan: SignetScan, scoped: string, input: string) => {
       const result = fields(JSON.parse(assess(scoped, input, firstScan, secondScan)),
         "accept_event_id,agreement_id,checked_at_utc,decision,expires_at_utc,fee_assumption,first,format,funds_authorized,mempool_status,network,policy,second,secret_exposure_authorized,trade_id,utc_lower,utc_upper,utxo_status");
       if (result.format !== "purity-signet-reveal-review-v1" || result.network !== publicNetwork ||
@@ -1632,7 +1633,9 @@ export class BrowserSignetReader {
             leg.notice_event_id !== noticeId || leg.funding_txid !== txid || leg.funding_vout !== "0" || leg.funding_wtxid !== wtxid ||
             leg.script_pubkey !== script || leg.amount_sat !== terms.amount || leg.refund_locktime !== terms.refund_locktime ||
             leg.declared_fee_budget !== review.policy[name + "_fee_budget"] || uint(leg.confirmations) !== tip - creation + 1n ||
-            uint(leg.chainwork_delta) !== BigInt("0x" + reader.getVerifiedWorkFrom(selected, String(creation))))
+            // The verifier reports the added work as a u64 and caps a larger value.
+            uint(leg.chainwork_delta) !== [BigInt("0x" + reader.getVerifiedWorkFrom(selected, String(creation))), 0xffffffffffffffffn]
+              .reduce((a, b) => a < b ? a : b))
           throw Error("Signet reveal leg binding mismatch");
         result[name] = Object.freeze(leg);
       }
@@ -1642,68 +1645,57 @@ export class BrowserSignetReader {
       Object.freeze(policy);
       return Object.freeze(result) as SignetRevealAssessment;
     };
-    if (this.#demoTrustElectrum && second.#demoTrustElectrum) {
-      return this.#read(firstRead => second.#read(async secondRead => {
-        const reads = [firstRead, secondRead];
-        const funding = await Promise.all(legs.map(async ({reader, selected, txid, script, height}, i) => {
-          const read = reads[i];
-          const [position, tx_hex] = await waitForRequest(Promise.all([
-            readElectrumTransactionPosition(reader.#chain, script, txid, selected, read.signal, reader.#fetch, "0"),
-            readElectrumRawTransaction(reader.#chain, txid, selected, read.signal, reader.#fetch),
-          ]), read.signal);
-          read.check();
-          if (position.height === null || !position.available || uint(position.height) < uint(height))
-            throw Error("Signet reveal requires both original funding outputs to be confirmed and unspent");
-          reader.#bindElectrumPosition(selected, {height: position.height, block_hash: position.block_hash});
-          return {height: position.height, block_hash: position.block_hash, txid, tx_hex};
-        }));
-        const scans: SignetScan[] = [];
+    const demo = this.#demoTrustElectrum && second.#demoTrustElectrum;
+    if (!demo) clock();
+    return this.#read(firstRead => second.#read(async secondRead => {
+      const reads = [firstRead, secondRead];
+      const histories = await Promise.all(legs.map(async ({reader, selected, txid, script, height}, i) => {
+        const read = reads[i];
+        if (!demo) return (await reader.#readElectrumScript(selected, script, height, read)).transactions;
+        const [position, tx_hex] = await waitForRequest(Promise.all([
+          readElectrumTransactionPosition(reader.#chain, script, txid, selected, read.signal, reader.#fetch, "0"),
+          readElectrumRawTransaction(reader.#chain, txid, selected, read.signal, reader.#fetch),
+        ]), read.signal);
+        read.check();
+        if (position.height === null || !position.available || uint(position.height) < uint(height))
+          throw Error("Signet reveal requires both original funding outputs to be confirmed and unspent");
+        reader.#bindElectrumPosition(selected, {height: position.height, block_hash: position.block_hash});
+        return [{height: position.height, block_hash: position.block_hash, txid, tx_hex}];
+      }));
+      const check = async () => {
+        for (const read of reads) read.check();
+        if (demo) return;
         try {
-          // The signed UTC uncertainty bounds the local risk check, independently of Electrum latency.
-          const width = upper - lower;
-          const now = uint(this.#clock());
-          if (width < 0n || now < lower) throw Error("Signet reveal clock moved backwards");
-          lower = now; upper = now + width;
-          review.utc_lower = String(lower); review.utc_upper = String(upper);
-          clock();
-          for (const {reader, selected, script, height} of legs) {
-            const scan = reader.#pathForHeight(selected, height).start_script_scan(script, height, reader.#age.toString(), selected.observed_at_utc);
-            scans.push(scan);
-            if (!scan.load_electrum_history) throw Error("Electrum native script observation is unavailable");
-            scan.load_electrum_history(canonicalJson([funding[scans.length - 1]]));
-          }
-          const result = evaluate(scans[0], scans[1], JSON.stringify({...context, now_utc: String(now)}), JSON.stringify(request));
+          for (const [i, {reader, selected}] of legs.entries()) await reader.#checkTip(selected, reads[i]);
+        } catch (error) {
           for (const read of reads) read.check();
-          clock();
-          return result;
-        } finally {
-          for (const scan of scans) scan.free();
+          throw Error("Signet reveal tip changed or could not be rechecked", {cause: error});
         }
-      }, firstRead.signal), signal);
-    }
-    clock();
-    return this.#read(firstRead => second.#read(secondRead =>
-      this.#withScriptScan(snapshot, a.script, a.height, firstRead, firstScan =>
-        second.#withScriptScan(secondSnapshot, b.script, b.height, secondRead, async secondScan => {
-          const check = async () => {
-            clock();
-            firstRead.check();
-            secondRead.check();
-            try {
-              await this.#checkTip(snapshot, firstRead);
-              await second.#checkTip(secondSnapshot, secondRead);
-            } catch (error) {
-              firstRead.check();
-              secondRead.check();
-              throw Error("Signet reveal tip changed or could not be rechecked", {cause: error});
-            }
-            clock();
-          };
-          await check();
-          const result = evaluate(firstScan, secondScan);
-          await check();
-          return result;
-        })), firstRead.signal), signal);
+      };
+      await check();
+      const scans: SignetScan[] = [];
+      try {
+        // The signed UTC uncertainty bounds the local risk check, independently of Electrum latency.
+        const width = upper - lower;
+        const now = uint(this.#clock());
+        if (width < 0n || now < lower) throw Error("Signet reveal clock moved backwards");
+        lower = now; upper = now + width;
+        review.utc_lower = String(lower); review.utc_upper = String(upper);
+        clock();
+        for (const [i, {reader, selected, script, height}] of legs.entries()) {
+          const scan = reader.#pathForHeight(selected, height).start_script_scan(script, height, reader.#age.toString(), selected.observed_at_utc);
+          scans.push(scan);
+          if (!scan.load_electrum_history) throw Error("Electrum native script observation is unavailable");
+          scan.load_electrum_history(canonicalJson(histories[i]));
+        }
+        const result = evaluate(scans[0], scans[1], JSON.stringify({...context, now_utc: String(now)}), JSON.stringify(request));
+        await check();
+        clock();
+        return result;
+      } finally {
+        for (const scan of scans.reverse()) scan.free();
+      }
+    }, firstRead.signal), signal);
   }
 
   async #matchesIsolationAnchor(snapshot: BrowserSignetSnapshot, anchor: SignetIndexedPosition, read: Read): Promise<boolean> {

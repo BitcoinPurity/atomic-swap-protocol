@@ -58,6 +58,31 @@ test('forged, foreign and missing headers never become a mainnet tip',async()=>{
  }
 });
 
+test('a chain from the future is refused before this page adopts it',async()=>{
+ for(const chain of chains){
+  const newest=Math.max(...mainnetHeaders[chain].map(headerTime));
+  for(const [now,height] of [[newest-7201,'961636'],[newest-7200,'961737']]){
+   const wasm=load(),reader=open(chain,mainnetGateway(),wasm,now);
+   const outcome=await reader.getVerifiedSnapshot().then(tip=>tip.height,String);
+   assert.equal(wasm.mainnet_header_height(chain),height);
+   if(height==='961636')assert.match(outcome,/invalid mainnet headers/);
+   reader.close();
+  }
+ }
+});
+
+test('a service whose chain has less work is reported as a moved tip',async()=>{
+ const gateway=mainnetGateway(),wasm=load(),reader=open('purity',gateway,wasm);
+ await reader.getVerifiedSnapshot();
+ const add=wasm.add_mainnet_headers;
+ wasm.add_mainnet_headers=()=>false;gateway.requests.length=0;
+ await assert.rejects(reader.getVerifiedSnapshot(),SignetTipMovedError);
+ assert.deepEqual(names(gateway),['header-page']);
+ wasm.add_mainnet_headers=add;
+ assert.equal((await reader.getVerifiedSnapshot()).height,'961737');
+ reader.close();
+});
+
 test('confirmed script history needs a valid proof for every row',async()=>{
  for(const chain of chains){
   const gateway=mainnetGateway(),wasm=load(),reader=open(chain,gateway,wasm),row=coinbases[chain],script=scriptOf(wasm,row);
@@ -69,6 +94,15 @@ test('confirmed script history needs a valid proof for every row',async()=>{
   for(const merkle of [undefined,{...row.merkle,position:1},{position:0,branch:row.merkle.branch.slice(1)}]){
    gateway.override.history=reply=>({...reply,transactions:[{...reply.transactions[0],merkle}]});
    await assert.rejects(reader.discoverConfirmedScript(tip,script,'961637'));
+  }
+  const first={tx_hex:row.tx_hex,branch:row.merkle.branch},proven={...row.merkle,position:0,coinbase:first};
+  gateway.override.history=reply=>({...reply,transactions:[{...reply.transactions[0],merkle:proven}]});
+  const raw=await reader.captureScriptEvidence(tip,script,'961637');
+  assert.deepEqual(JSON.parse(raw).transactions[0].merkle.coinbase,first);
+  assert.equal(inspectSignetScriptEvidence(raw,wasm).discovery.matches[0].txid,row.txid);
+  for(const coinbase of [null,{...first,tx_hex:'zz'},{...first,branch:['11']}]){
+   gateway.override.history=reply=>({...reply,transactions:[{...reply.transactions[0],merkle:{...proven,coinbase}}]});
+   await assert.rejects(reader.discoverConfirmedScript(tip,script,'961637'),/Merkle proof/);
   }
   assert(!names(gateway).some(name=>['positions','spend-time','window','mempool'].includes(name)));
   reader.close();
@@ -173,7 +207,7 @@ test('retained evidence reads headers again only when the page does not know the
 
 test('windows at later tips start on the same stored header chunk',async()=>{
  const {fetch}=globalThis,windows=[];
- const verifier=height=>({mainnet_header_height:()=>String(height),add_mainnet_headers(){},mainnet_header_window(_chain,tip,count){windows.push([Number(tip)-count+1,count]);return '';}});
+ const verifier=height=>({mainnet_header_height:()=>String(height),add_mainnet_headers:()=>true,mainnet_header_window(_chain,tip,count){windows.push([Number(tip)-count+1,count]);return '';}});
  try{
   for(const height of [961780,961781,961844,965000,965001]){
    globalThis.fetch=async(_url,{body})=>{

@@ -4,7 +4,7 @@ import type {ReadyPrivateContinuation, ReadyPrivateContinuationApproval} from ".
 import {readyRecoveryFlags, type ReadyRecoveryIntentView, type ReadyRecoveryApproval} from "./signet-ready-signature-recovery.js";
 import {canonicalJson} from "./canonical.js";
 import type {BrowserSignetWallet, SignetBroadcastedWatchResumeApproval, SignetLocalReady, SignetPreflightedWatchResumeApproval, SignetSwapWatch, SignetUnfundedWatchResumeApproval} from "./signet-wallet-vault.js";
-import type {SignetReaderSession} from "./signet-observation-ui.js";
+import {staleTipHint, type SignetReaderSession} from "./signet-observation-ui.js";
 import {checkedPrivateRelayEndpoint} from "./private-relay.js";
 import {fundingConsent} from "./wallet-funding-transport-dialog.js";
 import {nameSignetHistory, nameSignetStatus} from "./signet-panel-accessibility.js";
@@ -341,8 +341,12 @@ export function mountSignetReadyUI(host: Host) {
     check(); await load(wallet, check); status.textContent = "Private receipt verified; No response must be received and kept under constant observation. ";
   });
   observe.onclick = () => action("Observation of original double-chain script...", async (wallet, signal, check) => {
-    await host.withReaders(signal, (readers, stop) => wallet.observeSwapWatch(selected!.ownership.trade_id, readers, stop));
-    check(); await load(wallet, check); status.textContent = "This double-link observation is recorded.; Check legs failure/suspension and continuous observation, not financial approval. ";
+    const faults: unknown[] = [];
+    await host.withReaders(signal, (readers, stop) =>
+      wallet.observeSwapWatch(selected!.ownership.trade_id, readers, stop, (_leg, error) => faults.push(error)));
+    check(); await load(wallet, check);
+    status.textContent = "This double-link observation is recorded.; Check legs failure/suspension and continuous observation, not financial approval. " +
+      (host.demo ? "" : staleTipHint(faults));
   });
   repackWatch.onclick = () => action("Checking compressed Signet observation evidence...", async (wallet, signal, check) => {
     const result = await wallet.repackWatchEvidence((request, approvalStop) => {
@@ -417,7 +421,7 @@ export function mountSignetReadyUI(host: Host) {
             : "Observation not completed. The wallet failed to check and save this double-chain evidence. Read the original exchange record. ";
         check();
         try {await load(wallet, check);} catch {check();}
-        status.textContent = reason;
+        status.textContent = reason + (host.demo ? "" : staleTipHint(failures));
         return undefined;
       });
     if (result === undefined) return;

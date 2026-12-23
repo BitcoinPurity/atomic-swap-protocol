@@ -35,6 +35,13 @@ test('Signet READY UI requires separate approval preserves signed original and o
  const counts=await page.evaluate(async()=>{const rows=await window.evidenceHarness.journal();return {ready:rows.filter(([s])=>s.startsWith('ready/')).length,sends:rows.filter(([s])=>s.startsWith('ready-send/')).length};});expect(counts).toEqual({ready:1,sends:0});
 });
 
+test('Signet READY UI names the chain tip age limit when it pauses an observation',async({page})=>{
+ await mount(page);
+ await page.clock.setFixedTime(new Date((Number(evidenceNow)+7201)*1000));
+ await field(page,'observe').click();
+ await expect(field(page,'status')).toHaveText(/observation is recorded.*Check the clock.*raise the maximum chain tip MTP age in the chain monitoring settings/);
+});
+
 test('Signet READY UI separately approves exact relay delivery and shows unknown without automatic retry',async({page})=>{
  await mount(page);await field(page,'lifetime').fill('120');await field(page,'obligation').check();await field(page,'sign').click();await approve(page,'Signature Signet READY');await expect(field(page,'record')).toContainText('purity-signet-local-ready-v1');
  await field(page,'relay').fill('ws://127.0.0.1:18877/ws');

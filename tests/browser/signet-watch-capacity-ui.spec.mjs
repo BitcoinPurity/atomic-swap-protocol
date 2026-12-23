@@ -111,7 +111,11 @@ for(const budgetMiB of [8,16,32]) test(`Signet READY UI preserves the original s
    const h=window.settlementHarness;
    h.wallet.resumeBroadcastedSwapWatch=h.originalResume;
    h.wallet.getSwapFundingBroadcasts=h.originalBroadcasts;
+   h.states.bitcoin.onBlock=()=>{throw Error('stale Signet tip');};
   });
+  await field(page,'resume-watch').click();
+  await expect(field(page,'status')).toHaveText(/bitcoin: stale Signet tip.*raise the maximum chain tip MTP age in the chain monitoring settings/);
+  await page.evaluate(()=>{window.settlementHarness.states.bitcoin.onBlock=null;});
  }
  if(budgetMiB===32){
   const repack=field(page,'repack-watch'),title='No-lost compression Signet observation evidence';

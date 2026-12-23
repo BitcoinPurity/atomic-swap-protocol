@@ -26,7 +26,7 @@ import {authenticateRetainedHeaders, SignetTipMovedError, withSignetEvidenceHist
 import {parseSignetFundingLocators, parseSavedSignetFundingLocators, fundingLocatorIndex, type SignetFundingLocator,
   type SignetElectrumFundingPoint} from "./signet-funding-locators.js";
 import {PUBLIC_SIGNET_MEMPOOL} from "./signet-public-mempool.js";
-import {PUBLIC_SIGNET_ELECTRUM} from "./signet-electrum.js";
+import {maxScriptRows, PUBLIC_SIGNET_ELECTRUM} from "./signet-electrum.js";
 import {assertSignetEvidenceChunk, packSignetEvidence, repackSignetEvidenceChunk, unpackSignetEvidence, type CompactSignetEvidenceManifest} from "./signet-compact-evidence.js";
 import {extendIsolationLocator, findIsolationLocator, selectIsolationInputs, type IsolationCoin,
   type IsolationTransferRequest, type PublicAncestryHint, type PublicCoinHint, type SignedIsolationTransfer} from "./signet-auto-isolation.js";
@@ -1289,7 +1289,11 @@ function readFunding(db: IDBDatabase, range: IDBKeyRange): Promise<[string, Seal
     const stored = range.lower === range.upper ? IDBKeyRange.only(lower) : IDBKeyRange.bound(lower, lower + "~");
     const keys = records.getAllKeys(stored);
     const values = records.getAll(stored);
-    tx.oncomplete = () => resolve(walletSlots(db, range.lower.split("/")[1], keys.result).map(([slot, i]) => [slot, values.result[i]]));
+    tx.oncomplete = () => {
+      try {
+        resolve(walletSlots(db, range.lower.split("/")[1], keys.result).map(([slot, i]) => [slot, values.result[i]]));
+      } catch (error) { reject(error); }
+    };
     tx.onabort = tx.onerror = () => reject(invalid());
   });
 }
@@ -4181,7 +4185,7 @@ export class BrowserSignetWallet {
         const scan = await reader.discoverConfirmedScript(tip, leg.script_pubkey, anchor.height, scope.stop);
         if (scan.network !== publicNetwork || scan.chain !== leg.chain || scan.tip_hash !== tip.tip_hash || scan.tip_height !== tip.height ||
             scan.start_height !== anchor.height || scan.script_pubkey !== leg.script_pubkey || scan.funds_authorized !== false ||
-            scan.mempool_status !== "unknown" || scan.utxo_status !== "unknown" || scan.matches.length > 256 ||
+            scan.mempool_status !== "unknown" || scan.utxo_status !== "unknown" || scan.matches.length > maxScriptRows ||
             scan.matches.some(v => v.spend !== null) || name === watch.ownership.local_leg && scan.matches.length)
           throw Error("Signet cancellation observed confirmed funding or a spend; manual recovery required");
         observations.push({leg: name, tip_hash: tip.tip_hash, tip_height: tip.height, matches: scan.matches});
@@ -4719,11 +4723,11 @@ export class BrowserSignetWallet {
       const positions = [...(legacy.previous?.anchors ?? []), ...(history.previous?.members.flatMap(m => m.observation.anchors) ?? [])]
         .filter(a => !a.displaced).map(a => a.height);
       const {tip, scan} = await this.#scanSwapWatchLeg(watch, m.leg, reader, stop, undefined, positions);
-      if (!Array.isArray(tip.sources) || tip.sources.length < 1 || tip.sources.length > 16 || new Set(tip.sources).size !== tip.sources.length || scan.matches.length > 256 || scan.mempool_status !== "unknown" || scan.utxo_status !== "unknown") throw invalid();
+      if (!Array.isArray(tip.sources) || tip.sources.length < 1 || tip.sources.length > 16 || new Set(tip.sources).size !== tip.sources.length || scan.matches.length > maxScriptRows || scan.mempool_status !== "unknown" || scan.utxo_status !== "unknown") throw invalid();
       const cancelScan = await reader.discoverConfirmedScript(tip, m.return_script, anchor.height, stop);
       if (cancelScan.network !== publicNetwork || cancelScan.chain !== m.chain || cancelScan.tip_hash !== tip.tip_hash || cancelScan.tip_height !== tip.height ||
           cancelScan.start_height !== anchor.height || cancelScan.script_pubkey !== m.return_script || cancelScan.funds_authorized !== false ||
-          cancelScan.matches.length > 256 || cancelScan.mempool_status !== "unknown" || cancelScan.utxo_status !== "unknown") throw invalid();
+          cancelScan.matches.length > maxScriptRows || cancelScan.mempool_status !== "unknown" || cancelScan.utxo_status !== "unknown") throw invalid();
       const observed_at_utc = String(Math.floor(Date.now() / 1000));
       if (transportUint(observed_at_utc) < transportUint(history.previous?.updated_at_utc ?? m.completed_at_utc!) || transportUint(tip.observed_at_utc) > transportUint(observed_at_utc)) throw invalid();
       const members: CancelFamilyMember[] = [];
@@ -6801,8 +6805,9 @@ export class BrowserSignetWallet {
 
   async observeSwapWatch(
     tradeId: string, readers: Readonly<Record<Chain, BrowserSignetReader>>, signal?: AbortSignal,
+    onReadFault?: (leg: WatchSide, error: unknown) => void,
   ): Promise<SignetWatchCycle> {
-    return this.#observeSwapWatch(tradeId, readers, signal);
+    return this.#observeSwapWatch(tradeId, readers, signal, onReadFault);
   }
 
   async #observeSwapWatch(
@@ -6874,7 +6879,7 @@ export class BrowserSignetWallet {
             BigInt(height) >= BigInt(watch[name].height) && BigInt(height) <= BigInt(tip.height) &&
             hex32.test(hash) && reader.getVerifiedBlockHash(tip, height) === hash &&
             depth === String(BigInt(tip.height) - BigInt(height) + 1n);
-          if (scan.matches.length > 256 || scan.mempool_status !== "unknown" || scan.utxo_status !== "unknown")
+          if (scan.matches.length > maxScriptRows || scan.mempool_status !== "unknown" || scan.utxo_status !== "unknown")
             throw new SignetWatchReadError("invalid_observation", "invalid Signet watch scan summary");
           for (const output of scan.matches) {
             const point = output.txid + ":" + output.vout;
@@ -7061,6 +7066,7 @@ export class BrowserSignetWallet {
         : message === "Signet negotiation exceeds the portable recovery limit" ? "recovery capacity"
         : message === "Signet watch evidence history limit reached" ? "history capacity"
         : message === "Signet watch tip moved before commit" ? "tip moved"
+        : message === "stale Signet tip" ? message
         : http ? "HTTP " + http[1] : "unavailable evidence";
       faults.set(leg, reason);
     }, resumeCaptures);
@@ -8176,7 +8182,8 @@ export class BrowserSignetWallet {
       const event = JSON.parse(prepared.outbox.outer_event_json);
       if (scope() >= BigInt(event.expires_at)) throw Error("Signet funding notice expired");
       const selected = {bitcoin: readers.bitcoin, purity: readers.purity};
-      const cycle = await this.observeSwapWatch(tradeId, selected, stop);
+      const cause: unknown[] = [];
+      const cycle = await this.observeSwapWatch(tradeId, selected, stop, (_leg, error) => {cause.push(error);});
       return navigator.locks.request(walletLock + "/monitor/" + tradeId, {signal: stop}, async () => {
         const pinned = await this.#withReady(tradeId, async context => {
           const funding = await this.#loadLocalFundingNotice(context);
@@ -8187,7 +8194,7 @@ export class BrowserSignetWallet {
             const [sealed, state] = await this.#readWatchObservation(slot, leg, watch, context.key);
             if (!sealed || !state?.latest || state.pause || state.outcome !== "observed" ||
                 canonicalJson(state) !== canonicalJson(cycle[leg]))
-              throw Error("Signet funding notice requires current healthy dual-chain observations");
+              throw Error("Signet funding notice requires current healthy dual-chain observations", {cause});
             return {row: [slot, sealed] as const, chain: state.chain, latest: state.latest};
           }));
           return {key: context.key, suffix: context.suffix, watch, funding, observations, cooperative: await this.#cooperativeSource(tradeId)};
@@ -9592,7 +9599,8 @@ export class BrowserSignetWallet {
       const publicBroadcast = operation.kind === "broadcast" &&
         (endpoint === PUBLIC_SIGNET_MEMPOOL.bitcoin || endpoint === PUBLIC_SIGNET_MEMPOOL.purity);
       // A public broadcast revalidates the tips against healthy persisted observations below.
-      const freshCycle = publicBroadcast || demo ? null : await this.observeSwapWatch(tradeId, selected, stop);
+      const cause: unknown[] = [];
+      const freshCycle = publicBroadcast || demo ? null : await this.observeSwapWatch(tradeId, selected, stop, (_leg, error) => {cause.push(error);});
       return navigator.locks.request(walletLock + "/monitor/" + tradeId, {signal: stop}, async () => {
         const pinned = await this.#withReady(tradeId, async context => {
           const {local, rows} = await this.#localNoticeSource(context);
@@ -9602,7 +9610,7 @@ export class BrowserSignetWallet {
             const [sealed, state] = await this.#readWatchObservation(slot, leg, record.watch, key);
             if (!sealed || !state?.latest || state.pause || state.outcome !== "observed" ||
                 (freshCycle && canonicalJson(state) !== canonicalJson(freshCycle[leg])))
-              throw Error("Signet funding submission requires current healthy dual-chain observations");
+              throw Error("Signet funding submission requires current healthy dual-chain observations", {cause});
             return {row: [slot, sealed] as const, state};
           }));
           const [first, second] = observations;
@@ -9809,8 +9817,9 @@ export class BrowserSignetWallet {
 
   async reconcileSwapFundingBroadcast(
     tradeId: string, readers: Readonly<Record<Chain, BrowserSignetReader>>, signal?: AbortSignal, mempoolEndpoint?: string,
+    onReadFault?: (leg: WatchSide, error: unknown) => void,
   ) {
-    const cycle = await this.observeSwapWatch(tradeId, readers, signal);
+    const cycle = await this.observeSwapWatch(tradeId, readers, signal, onReadFault);
     const pinned = await this.#withReady(tradeId, async ({record, key, identity}) => {
       const local = await this.#localWatchFundingSource(record.watch, record.context_json, key, identity);
       if (!local) throw invalid();
@@ -10038,8 +10047,7 @@ export class BrowserSignetWallet {
       {first: watch.first.height, second: watch.second.height}, stop);
     if (risk.format !== "purity-signet-reveal-review-v1" || risk.network !== publicNetwork || risk.trade_id !== tradeId ||
         risk.agreement_id !== candidate.agreement_id || risk.funds_authorized !== false || risk.secret_exposure_authorized !== false ||
-        (demo ? BigInt(risk.utc_lower) < start || BigInt(risk.utc_upper) !== BigInt(risk.utc_lower) + BigInt(approved.max_clock_uncertainty) :
-          risk.utc_lower !== review.utc_lower || risk.utc_upper !== review.utc_upper) ||
+        BigInt(risk.utc_lower) < start || BigInt(risk.utc_upper) !== BigInt(risk.utc_lower) + BigInt(approved.max_clock_uncertainty) ||
         risk.first.notice_event_id !== local.notice.inner_event_id || risk.first.funding_txid !== local.local.txid ||
         risk.first.funding_wtxid !== firstWtxid || risk.second.notice_event_id !== candidate.funding_notice_id ||
         risk.second.funding_txid !== candidate.funding_txid || risk.second.funding_wtxid !== candidate.funding_wtxid ||

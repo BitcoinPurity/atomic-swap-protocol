@@ -21,7 +21,7 @@ import {
   type SignetParticipantRedeemBroadcast, type SignetParticipantRedeemReconciliation,
 } from "./signet-wallet-vault.js";
 import {observeSignetWallet, type SignetWalletVerifier} from "./signet-wallet.js";
-import type {SignetReaderSession} from "./signet-observation-ui.js";
+import {staleTipHint, type SignetReaderSession} from "./signet-observation-ui.js";
 import {fundingConsent} from "./wallet-funding-transport-dialog.js";
 
 const chains = ["bitcoin", "purity"] as const;
@@ -453,6 +453,7 @@ export function mountSignetWalletUI(
         const reason = error instanceof Error ? error.message : kind === "redeem" && demo && typeof error === "string" ? error : "";
         output.textContent = reason && (kind === "scan" || kind === "funding" || kind === "redeem" && demo)
           ? (kind === "scan" ? "Scan not completed. " : failure + " Reason:") + reason : failure;
+        if (!demo) output.textContent += staleTipHint(error);
       }
     } finally {
       active = undefined;

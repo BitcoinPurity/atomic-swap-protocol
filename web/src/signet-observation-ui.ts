@@ -5,6 +5,12 @@ import {PUBLIC_SIGNET_ELECTRUM, readElectrumTipHeights} from "./signet-electrum.
 
 const STORAGE_KEY = `purity-${publicNetwork}-observation-v1`;
 const chains = ["bitcoin", "purity"] as const;
+/** Names the setting that refuses a chain tip for its age, so that the user can change it. */
+export function staleTipHint(error: unknown): string {
+  return [error, error instanceof Error ? error.cause : ""].join().includes("stale Signet tip")
+    ? " The time of the newest blocks is outside the accepted range. Check the clock of this computer. Then wait for a new block, " +
+      "or raise the maximum chain tip MTP age in the chain monitoring settings." : "";
+}
 export type SignetReaderSession = <T>(
   signal: AbortSignal, use: (readers: Readonly<Record<typeof chains[number], BrowserSignetReader>>, signal: AbortSignal) => Promise<T>,
 ) => Promise<T>;
@@ -181,8 +187,8 @@ export function mountSignetObservationUI(loadVerifier: () => Promise<SignetVerif
       for (const chain of chains) tips[chain].textContent = `Height ${heights[chain]}`;
       status.textContent = "Both Signet chain tips are ready.";
       return true;
-    } catch {
-      if (!read.signal.aborted) status.textContent = "Could not read Electrum chain tips. Try again.";
+    } catch (error) {
+      if (!read.signal.aborted) status.textContent = "Could not read Electrum chain tips. Try again." + staleTipHint(error);
       return false;
     } finally {
       active = undefined;

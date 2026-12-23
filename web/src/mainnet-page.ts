@@ -26,6 +26,9 @@ export function showMainnetPage(demoRequested: boolean): void {
     const start = document.getElementById(`signet-wallet-${chain}-start`) as HTMLInputElement;
     start.value = start.defaultValue = String(forkHeight);
   }
+  // Mainnet block times vary more, so ordinary gaps would exceed the Signet limit.
+  const age = document.getElementById("signet-max-tip-age") as HTMLInputElement;
+  age.value = age.defaultValue = "21600";
   relabel(document.body);
   new MutationObserver(changes => {
     for (const {type, target, addedNodes} of changes) type === "childList" ? addedNodes.forEach(relabel) : relabel(target);
