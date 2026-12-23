@@ -1,11 +1,12 @@
+import {forkHeight, mainnet, publicNetwork} from "./public-network.js";
+export {PUBLIC_SIGNET_ELECTRUM} from "./public-network.js";
+
 type Chain = "bitcoin" | "purity";
-export const PUBLIC_SIGNET_ELECTRUM = Object.freeze({
-  bitcoin: "ssl://node202.fra.mempool.space:60602",
-  purity: "ssl://electrum.bitcoinpurity.org:60002",
-});
+/** Passed to the verifier unchanged; `position` counts from zero. */
+export type MerkleProof = Readonly<{position: string; branch: readonly string[]}>;
 type ConfirmedOutput = Readonly<{txid: string; vout: number; height: number; amount_sat: number; block_hash?: string | null}>;
 type SignetTip = Readonly<{height: string; tip_hash: string; activation_block_hash: string}>;
-type HistoryTransaction = Readonly<{txid: string; height: number; block_hash: string; tx_hex: string}>;
+type HistoryTransaction = Readonly<{txid: string; height: number; block_hash: string; tx_hex: string; merkle?: MerkleProof}>;
 export type SignetIndexedPosition = Readonly<{height: string; block_hash: string}>;
 
 export class ElectrumIndexedReadUnavailableError extends Error {
@@ -26,7 +27,7 @@ const integer = (value: unknown, minimum: number, maximum: number): value is num
   typeof value === "number" && Number.isSafeInteger(value) && value >= minimum && value <= maximum;
 
 function assertReadTip(value: Record<string, unknown>, tip: SignetTip, message: string) {
-  if (!integer(value.tip_height, 327022, maxHeight) || typeof value.tip_hash !== "string" || !hash.test(value.tip_hash) ||
+  if (!integer(value.tip_height, forkHeight, maxHeight) || typeof value.tip_hash !== "string" || !hash.test(value.tip_hash) ||
       value.tip_hash === tip.tip_hash && value.tip_height !== Number(tip.height)) throw Error(message);
   if (value.tip_hash !== tip.tip_hash) throw new SignetTipMovedError();
 }
@@ -35,22 +36,22 @@ export async function readElectrumTipHeights(signal: AbortSignal, retryTemporary
   const request: RequestInit = {
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), cache: "no-store", redirect: "error",
   };
-  let response = await fetch("/electrum/signet/tips", request);
+  let response = await fetch(`/electrum/${publicNetwork}/tips`, request);
   if (retryTemporaryFailure && [502, 503, 504].includes(response.status)) {
     await new Promise<void>(resolve => setTimeout(resolve, 600));
-    response = await fetch("/electrum/signet/tips", request);
+    response = await fetch(`/electrum/${publicNetwork}/tips`, request);
   }
   if (!response.ok) throw Error("Electrum tips unavailable");
   const value = await response.json();
   signal.throwIfAborted();
-  if (!value || !integer(value.bitcoin, 327022, maxHeight) || !integer(value.purity, 327022, maxHeight))
+  if (!value || !integer(value.bitcoin, forkHeight, maxHeight) || !integer(value.purity, forkHeight, maxHeight))
     throw Error("invalid Electrum tips");
   return {bitcoin: value.bitcoin, purity: value.purity};
 }
 
-async function query(path: "outputs" | "transaction" | "coinbase" | "ancestry" | "ancestry-walk" | "raw" | "position" | "positions" | "status" | "mempool" | "history" | "spend-time" | "broadcast" | "fee" | "headers" | "window", body: object, signal: AbortSignal, fetcher: typeof fetch) {
+async function query(path: "outputs" | "transaction" | "coinbase" | "ancestry" | "ancestry-walk" | "raw" | "position" | "positions" | "status" | "mempool" | "history" | "spend-time" | "broadcast" | "fee" | "headers" | "window" | "header-page", body: object, signal: AbortSignal, fetcher: typeof fetch) {
   signal.throwIfAborted();
-  const response = await fetcher("/electrum/signet/" + path, {
+  const response = await fetcher(`/electrum/${publicNetwork}/${path}`, {
     method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
     signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), cache: "no-store", redirect: "error",
   });
@@ -66,11 +67,31 @@ async function query(path: "outputs" | "transaction" | "coinbase" | "ancestry" |
 export async function readElectrumWindow(chain: Chain, signal: AbortSignal, fetcher: typeof fetch) {
   const value = await query("window", {chain}, signal, fetcher);
   if (!value || value.chain !== chain || typeof value.activation_block_hash !== "string" || !hash.test(value.activation_block_hash) ||
-      !integer(value.tip_height, 327022, maxHeight) || typeof value.tip_hash !== "string" || !hash.test(value.tip_hash) ||
+      !integer(value.tip_height, forkHeight, maxHeight) || typeof value.tip_hash !== "string" || !hash.test(value.tip_hash) ||
       typeof value.headers_hex !== "string" || !/^[0-9a-f]{1920}$/.test(value.headers_hex))
     throw Error("invalid Electrum tip window");
   return {activation_block_hash: value.activation_block_hash as string, height: String(value.tip_height),
     tip_hash: value.tip_hash as string, headers_hex: value.headers_hex as string};
+}
+
+export async function readElectrumHeaderPage(chain: Chain, start: number, count: number, signal: AbortSignal, fetcher: typeof fetch) {
+  const value = await query("header-page", {chain, start, count}, signal, fetcher);
+  if (!value || value.chain !== chain || typeof value.activation_block_hash !== "string" || !hash.test(value.activation_block_hash) ||
+      !integer(value.tip_height, start, maxHeight) || typeof value.tip_hash !== "string" || !hash.test(value.tip_hash) ||
+      value.start !== start || typeof value.headers_hex !== "string" || !/^(?:[0-9a-f]{160})+$/.test(value.headers_hex) ||
+      value.headers_hex.length > count * 160)
+    throw Error("invalid Electrum header page");
+  return {activation_block_hash: value.activation_block_hash as string, height: value.tip_height as number,
+    tip_hash: value.tip_hash as string, headers_hex: value.headers_hex as string, end: start + value.headers_hex.length / 160 - 1};
+}
+
+/** A mainnet row without a proof is refused here; the verifier checks the proof itself. */
+function merkleProof(value: unknown): {merkle?: MerkleProof} {
+  if (!mainnet) return {};
+  const {position, branch} = (value ?? {}) as Record<string, unknown>;
+  if (!integer(position, 0, maxHeight) || !Array.isArray(branch) || branch.length > 32 ||
+      branch.some(node => typeof node !== "string" || !hash.test(node))) throw Error("Electrum row has no Merkle proof");
+  return {merkle: {position: String(position), branch}};
 }
 
 export async function readElectrumPositions(chain: Chain, tip: SignetTip, heights: readonly number[], signal: AbortSignal, fetcher: typeof fetch): Promise<SignetIndexedPosition[]> {
@@ -100,7 +121,7 @@ export async function readElectrumTip(chain: Chain, snapshot: SignetTip, signal:
   const value = await query("headers", {chain, known_tip: snapshot.tip_hash, known_height: Number(snapshot.height),
     tip_only: true}, signal, fetcher);
   if (!value || value.chain !== chain || typeof value.activation_block_hash !== "string" || !hash.test(value.activation_block_hash) ||
-      !integer(value.tip_height, 327022, maxHeight) || typeof value.tip_hash !== "string" || !hash.test(value.tip_hash))
+      !integer(value.tip_height, forkHeight, maxHeight) || typeof value.tip_hash !== "string" || !hash.test(value.tip_hash))
     throw Error("invalid Electrum tip observation");
   return {height: String(value.tip_height), tip_hash: value.tip_hash as string, activation_block_hash: value.activation_block_hash as string};
 }
@@ -147,7 +168,7 @@ export async function readElectrumWalletOutputs(
   const scripthash = await electrumScriptHash(script);
   const value = await query("outputs", {chain, scripthash, ...(includePositions ? {include_positions: true} : {})}, signal, fetcher);
   if (!value || value.chain !== chain || value.activation_block_hash !== activation || value.scripthash !== scripthash ||
-      typeof value.tip_hash !== "string" || !hash.test(value.tip_hash) || !integer(value.height, 327022, maxHeight) ||
+      typeof value.tip_hash !== "string" || !hash.test(value.tip_hash) || !integer(value.height, forkHeight, maxHeight) ||
       !Array.isArray(value.outputs)) throw Error("invalid Electrum wallet observation");
   if (value.outputs.length > 16384) throw Error("Electrum script history is too large");
   const points = new Set<string>();
@@ -159,7 +180,7 @@ export async function readElectrumWalletOutputs(
     if (points.has(point)) throw Error("duplicate Electrum wallet output");
     points.add(point);
     const block = output.block_hash;
-    if (includePositions && (output.height < 327022 ? block !== null :
+    if (includePositions && (output.height < forkHeight ? block !== null :
         typeof block !== "string" || !hash.test(block) || (output.height === value.height && block !== value.tip_hash)))
       throw Error("invalid Electrum wallet block position");
     return Object.freeze({txid: output.txid, vout: output.vout, height: output.height, amount_sat: output.amount_sat,
@@ -182,7 +203,8 @@ function indexedTransaction(value: Record<string, unknown> | null, chain: Chain,
       !transactionHex(value.tx_hex))
     throw Error("invalid Electrum transaction observation");
   assertReadTip(value, tip, "invalid Electrum transaction observation");
-  return {txid: value.txid, tx_hex: value.tx_hex, position: String(value.position), block_hash: value.block_hash};
+  return {txid: value.txid, tx_hex: value.tx_hex, position: String(value.position), block_hash: value.block_hash,
+    ...merkleProof(value.merkle)};
 }
 
 export async function readElectrumIndexedTransaction(
@@ -198,7 +220,7 @@ export async function readElectrumIndexedTransaction(
 export async function readElectrumNearbyAncestor(txid: string, height: string, tip: SignetTip, signal: AbortSignal, fetcher: typeof fetch) {
   const upper = Number(height);
   const value = await query("transaction", {chain: "bitcoin", txid, height: upper, ancestor_lookback: true}, signal, fetcher);
-  if (!integer(value?.height, Math.max(327022, upper - 32), upper - 1)) throw Error("invalid Electrum ancestor height");
+  if (!integer(value?.height, Math.max(forkHeight, upper - 32), upper - 1)) throw Error("invalid Electrum ancestor height");
   return {height: String(value.height), ...indexedTransaction(value, "bitcoin", value.height, tip, txid)};
 }
 
@@ -253,7 +275,8 @@ export async function readElectrumTransactionPosition(
     throw Error("invalid Electrum transaction position");
   assertReadTip(value, tip, "invalid Electrum transaction position");
   return value.height === null ? {height:null, block_hash:null, mempool:value.mempool as boolean, available:value.available === true} :
-    {height:String(value.height), block_hash:value.block_hash as string, mempool:false, available:value.available === true};
+    {height:String(value.height), block_hash:value.block_hash as string, mempool:false, available:value.available === true,
+      ...merkleProof(value.merkle)};
 }
 
 export async function readElectrumContractMempool(
@@ -293,6 +316,6 @@ export async function readElectrumScriptHistory(
       throw Error("invalid Electrum history entry");
     length += entry.tx_hex.length;
     if (length > 7_900_000) throw Error("Electrum history exceeds transaction byte budget");
-    return {height: entry.height, txid: entry.txid, block_hash: entry.block_hash, tx_hex: entry.tx_hex};
+    return {height: entry.height, txid: entry.txid, block_hash: entry.block_hash, tx_hex: entry.tx_hex, ...merkleProof(entry.merkle)};
   });
 }
