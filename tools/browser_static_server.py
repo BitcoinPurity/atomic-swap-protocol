@@ -21,12 +21,12 @@ SIGNET_ELECTRUM = {
     'purity': ('electrum.bitcoinpurity.org', 60002,
                '00000004b42cf68f94be9dd89b65e44cae31eee382137221b83b5b261d3e3c20'),
 }
-# The operator supplies the mainnet services at start-up.
-MAINNET_ELECTRUM = {}
 MAINNET_ACTIVATION = {
     'bitcoin': '00000000000000000002188327f2e64d8fceede5b727e8bb6e7bd21617ca12bb',
     'purity': '0000000000000000003ea74f4dafdda7ed4e02c4c1ccb9768e0ca4f9e1a35159',
 }
+# The operator supplies the Bitcoin mainnet service at start-up.
+MAINNET_ELECTRUM = {'purity': ('electrum.bitcoinpurity.org', 50002, MAINNET_ACTIVATION['purity'])}
 ELECTRUM_IDLE = {(network, chain): LifoQueue(maxsize=2) for network in ('signet', 'mainnet') for chain in SIGNET_ELECTRUM}
 SIGNET_FORK_HEIGHT = 327022
 FORK_HEIGHT = {'signet': SIGNET_FORK_HEIGHT, 'mainnet': 961637}
@@ -753,7 +753,7 @@ def electrum_endpoint(value):
 def create_server(directory: Path, port: int, signet_electrum=False, mainnet_electrum=None) -> ThreadingHTTPServer:
     networks = {'signet'} if signet_electrum else set()
     if mainnet_electrum:
-        MAINNET_ELECTRUM.update((chain, (*mainnet_electrum[chain], activation)) for chain, activation in MAINNET_ACTIVATION.items())
+        MAINNET_ELECTRUM.update((chain, (*service, MAINNET_ACTIVATION[chain])) for chain, service in mainnet_electrum.items())
         networks.add('mainnet')
     handler = partial(BrowserStaticHandler, directory=str(directory.resolve()), electrum_networks=networks)
     return BrowserStaticServer(('127.0.0.1', port), handler)
@@ -767,8 +767,9 @@ if __name__ == '__main__':
     parser.add_argument('--mainnet-electrum-bitcoin', type=electrum_endpoint, metavar='ssl://HOST:PORT')
     parser.add_argument('--mainnet-electrum-purity', type=electrum_endpoint, metavar='ssl://HOST:PORT')
     args = parser.parse_args()
-    mainnet = dict(bitcoin=args.mainnet_electrum_bitcoin, purity=args.mainnet_electrum_purity)
-    if any(mainnet.values()) and not all(mainnet.values()):
-        parser.error('mainnet requires both --mainnet-electrum-bitcoin and --mainnet-electrum-purity')
-    with create_server(args.directory, args.port, args.signet_electrum, mainnet if all(mainnet.values()) else None) as server:
+    services = dict(bitcoin=args.mainnet_electrum_bitcoin, purity=args.mainnet_electrum_purity)
+    mainnet = {chain: service for chain, service in services.items() if service}
+    if mainnet and 'bitcoin' not in mainnet:
+        parser.error('mainnet requires --mainnet-electrum-bitcoin')
+    with create_server(args.directory, args.port, args.signet_electrum, mainnet) as server:
         server.serve_forever()

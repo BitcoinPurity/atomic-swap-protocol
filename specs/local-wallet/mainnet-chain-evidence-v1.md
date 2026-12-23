@@ -49,7 +49,7 @@ A row without a branch MUST be refused on mainnet. A branch MUST be refused on S
 
 ## What the service can still do
 
-One Electrum service per chain reports all facts. It cannot invent a confirmation without mining on the pinned chain. It can withhold a transaction, a spend, or newer blocks. The wallet therefore keeps the tip freshness limits, treats a missing row as unknown rather than absent, and never releases a reservation on absence alone. The service also learns every queried script and txid with the client's address. Summaries keep `source_authenticated: false`, because authentication covers headers and inclusion and not completeness.
+One Electrum service per chain reports all facts. The local gateway has a default service for Purity only. That service gets no extra trust, and every check in this document applies to it. A service cannot invent a confirmation without mining on the pinned chain. It can withhold a transaction, a spend, or newer blocks. The wallet therefore keeps the tip freshness limits, treats a missing row as unknown rather than absent, and never releases a reservation on absence alone. The service also learns every queried script and txid with the client's address. Summaries keep `source_authenticated: false`, because authentication covers headers and inclusion and not completeness.
 
 ## Network separation
 

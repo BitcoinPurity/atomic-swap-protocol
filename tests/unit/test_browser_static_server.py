@@ -634,6 +634,12 @@ class ElectrumWalletOutputs(unittest.TestCase):
                 thread.join()
 
 
+class MainnetElectrumDefaults(unittest.TestCase):
+    def test_only_purity_has_a_default_mainnet_service(self):
+        self.assertEqual(SERVER.MAINNET_ELECTRUM, {
+            'purity': ('electrum.bitcoinpurity.org', 50002, SERVER.MAINNET_ACTIVATION['purity'])})
+
+
 class MainnetElectrum(unittest.TestCase):
     HEIGHT = 981272
     RAW = '02' * 40
@@ -732,7 +738,10 @@ class MainnetElectrum(unittest.TestCase):
                     ('mainnet/transaction', {'chain': 'bitcoin', 'txid': self.TXID, 'height': 961700, 'ancestor_lookback': True}, 400),
                     *((f'mainnet/{name}', {'chain': 'purity'}, 404) for name in sorted(SERVER.SIGNET_ONLY_READS)),
                     ('regtest/header-page', page, 404), ('mainnet/../signet/fee', {'chain': 'bitcoin'}, 404)]),
+                ({'bitcoin': ('c.example', 3)}, [('mainnet/header-page', page, 200)]),
             ):
+                expected = SERVER.MAINNET_ELECTRUM | {
+                    chain: (*service, SERVER.MAINNET_ACTIVATION[chain]) for chain, service in (services or {}).items()}
                 server = SERVER.create_server(Path(directory), 0, True, services)
                 thread = threading.Thread(target=server.serve_forever, daemon=True)
                 thread.start()
@@ -746,16 +755,19 @@ class MainnetElectrum(unittest.TestCase):
                                 self.assertEqual(client.getresponse().status, status)
                         if services:
                             read.assert_called_once_with(**page, network='mainnet')
-                            self.assertEqual(SERVER.MAINNET_ELECTRUM['purity'], ('b.example', 2, SERVER.MAINNET_ACTIVATION['purity']))
+                        self.assertEqual(SERVER.MAINNET_ELECTRUM, expected)
                 finally:
                     server.shutdown()
                     server.server_close()
                     thread.join()
 
-    def test_command_line_needs_both_tls_services(self):
+    def test_command_line_needs_a_bitcoin_service_and_tls(self):
         script = Path(SERVER.__file__)
-        for arguments in (['--mainnet-electrum-bitcoin', 'ssl://a.example:50002'], ['--mainnet-electrum-purity', 'ssl://b.example:50002'],
-                          ['--mainnet-electrum-bitcoin', 'tcp://a.example:50001', '--mainnet-electrum-purity', 'ssl://b.example:50002']):
+        for arguments, message in (
+            (['--mainnet-electrum-purity', 'ssl://b.example:50002'], b'mainnet requires --mainnet-electrum-bitcoin'),
+            (['--mainnet-electrum-bitcoin', 'tcp://a.example:50001'], b'expected ssl://host:port'),
+        ):
             with self.subTest(arguments=arguments):
                 run = subprocess.run([sys.executable, script, '0', *arguments], capture_output=True, timeout=20)
                 self.assertEqual(run.returncode, 2)
+                self.assertIn(message, run.stderr)
