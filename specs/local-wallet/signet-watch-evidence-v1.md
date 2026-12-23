@@ -110,4 +110,4 @@ Captures: [{evidence_id, inspection} and current_state_meschas. MUST NOT returns
 preimage. Current_state_masches compares only current local summaries, without proof that no external roll-back or history is missing.
 source_authenticated, headory_complete_proved and funds/broadcasts/secret exposure/restoration/
 Release/receipts Six Permissions MUST AllFalse. The complete double-chain risk/separation, end of the strict and Phaase8–9 still to be done, and the rest of the world is not going to be able to get rid of it.
-External independent audit not scheduled, mainnet disabled.
+External independent audit not scheduled.

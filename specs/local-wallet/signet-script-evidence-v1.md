@@ -75,4 +75,4 @@ Capture does not require or accept user private keys and does not disclose undis
 
 The Wallet's Persistent Record of Atomics, Proof of Deweight, Full Backup/Recovery within the Wallet Capacity Capture, Missing Historical Marks and Source Authentication,
 It's still necessary to follow up on it. No automatic inference of integrity when the old record lacks evidence. Inventory/receipts must also be complete
-Double chain risk/separation, original agreement and ownership, stict intent/complete door prohibition. Phase8 – 9 Not completed, mainnet disabled.
+Double chain risk/separation, original agreement and ownership, stict intent/complete door prohibition. Phase8 – 9 Not completed.

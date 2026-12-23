@@ -1,6 +1,6 @@
 # Signet Receipt Static Interface v1
 
-REQ-006 / REQ-009 / TASK-010. Signet-receipt-panel of actual trip.html is attached to the original Signet wallet host by MountSignetReceiptUI, using its global busy/receipt to cancel the field, user selected Reader session and independent fundingConsent dialogue box. Dependency [Private proposal](signet-receipt-proposal-v1.md), [Signature in public format](signet-public-receipt-v1.md), [Private handover](signet-public-transfer-v1.md) and [Double-issued public](signet-publication-v1.md) without adding wirre type, signature algorithm, fund action or official service. Publicly renew the receipt and inspection of Signet funds, no independent audit arrangements, mainnet ban.
+REQ-006 / REQ-009 / TASK-010. Signet-receipt-panel of actual trip.html is attached to the original Signet wallet host by MountSignetReceiptUI, using its global busy/receipt to cancel the field, user selected Reader session and independent fundingConsent dialogue box. Dependency [Private proposal](signet-receipt-proposal-v1.md), [Signature in public format](signet-public-receipt-v1.md), [Private handover](signet-public-transfer-v1.md) and [Double-issued public](signet-publication-v1.md) without adding wirre type, signature algorithm, fund action or official service. Publicly renew the receipt and inspection of Signet funds, no independent audit arrangements.
 
 ## Visible selection and risk input
 

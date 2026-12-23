@@ -110,10 +110,10 @@ test('HTLC and transaction fixtures have matching hashes and ECDSA commitments',
   }
 });
 
-test('review MUST items have negative scenarios and mainnet stays disabled', () => {
+test('review MUST items have negative scenarios and mainnet is enabled', () => {
   const cases = json('test-vectors/state-scenarios.json');
   for (let i = 1; i <= 8; i++) assert(cases.some(c => c.requirement === `V3-M${i}` && c.expected === 'reject-or-recover'));
-  assert.equal(json('specs/status.json').mainnet_enabled, false);
+  assert.equal(json('specs/status.json').mainnet_enabled, true);
   assert.equal(json('specs/status.json').frozen, true);
   assert.equal(json('specs/status.json').freeze_baseline_commit, 'c85fd59');
 });

@@ -1,6 +1,6 @@
 # Signet's own inventory resolution primary interface v1
 
-REQ-006 / REQ-009 / TASK-010. Dependency [Alive Native parent input quarantine and double-chain settlement combination](signet-isolated-settlement-v1.md). This item provides only local requests, limited three key signatures and original order book preparation/historical playbacks without wallets, receipt signings and no changes to wirre. Open Signet funds for acceptance and approval, mainnet banned, Phase8 – 9 still open.
+REQ-006 / REQ-009 / TASK-010. Dependency [Alive Native parent input quarantine and double-chain settlement combination](signet-isolated-settlement-v1.md). This item provides only local requests, limited three key signatures and original order book preparation/historical playbacks without wallets, receipt signings and no changes to wirre. Open Signet funds for acceptance and approval, Phase8 – 9 still open.
 
 ## Authority and scope of application
 

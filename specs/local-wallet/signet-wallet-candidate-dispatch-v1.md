@@ -1,6 +1,6 @@
 # Signet cancels candidate distribution v1
 
-REQ-006 / REQ-009 / TASK-010. Fixed double Signet local interface, dependent [Candidate Directory](signet-wallet-cancel-replacement-v1.md), [All-people observation](signet-wallet-cancel-family-v1.md), [Specialized transportation](signet-cancel-transport-v1.md). Mainnet is disabled and Signet funds are publicly released for delayed receipt.
+REQ-006 / REQ-009 / TASK-010. Fixed double Signet local interface, dependent [Candidate Directory](signet-wallet-cancel-replacement-v1.md), [All-people observation](signet-wallet-cancel-family-v1.md), [Specialized transportation](signet-cancel-transport-v1.md). Signet funds are publicly released for delayed receipt.
 
 ## API and Choice
 

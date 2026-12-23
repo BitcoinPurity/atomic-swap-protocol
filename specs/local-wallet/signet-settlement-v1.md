@@ -1,6 +1,6 @@
 # Native Signet double-chain settlement risk review v1
 
-REQ-006 / REQ-009 / TASK-010. Group [Original contract HTLC cost](signet-contract-spend-v1.md), [Declaration of history](signet-history-review-v1.md) With existing capability-swap SettlementPolicy. This capability is not a wallet final Writer or source/separation authorization. Public Signet funds received and accepted delayed, mainnet banned.
+REQ-006 / REQ-009 / TASK-010. Group [Original contract HTLC cost](signet-contract-spend-v1.md), [Declaration of history](signet-history-review-v1.md) With existing capability-swap SettlementPolicy. This capability is not a wallet final Writer or source/separation authorization. Public Signet funds received and accepted delayed.
 
 ## Enter border with original
 

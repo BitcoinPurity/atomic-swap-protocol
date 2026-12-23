@@ -1,6 +1,6 @@
 # Original Signet REACH Independent Adoption v1
 
-REQ-006 / REQ-009 / TASK-010. [Intent before initial signature](signet-ready-signing-intent-v1.md), no change to WAL/Native/Publicv1 READY. Open funds extended, Phase8 – 9 Open, mainnet banned.
+REQ-006 / REQ-009 / TASK-010. [Intent before initial signature](signet-ready-signing-intent-v1.md), no change to WAL/Native/Publicv1 READY. Open funds extended, Phase8 – 9 Open.
 
 ## Original signature and original intention
 

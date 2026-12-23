@@ -1,6 +1,6 @@
 # Signet Public Receipts Privacy Consent and Signature v1
 
-REQ-006 / REQ-009 / TASK-010. Dependency [Current receipt certificate](signet-receipt-v1.md), [Private proposal signed](signet-receipt-proposal-v1.md) and [Authenticated End-of-Receive](signet-receipt-transport-v1.md). Follow the strategy-order/ 1 TRADE_RECEIPT and Purity/Receipt/v1 bodyHashi. Do not add wretype or signature domain. This entry is open in local format only and encrypted history, does not send, hand over or publish publicly, and does not provide an open interface. Publicly renew the receipt and inspection of Signet funds, no independent audit arrangements, mainnet ban.
+REQ-006 / REQ-009 / TASK-010. Dependency [Current receipt certificate](signet-receipt-v1.md), [Private proposal signed](signet-receipt-proposal-v1.md) and [Authenticated End-of-Receive](signet-receipt-transport-v1.md). Follow the strategy-order/ 1 TRADE_RECEIPT and Purity/Receipt/v1 bodyHashi. Do not add wretype or signature domain. This entry is open in local format only and encrypted history, does not send, hand over or publish publicly, and does not provide an open interface. Publicly renew the receipt and inspection of Signet funds, no independent audit arrangements.
 
 ## Optional privacy consent
 

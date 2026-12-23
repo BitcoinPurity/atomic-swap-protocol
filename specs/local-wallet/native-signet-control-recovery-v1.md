@@ -1,6 +1,6 @@
 # Native base for original order control signature restoration v1
 
-REQ-006 / REQ-009 / TASK-010. This instruction defines only my original prepared ORDER_UPDATE/CANCEL candidate for verification and account book. Wallet persistent original, independent approval, complete journal CAS, resource consumption, cold/read-only restoration and interface connection remain the next deliverer. Mainnet is disabled, and the public funds acceptance is delayed.
+REQ-006 / REQ-009 / TASK-010. This instruction defines only my original prepared ORDER_UPDATE/CANCEL candidate for verification and account book. Wallet persistent original, independent approval, complete journal CAS, resource consumption, cold/read-only restoration and interface connection remain the next deliverer. The public funds acceptance is delayed.
 
 `recover_signet_control_signature(seed, order_nonce, ledger_before_json, draft_json, original_prepared_json, event_json, adopted_at_utc)` MUST NOT signature or dispatch. Seed limit the origin of this device to mailbox, not return key. Event MUST is the exact norm for JSON, strictly rejecting repetition keys/overweights and authenticating BIP340 signatures. MUST used the event originally created_at to recreate its own fixed doubleSignet market, original before ledger, draft, nonce, review/previous_update_id, actual inventory and actual act, complete preview object and body after signing field.
 

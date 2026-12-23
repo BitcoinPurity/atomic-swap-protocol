@@ -14,4 +14,4 @@ Run the [testing](../testing.md) and build checks. Confirm the security assumpti
 
 ## Status
 
-Local hardening and automated checks are available. Final Phase 8 acceptance and public release authorization remain open. Mainnet enablement is tracked in [TASK-018](TASK-018.md).
+Local hardening and automated checks are available. Final Phase 8 acceptance and public release authorization remain open. The mainnet browser wallet is recorded in [TASK-018](TASK-018.md).

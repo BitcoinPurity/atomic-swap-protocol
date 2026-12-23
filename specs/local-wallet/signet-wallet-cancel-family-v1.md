@@ -1,6 +1,6 @@
 # Signet Unwatch full directory v1
 
-REQ-006 / REQ-009 / TASK-010. Fixed double Signet, read-only local observation extension. Dependency [Fee-following catalogue](signet-wallet-cancel-replacement-v1.md) and [Candidature Watch](signet-wallet-cancel-observation-v1.md). Mainnet disabled, and Signet's actual funds received and accepted are released for delay.
+REQ-006 / REQ-009 / TASK-010. Fixed double Signet, read-only local observation extension. Dependency [Fee-following catalogue](signet-wallet-cancel-replacement-v1.md) and [Candidature Watch](signet-wallet-cancel-observation-v1.md). Signet's actual funds received and accepted are released for delay.
 
 ## API and Border
 

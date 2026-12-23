@@ -69,4 +69,4 @@ Return precise packaging:
 Funding_observed_in_retained_scans only indicate that the unpoint is present in the old complete archive, not confirming risk,
 Script semantics/Input Segregation or Final Pass. The path to the declaration can still be verified if the output is missing, but not referred to as funded.
 source_authenticated, history_complete_proved and six-action privileges maintained at all levels inside and outside false.
-Full source antiroll, double-chain risk/separation, terminal inventory/ receipt and Phase8–9 still incomplete, mainnet disabled.
+Full source antiroll, double-chain risk/separation, terminal inventory/ receipt and Phase8–9 still incomplete.

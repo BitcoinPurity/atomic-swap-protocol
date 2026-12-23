@@ -1,6 +1,6 @@
 # Signet Wallet Original HTLC Cost Review v1
 
-REQ-006 / REQ-009 / TASK-010. Reuse [Native binding and semantics](signet-contract-spend-v1.md) and [Include proof](signet-confirmed-spend-v1.md), do not modify the wree protocol or chain rules. Mainnet disabled, and Signet's actual funds received and accepted are released for delay.
+REQ-006 / REQ-009 / TASK-010. Reuse [Native binding and semantics](signet-contract-spend-v1.md) and [Include proof](signet-confirmed-spend-v1.md), do not modify the wree protocol or chain rules. Signet's actual funds received and accepted are released for delay.
 
 ## API and sources of funding
 

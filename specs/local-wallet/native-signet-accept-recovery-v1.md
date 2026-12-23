@@ -1,6 +1,6 @@
 # Native Original ACCEPT Signature Accept v1
 
-REQ-006 / REQ-009 / TASK-010. Fixed local recovery base for Bitcoin Core/Bitcoin Purity Signet without changing the wirre message, JCS / BIP340 or existing normal book path. Mainnet is disabled. Extension of the receipt and inspection of funds.
+REQ-006 / REQ-009 / TASK-010. Fixed local recovery base for Bitcoin Core/Bitcoin Purity Signet without changing the wirre message, JCS / BIP340 or existing normal book path. Extension of the receipt and inspection of funds.
 
 ## API and the security border
 

@@ -1,6 +1,6 @@
 # Native parent input quarantine and double-chain settlement combination v1
 
-REQ-006 / REQ-009 / TASK-010. Local Native Group, dependent [Double-chain settlement risk](signet-settlement-v1.md) and [Full-end input quarantine](native-signet-funding-isolation-v1.md),do not change wre, chain rules or wallet storage. Not a final strictwriter. No authorized inventory or receipt. Public Signet funds received and accepted delayed, mainnet banned.
+REQ-006 / REQ-009 / TASK-010. Local Native Group, dependent [Double-chain settlement risk](signet-settlement-v1.md) and [Full-end input quarantine](native-signet-funding-isolation-v1.md),do not change wre, chain rules or wallet storage. Not a final strictwriter. No authorized inventory or receipt. Public Signet funds received and accepted delayed.
 
 ## Enter and Ownership
 
@@ -42,4 +42,4 @@ source_authenticated, history_completeness_proved, signing_authorized and funds/
 
 Wallet follow-up MUST binds the original identity/latest AEAD source/completely retains history and current double chain snapshot, fails to release the whole combination, independent approval and stict CAS is not allowed to execute a defined local authorization. No sequenced summary before the Native permissions. This sub-item does not achieve these writer or restore authorization, nor does it lift suspension or change of inventory.
 
-Rust is using a pre-certification chain fact model only. The original fully funded signature and HTLC syntax are still physically validated by Native, but not by public chain proofs containing height/tip/historical models. Node/browser actually rejects JSON and incomplete/empty Native parameters, checking ownership movements. These refusals or summary vectors shall not be disclosed in the public domain for the Signet fund settlement. Open funds acceptance extension, Phase8 - 9 Open, External Audit not scheduled, mainnet disabled.
+Rust is using a pre-certification chain fact model only. The original fully funded signature and HTLC syntax are still physically validated by Native, but not by public chain proofs containing height/tip/historical models. Node/browser actually rejects JSON and incomplete/empty Native parameters, checking ownership movements. These refusals or summary vectors shall not be disclosed in the public domain for the Signet fund settlement. Open funds acceptance extension, Phase8 - 9 Open, External Audit not scheduled.

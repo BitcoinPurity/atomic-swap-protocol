@@ -58,10 +58,17 @@ One Electrum service per chain reports all facts. It cannot invent a confirmatio
 - Mainnet addresses use the `bc` prefix. Both chains use the same prefix, so the interface MUST name the chain next to every address.
 - The chain profiles, asset profiles and network context differ, so a signed order, take or accept from one network fails validation on another.
 - Every stored record and every reviewed summary carries `network`. The wallet MUST refuse a record, backup or recovery bundle whose network differs from the selected one.
-- Mainnet uses its own browser database and the `/electrum/mainnet/` routes.
-- Mainnet uses the browser database `purity-mainnet-wallet-v1`. Its record names MUST NOT be readable without the unlock key. Test networks keep readable names.
+- Mainnet uses the browser database `purity-mainnet-wallet-v1` and the `/electrum/mainnet/` routes. Its record names MUST NOT be readable without the unlock key. Test networks keep readable names.
 
 A mainnet record name `type/wallet/key…` is stored as `wallet/s0/s1…`, where `s0` covers the type and each later `s` covers one key segment. The name key is HKDF-SHA256 of the unlock key with the wallet ID as salt and `Purity/SignetWallet/v1/slot-names-v1` as info. Each segment is padded with zero bytes to 64 bytes. Its tag is the first 16 bytes of HMAC-SHA256 over `tag`, the readable segments before it joined with `/` and starting with the wallet ID, a zero byte, and the padded segment. The padded segment is then XORed with the two HMAC-SHA256 blocks over `mask`, the tag, and a counter byte 0 or 1. The stored segment is the hex form of tag and result. The encoding is deterministic, so rows that share a prefix can be queried together, and a changed or moved segment fails to open. Encrypted record values and backups keep the readable name, so a restored wallet stores the same records under different names.
+
+## Shared wallet specifications
+
+The browser wallet documents in this directory and in [swap v1](../swap/v1/README.md) whose names start with `signet-` or `native-signet-` also define the mainnet wallet. On mainnet, read them with these substitutions:
+
+- The network name is `mainnet`, the activation height is 961637, and the activation blocks are those listed above.
+- Chain facts come from authenticated headers and proven rows. Rules that rest on the trusted Signet service or on demo caches do not apply.
+- Interfaces keep their `signet` names, and record formats keep their `purity-signet-` prefix. The `network` field tells the networks apart.
 
 ## Input isolation
 

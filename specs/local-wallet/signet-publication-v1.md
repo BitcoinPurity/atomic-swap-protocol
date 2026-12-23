@@ -1,6 +1,6 @@
 # Signet Public Double-Sign Receipts Release v1
 
-REQ-006 / REQ-009 / TASK-010. Dependency [Publicly signed](signet-public-receipt-v1.md), [Publicly signed private transfer/certification receipt](signet-public-transfer-v1.md) and [Current Native Double-Cyber Receipt](signet-receipt-v1.md). Reuse two levels of government-order/ 1 TRADE_RECEIPT and relay PUBLISH. No re-signing, no introduction of wre type or official service. Publicly renew the receipt and inspection of Signet funds, no independent audit arrangements, mainnet ban. This is SDK, not a public release interface.
+REQ-006 / REQ-009 / TASK-010. Dependency [Publicly signed](signet-public-receipt-v1.md), [Publicly signed private transfer/certification receipt](signet-public-transfer-v1.md) and [Current Native Double-Cyber Receipt](signet-receipt-v1.md). Reuse two levels of government-order/ 1 TRADE_RECEIPT and relay PUBLISH. No re-signing, no introduction of wre type or official service. Publicly renew the receipt and inspection of Signet funds, no independent audit arrangements. This is SDK, not a public release interface.
 
 ## API and Optional Approval
 

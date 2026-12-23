@@ -28,10 +28,13 @@ async function createThroughUI(page){
 }
 
 test('the mainnet page names mainnet, warns about real funds and shows only the public wallet',async({page})=>{
- await page.goto(mainnetPage);
+ await loadTradingPage(page);
+ await page.getByRole('navigation',{name:'Page navigation'}).getByRole('link',{name:'Mainnet wallet',exact:true}).click();
+ await expect(page).toHaveURL(/\/trading\.html\?network=mainnet$/);
  await expect(page).toHaveTitle(/mainnet/);
  await expect(page.locator('header .tag')).toHaveText('PUR / BTC · MAINNET');
  await expect(page.getByRole('note',{name:'Mainnet warning'})).toContainText('Mainnet uses real funds.');
+ await expect(page.getByRole('note',{name:'Mainnet warning'})).toContainText('--mainnet-electrum-bitcoin and --mainnet-electrum-purity');
  expect(await visible(page)).toEqual(['mainnet-notice','signet-observation-panel','signet-wallet-panel']);
  for(const chain of ['bitcoin','purity']){
   await expect(page.locator(`#signet-wallet-${chain}-start`)).toHaveValue('961637');
@@ -40,7 +43,7 @@ test('the mainnet page names mainnet, warns about real funds and shows only the 
  await page.locator('#signet-observation-panel > summary').click();
  await createThroughUI(page);
  const leftovers=()=>page.locator('body').evaluate(body=>[body.innerText,...Array.from(body.querySelectorAll('[aria-label],[placeholder]'),node=>node.getAttribute('aria-label')+' '+node.getAttribute('placeholder'))]
-  .filter(text=>/\bSignet\b|tb1|test coin/.test(text)));
+  .filter(text=>/\bSignet\b|tb1|test coin|Mainnet is disabled/.test(text)));
  expect(await leftovers()).toEqual([]);
  await expect(page.getByText('Bitcoin Mainnet wallet address',{exact:true})).toBeVisible();
  await expect(page.getByRole('status',{name:'Mainnet Wallet Status',exact:true})).toBeVisible();

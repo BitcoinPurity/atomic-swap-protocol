@@ -1,6 +1,6 @@
 # Signet Undo Interface v1
 
-REQ-006 / REQ-009 / TASK-010. Fixed DoubleSignet, Local Wallet User Interface. Not a new wirre agreement, and not change the lower level of signature, distribution or restoration of authorization. Dependency [Sign](signet-wallet-funding-cancel-v1.md), [Fee catalogue](signet-wallet-cancel-replacement-v1.md), [By candidate](signet-wallet-candidate-dispatch-v1.md), [All-people observation](signet-wallet-cancel-family-v1.md). Mainnet disabled, and Signet's actual funds received and accepted are released for delay.
+REQ-006 / REQ-009 / TASK-010. Fixed DoubleSignet, Local Wallet User Interface. Not a new wirre agreement, and not change the lower level of signature, distribution or restoration of authorization. Dependency [Sign](signet-wallet-funding-cancel-v1.md), [Fee catalogue](signet-wallet-cancel-replacement-v1.md), [By candidate](signet-wallet-candidate-dispatch-v1.md), [All-people observation](signet-wallet-cancel-family-v1.md). Signet's actual funds received and accepted are released for delay.
 
 ## Organisation
 

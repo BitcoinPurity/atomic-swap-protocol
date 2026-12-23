@@ -1,6 +1,6 @@
 # Wallet original order control independent adoption v1
 
-REQ-006 / REQ-009 / TASK-010. Based on [Native original control restored.](native-signet-control-recovery-v1.md), define the independent local evidence that I used to prepared ORDER_UPDATE/CANCEL. Wire, old v1 records validation, original approval period and database version maintenance. Original file restoration interface is a follow-up delivery. Mainnet is disabled, and the public funds acceptance is delayed.
+REQ-006 / REQ-009 / TASK-010. Based on [Native original control restored.](native-signet-control-recovery-v1.md), define the independent local evidence that I used to prepared ORDER_UPDATE/CANCEL. Wire, old v1 records validation, original approval period and database version maintenance. Original file restoration interface is a follow-up delivery. The public funds acceptance is delayed.
 
 ## API and Sources
 

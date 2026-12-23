@@ -94,7 +94,7 @@ Do not return signed_tx_hex, sign array, feed, secret or direct delivery entranc
 
 Historical risk hint is not a current chain certificate or new action authorization. Signing completed, nodal ACK, local missing and cancelled confirmations cannot release inventory on their own.
 Create receipt, resume cooperation or prove that the funding never returns. The old funding and all the candidates must continue to be observed. If the original transaction is entered, it will still be refunded by HTLC.
-Independent dispatch/fee follow-up/endemergence and full funded recovery pending acceptance. This increment is open-chained, fully visual or audit credit, and the mainnet is disabled.
+Independent dispatch/fee follow-up/endemergence and full funded recovery pending acceptance. This increment is open-chained, fully visual or audit credit.
 
 ## Explicit original-signature evidence recovery
 

@@ -54,7 +54,7 @@ Uncertainty. Restore copy MUST NOT New signing, binding, reservation or installa
 
 This increment is not achieved play Sender, control/cancellation/final inventory, prepared manual restoration or complete UI.
 No appointments may be made as a chain fund or concluded. The old version does not support this new protection process. No old version.
-Sending to replace the current read collection and nonce constraint. Mainnet remains disabled.
+Sending to replace the current read collection and nonce constraint.
 
 ## Completed volume increment
 

@@ -1,6 +1,6 @@
 # Restore the independent PRIVATE sealing of the termination message v1
 
-REQ-006 / REQ-009 / TASK-010. [Original internal signature accepted](signet-terminal-signature-recovery-v1.md) Follow-up. Reconstructing the new PIVATE for ABOT/ACK only for those who are still valid. Do not re-sign, rewrite or renew. File/envelope operation UI and unknown envelopes are manually restored and resupplied. Open funds extension, Phase8 - 9 Open, mainnet banned.
+REQ-006 / REQ-009 / TASK-010. [Original internal signature accepted](signet-terminal-signature-recovery-v1.md) Follow-up. Reconstructing the new PIVATE for ABOT/ACK only for those who are still valid. Do not re-sign, rewrite or renew. File/envelope operation UI and unknown envelopes are manually restored and resupplied. Open funds extension, Phase8 - 9 Open.
 
 ## Borders and API
 

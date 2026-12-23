@@ -1,6 +1,6 @@
 # Signet Funding Enduring Intention v1
 
-REQ-006 / REQ-009 / TASK-010. Fixing gaps in the financial signature record that were not permanently unknown before it was called. Public Signet funds received and accepted delayed, mainnet banned. This item is not completed or restored.
+REQ-006 / REQ-009 / TASK-010. Fixing gaps in the financial signature record that were not permanently unknown before it was called. Public Signet funds received and accepted delayed. This item is not completed or restored.
 
 ## Organisation
 

@@ -1,6 +1,6 @@
 # Two-profile Signet demo runbook
 
-This runbook uses Bitcoin Core Signet and Bitcoin Purity Signet test coins. The demo uses the preset Electrum service for each chain through the local web gateway. Mainnet is disabled.
+This runbook uses Bitcoin Core Signet and Bitcoin Purity Signet test coins. The demo uses the preset Electrum service for each chain through the local web gateway. It does not cover mainnet.
 
 | Profile | Role | Pays | Receives |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ This runbook uses Bitcoin Core Signet and Bitcoin Purity Signet test coins. The 
 Build the WASM and browser artifacts, then start the web server using the [development guide](development.md#start-the-local-app). The demo uses `wss://relay.bitcoinpurity.org` by default.
 
 ~~~sh
-curl --fail --silent --show-error http://127.0.0.1:8080/electrum/signet/tips
+curl --fail --silent --show-error -H 'Sec-Fetch-Site: same-origin' http://127.0.0.1:8080/electrum/signet/tips
 ~~~
 
 1. In window A, open the [maker demo](http://127.0.0.1:8080/trading.html?demo=maker). Use **Wallet** to create or unlock a Signet wallet.

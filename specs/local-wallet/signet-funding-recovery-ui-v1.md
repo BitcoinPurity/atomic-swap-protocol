@@ -1,6 +1,6 @@
 # Recover interface for original Signet-funded signing file v1
 
-REQ-006 / REQ-009 / TASK-010. [Original signature adopts SDK](signet-funding-signature-recovery-v1.md) Local Interface. This instruction does not change SDK, Native or the previous WAL. Open Funds Acceptance Extension, Phase8 - 9 Open, mainnet Access Ban.
+REQ-006 / REQ-009 / TASK-010. [Original signature adopts SDK](signet-funding-signature-recovery-v1.md) Local Interface. This instruction does not change SDK, Native or the previous WAL. Open Funds Acceptance Extension, Phase8 - 9 Open.
 
 ## Original file and operational conditions
 

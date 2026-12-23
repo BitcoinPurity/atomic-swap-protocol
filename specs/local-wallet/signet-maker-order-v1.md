@@ -1,7 +1,7 @@
 # Exportal himself Signet ORDER
 
 REQ-006 / REQ-009, Phase8 increment. Do not change freeze. Fixed Bitcoin Core/Bitcoin Purity
-Signet chain/asset profile. Mainnet is disabled.
+Signet chain/asset profile.
 
 ## Native
 

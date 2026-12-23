@@ -1,6 +1,6 @@
 # Independent adoption of my original marker ORDER signature v1
 
-REQ-006 / REQ-009 / TASK-010. `BrowserSignetWallet.recoverMakerOrderSignature(nonce,eventJson,approve,signal?)` Only my original prepared orDER signature is accepted. Mainnet is disabled, and the public funds acceptance is delayed.
+REQ-006 / REQ-009 / TASK-010. `BrowserSignetWallet.recoverMakerOrderSignature(nonce,eventJson,approve,signal?)` Only my original prepared orDER signature is accepted. The public funds acceptance is delayed.
 
 ## Verification and source
 

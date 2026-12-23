@@ -1,6 +1,6 @@
 # Unknown independent new ready PIVATE envelope v1
 
-REQ-006 / REQ-009 / TASK-010. Reuse [READY PRIVATE pre-signature intent](signet-ready-private-intent-v1.md) With original Native Inner encapsulation, without changing wirre/signature algorithm/old READY or original unknown record. Not to use the headers for any foreign civilization. Open Signet Funds Relay, Phase8 – 9 Open, mainnet Access Disable.
+REQ-006 / REQ-009 / TASK-010. Reuse [READY PRIVATE pre-signature intent](signet-ready-private-intent-v1.md) With original Native Inner encapsulation, without changing wirre/signature algorithm/old READY or original unknown record. Not to use the headers for any foreign civilization. Open Signet Funds Relay, Phase8 – 9 Open.
 
 `prepareSwapReadyPrivateContinuation(trade, approve, signal?)` MUST only provides independent new approval to the previously authenticated original RADY and the original original original original original original original. Old legacy or Sealed is not available. Original nonce/source_digest and exact originalinner, new nonce/source, counter-party mailbox/keyID and 30 seconds to the time of MUST's arrival in the request. Feeds MUST does not cross-approval hold. Cancel/rejection not to create new records, not to operate funds/chains or send.
 

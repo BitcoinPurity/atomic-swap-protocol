@@ -1,6 +1,6 @@
 # Signet Consultation to Complete Volume v1
 
-Status: REQ-006 / REQ-009 / TASK-010, local storage increment. No changes to line protocol, existing v1 declaration/account books JSON, Native signature or authentication interface. Mainnet is disabled.
+Status: REQ-006 / REQ-009 / TASK-010, local storage increment. No changes to line protocol, existing v1 declaration/account books JSON, Native signature or authentication interface.
 
 ## Border
 

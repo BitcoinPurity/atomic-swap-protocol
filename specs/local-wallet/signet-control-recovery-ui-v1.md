@@ -1,6 +1,6 @@
 # Static original order control signature retrieve interface v1
 
-REQ-006 / REQ-009 / TASK-010. Access [Wallet for SDK](signet-control-signature-recovery-v1.md) Do not change SDK, Native, wirre or old records. Mainnet is disabled, and the public funds acceptance is delayed.
+REQ-006 / REQ-009 / TASK-010. Access [Wallet for SDK](signet-control-signature-recovery-v1.md) Do not change SDK, Native, wirre or old records. The public funds acceptance is delayed.
 
 ## Read and get original
 

@@ -1,6 +1,6 @@
 # Signet Wallet Cancelunknown Resuming v1
 
-REQ-006 / REQ-009 / TASK-010. Local wallet interface extension, dependent [Cancel Pie](signet-wallet-cancel-dispatch-v1.md), [Read-only observation](signet-wallet-cancel-observation-v1.md). Mainnet disabled, and Signet's actual funds received and accepted are released for delay.
+REQ-006 / REQ-009 / TASK-010. Local wallet interface extension, dependent [Cancel Pie](signet-wallet-cancel-dispatch-v1.md), [Read-only observation](signet-wallet-cancel-observation-v1.md). Signet's actual funds received and accepted are released for delay.
 
 ## Interface and boundary
 

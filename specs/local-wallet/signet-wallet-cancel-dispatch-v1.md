@@ -2,7 +2,7 @@
 
 REQ-006 / REQ-009 / TASK-010. Dependency [Signed candidate](signet-wallet-funding-cancel-v1.md) and
 [Transport interface](signet-cancel-transport-v1.md). Fixed BTC1/BTC DoubleSignet only. Retroactivity of the disclosure of actual funds.
-Local records extension without modification of any chain, order/exchange/relaywire or trade structure, mainnet disabled.
+Local records extension without modification of any chain, order/exchange/relaywire or trade structure.
 
 ## Interface
 
