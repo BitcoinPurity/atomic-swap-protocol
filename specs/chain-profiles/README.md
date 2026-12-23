@@ -20,17 +20,21 @@ Bitcoin Purity inspected commit: `501cff308d6fc2db7b0b70cd9484401837117874`. The
 
 Genesis/address conventions and history are shared; require fork identity. ASERT uses prior block time, not guaranteed wall-clock decay during a stall. Source feasibility is not standardness or mempool acceptance evidence.
 
+## Mainnet branch point
+
+Bitcoin Core and Bitcoin Purity mainnet share blocks up to height 961631. Their blocks at height 961632 differ: Bitcoin Core has `00000000000000000000d1e0…`, Bitcoin Purity has `0000000000000000000169eb…`. The Bitcoin Purity source names 961632 as `MAINNET_ASERT_ANCHOR_HEIGHT` and 961637 as `MAINNET_PURITY_ACTIVATION_HEIGHT`. Heights 961632–961636 are Bitcoin Purity-branch blocks under Bitcoin Core's difficulty. The recorded [Bitcoin Purity](purity-mainnet-activation-headers.json) and [Bitcoin Core](bitcoin-mainnet-boundary-headers.json) headers cover this range. A mainnet header checkpoint is therefore specific to one chain. See [mainnet chain evidence](../local-wallet/mainnet-chain-evidence-v1.md).
+
 ## Reproducible baseline
 
 implementations.lock.json separates binary/source provenance from immutable wire profile digest. bitcoin-31.1-SHA256SUMS.txt was fetched from official distribution; manifest hash, the tested arm64 archive checksum and verified builder signatures are recorded. Isolated regtest primitive execution is now recorded; this is not full application or mainnet acceptance. Never download/execute a binary solely because this document contains a version.
 
 Controlled Bitcoin Purity regtest fixture MUST use `-vbparams=reduced_data:-1:999999999999:0 -acceptnonstdtxn=0`, plus separate datadirs/ports and mocktime per node. Source fixture in test/functional/feature_rdts.py uses acceptnonstdtxn=1 for its own purpose; do not inherit it. Shared-history isolation fixtures need explicit fork construction and anchors; ordinary regtest alone does not prove mainnet identity.
 
-bitcoin-vector.json / purity-vector.json are synthetic **runtime_enabled=false** profiles for bytes only, not usable chain configs. Regtest runtime shape is specified below; full chain capability and funding-action validation remain Phase 3 work. Mainnet profile is deliberately not enabled.
+bitcoin-vector.json / purity-vector.json are synthetic **runtime_enabled=false** profiles for bytes only, not usable chain configs. Regtest runtime shape is specified below; full chain capability and funding-action validation remain Phase 3 work. The [mainnet profiles](#signet-market-context) are separate files.
 
-[Regtest runtime chain profile v1](regtest-runtime.md) now fixes the local configuration shape, canonical ID and anchor binding used by the experimental Core backend. Its anchor comes from an independently approved local fixture; parsing a profile cannot promote an untrusted node response to an authority. The mainnet profile remains disabled.
+[Regtest runtime chain profile v1](regtest-runtime.md) now fixes the local configuration shape, canonical ID and anchor binding used by the experimental Core backend. Its anchor comes from an independently approved local fixture; parsing a profile cannot promote an untrusted node response to an authority. The native runtime accepts regtest profiles only.
 
-The mainnet activation and difficulty-boundary files preserve historical header bytes and coinbase Merkle branches collected on 2026-09-23. The Bitcoin Purity activation header is at height 961637. The corresponding Bitcoin Core fixtures include the same-height coinbase and the earlier retarget-window start at height 959616. These files are retained as reference data. The runtime SDK no longer exports mainnet header or coinbase inclusion verification.
+The mainnet activation and difficulty-boundary files preserve historical header bytes and coinbase Merkle branches collected on 2026-09-23. The Bitcoin Purity activation header is at height 961637. The corresponding Bitcoin Core fixtures include the same-height coinbase and the earlier retarget-window start at height 959616. These files are retained as reference data. The [mainnet verifier](../local-wallet/mainnet-chain-evidence-v1.md) uses them as test data.
 
 The 2026-10-25 local_rebuilds entry records a clean build of the same locked Bitcoin Purity source and its isolated backend/HTLC gates. The original tested_local_binary_sha256 remains a historical record. These operational binary hashes do not change any immutable wire chain profile or approve mainnet use.
 
@@ -53,12 +57,7 @@ What this means for callers:
 - Review summaries carry `source_authenticated: false`. Callers MUST NOT present Signet chain facts as proof to the user and MUST NOT relax this flag.
 - Both service operators learn every queried script hash and txid together with the client's IP address.
 
-Gate before any value-bearing use (Phase 9): header and inclusion authentication must be restored and accepted before any mainnet profile is enabled and before Signet results are presented as authenticated. The gate requires all of the following:
-
-1. Header linkage, proof of work and the retarget rule from the fixed checkpoint (Bitcoin Core 2016-block retarget with the Signet limit, Bitcoin Purity ASERT with the Signet limit).
-2. The BIP325 Signet challenge for Signet chains.
-3. Merkle branches from `blockchain.transaction.get_merkle` checked against authenticated headers, with a guard against 64-byte transactions.
-4. At least two independent chain sources, with disagreement treated as a fault.
+Mainnet does not use any part of this trusted path. It authenticates headers and inclusion under [mainnet chain evidence](../local-wallet/mainnet-chain-evidence-v1.md). The Signet results stay unauthenticated. Presenting them as authenticated would additionally require the BIP325 challenge and the Signet difficulty rules.
 
 The recorded vectors remain in the repository and are used by tests as recorded chain data: [activation vectors](signet-activation-coinbases.json) hold the two real blocks at height 327022, [the checkpoint fixture](signet-header-checkpoint.json) holds the eleven linked headers used for MTP and the Bitcoin Core period-start header at height 326592, and [successor vectors](signet-header-successors.json) hold two real successors per network and the Bitcoin Core retarget boundary at 328608. The raw [Bitcoin Purity activation block](../../tests/fixtures/purity-signet-327022.bin), [Bitcoin Purity successor block](../../tests/fixtures/purity-signet-327023.bin) and [Bitcoin Core block at the same height](../../tests/fixtures/bitcoin-signet-327022.bin) are kept for the authenticated path. [BIP325](https://github.com/bitcoin/bips/blob/master/bip-0325.mediawiki) [Bitcoin Core v31.1 difficulty rules](https://github.com/bitcoin/bitcoin/blob/v31.1/src/pow.cpp) [Bitcoin Purity v1.1.0 difficulty rules](https://github.com/saltduck/bitcoinpurity/blob/v1.1.0/src/pow.cpp)
 
@@ -73,3 +72,5 @@ Slot 9 supplies the 32-byte input to X25519 for the session mailbox. Slot 10 sup
 ### Signet market context
 
 The [Bitcoin Core Signet profile](bitcoin-signet-v1.json) and [Bitcoin Purity Signet profile](purity-signet-v1.json) supply the fixed profile bodies for public Signet. Their IDs, the corresponding asset IDs and the BTC1/BTC network context use the existing tagged JCS hashes. The base asset is BTC1 and the quote asset is BTC. The asset bodies use version `1` and 8 decimals. The local template limits are 2,100,000,000,000,000 atomic units and a 546-unit dust floor per asset. `public_signet_market_profile()` returns the profiles, assets, context, network context hash and asset limits. The profile pins a network for verification and template construction. Historical verification may call `public_signet_market_profile_for_context(network_context)` to resolve the exact current or legacy Signet context. The returned asset IDs and market must agree with the signed context. Funding actions require separate authorization.
+
+The [Bitcoin Core mainnet profile](bitcoin-mainnet-v1.json) and [Bitcoin Purity mainnet profile](purity-mainnet-v1.json) have the same form, assets and limits, with the mainnet network and the activation blocks at height 961637. Their profile IDs, asset IDs and context hash therefore differ from the Signet ones. A verifier instance returns only the profiles of its selected network.

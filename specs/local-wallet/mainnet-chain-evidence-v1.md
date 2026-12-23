@@ -1,0 +1,65 @@
+# Mainnet chain evidence v1
+
+REQ-007 / REQ-013 / REQ-014 / TASK-018. This document defines how the browser wallet authenticates Bitcoin mainnet and Bitcoin Purity mainnet chain facts, and how it keeps mainnet state apart from the test networks. It does not change the wire format, the order protocol, HTLC scripts or any Signet rule.
+
+## Network parameters
+
+| Parameter | Bitcoin | Purity |
+| --- | --- | --- |
+| Genesis hash | `000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f` | same |
+| Last shared height | 961631 | 961631 |
+| Activation height | 961637 | 961637 |
+| Block hash at the activation height | `00000000000000000002188327f2e64d8fceede5b727e8bb6e7bd21617ca12bb` | `0000000000000000003ea74f4dafdda7ed4e02c4c1ccb9768e0ca4f9e1a35159` |
+| Proof-of-work limit | `2^224 - 1` | `2^224 - 1` |
+| Difficulty rule from the activation height | 2016-block retarget | aserti3, half-life 86400 seconds |
+| Bech32 prefix | `bc` | `bc` |
+
+The two chains separate at height 961632, five blocks before Purity activation. Height 961632 is the first block of the Purity branch and the ASERT anchor. A header checkpoint therefore belongs to one chain and MUST NOT be shared. [The checkpoint file](../chain-profiles/mainnet-header-checkpoint.json) holds the eleven headers 961626–961636 for each chain.
+
+The Purity values come from `src/consensus/params.h`, `src/kernel/chainparams.cpp` and `src/pow.cpp` of [Purity Core v1.1.0](https://github.com/saltduck/bitcoinpurity/tree/v1.1.0).
+
+## Header authentication
+
+A mainnet path starts at the activation height and extends the checkpoint. The verifier MUST process headers in height order and MUST reject the whole input when any header fails a check:
+
+1. The header at the activation height hashes to the pinned value for its chain.
+2. `prev_blockhash` equals the hash of the preceding header.
+3. The timestamp is greater than the median of the eleven preceding timestamps.
+4. The compact target equals the required target defined below.
+5. The block hash does not exceed that target.
+
+The caller MUST also reject a path whose newest timestamp is more than 7200 seconds ahead of its clock.
+
+For Bitcoin the required target changes only when the height is a multiple of 2016. The new target is the previous target multiplied by the timespan between the first and last header of the period, clamped to a quarter and four times 1209600 seconds, divided by 1209600, and capped at the limit. The checkpoint contains height 961632, the first header of the current period.
+
+For Purity the required target is `aserti3` relative to the anchor at height 961632, with the anchor's target as reference and the timestamp of height 961631 as anchor time. The exponent is `((T - T_anchor) - 600 * (H - 961632 + 1)) * 65536 / 86400`, where `T` and `H` are the timestamp and height of the preceding block, and the division truncates toward zero. The activation block is pinned by hash, so its target needs no separate rule.
+
+A path MAY be extended with later headers. Extension applies the same checks from the current tip. A reorganization is represented by a new path. Chain work is the sum of the work of the authenticated headers. The trusted-window import used by the Signet demo MUST be refused for mainnet.
+
+## Inclusion proofs
+
+Every transaction that the wallet treats as confirmed MUST carry its zero-based block position and its Merkle branch. This covers coinbase roots, ancestry, funding, spends and script history. The verifier MUST:
+
+- recompute the txid from the raw transaction;
+- refuse a transaction whose serialization without witness data is exactly 64 bytes;
+- refuse a branch longer than 32 hashes, or a position that does not fit the branch length;
+- compare the computed root with the Merkle root of the authenticated header at that height.
+
+A row without a branch MUST be refused on mainnet. A branch MUST be refused on Signet, whose rows are trusted service reports.
+
+## What the service can still do
+
+One Electrum service per chain reports all facts. It cannot invent a confirmation without mining on the pinned chain. It can withhold a transaction, a spend, or newer blocks. The wallet therefore keeps the tip freshness limits, treats a missing row as unknown rather than absent, and never releases a reservation on absence alone. The service also learns every queried script and txid with the client's address. Summaries keep `source_authenticated: false`, because authentication covers headers and inclusion and not completeness.
+
+## Network separation
+
+- Mainnet seeds derive under `m/707552'/0'`. Test networks keep `m/707552'/1'`.
+- Mainnet addresses use the `bc` prefix. Both chains use the same prefix, so the interface MUST name the chain next to every address.
+- The chain profiles, asset profiles and network context differ, so a signed order, take or accept from one network fails validation on another.
+- Every stored record and every reviewed summary carries `network`. The wallet MUST refuse a record, backup or recovery bundle whose network differs from the selected one.
+- Mainnet uses its own browser database and the `/electrum/mainnet/` routes.
+- Mainnet database keys MUST be derived from the slot name with a key that depends on the unlock key. Test networks keep readable slot names.
+
+## Input isolation
+
+The rule in [native input isolation](native-signet-funding-isolation-v1.md) applies unchanged. Bitcoin and Purity mainnet share their history up to height 961631 and have no transaction-level replay protection. Each funding input MUST descend from a coinbase above the activation height on its own chain, with an inclusion proof for that coinbase, for the coinbase at the same height on the other chain, and for each ancestor.

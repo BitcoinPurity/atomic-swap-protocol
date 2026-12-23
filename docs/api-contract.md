@@ -51,6 +51,16 @@ With `--signet-electrum`, the [local web server](../tools/browser_static_server.
 
 The browser’s local wallet validates and approves funds actions before using the broadcast route. A successful response records submission to the selected service. Mempool or chain observations determine subsequent state. A timeout or ambiguous response requires reconciliation of the original transaction.
 
+### Mainnet browser gateway
+
+The local web server opens `/electrum/mainnet/` only when both `--mainnet-electrum-bitcoin` and `--mainnet-electrum-purity` are given as `ssl://host:port`. The repository presets no mainnet service. The routes take the same requests as the Signet routes with these differences:
+
+- `window` is not available. `header-page` takes `chain`, `start` and `count` (at most 2016) and returns consecutive raw headers with the current tip.
+- Every confirmed transaction row carries `merkle`, an object with the zero-based `position` and the `branch` hashes returned by `blockchain.transaction.get_merkle`.
+- The gateway checks the block hash at the activation height before it serves a connection. The browser repeats this check.
+
+The gateway forwards data only. The browser verifies headers and Merkle branches under [mainnet chain evidence](../specs/local-wallet/mainnet-chain-evidence-v1.md).
+
 ## Browser and wallet interfaces
 
 The browser uses [Rust/WASM verification](../bindings/wasm/) and TypeScript orchestration. The wallet owns keys, signed records, and user approval. The reader provides observations, and the watcher tracks the swap. Each wallet action must satisfy the matching versioned contract.
