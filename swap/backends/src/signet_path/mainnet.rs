@@ -373,7 +373,7 @@ pub(super) fn retarget(last: CompactTarget, first_time: u32, last_time: u32) -> 
     )
 }
 
-/// Purity Core `CalculateASERT` (aserti3) with the mainnet spacing and half-life.
+/// Bitcoin Purity `CalculateASERT` (aserti3) with the mainnet spacing and half-life.
 pub(super) fn asert(
     anchor: CompactTarget,
     anchor_time: u32,

@@ -53,7 +53,7 @@ The browser’s local wallet validates and approves funds actions before using t
 
 ### Mainnet browser gateway
 
-The local web server opens `/electrum/mainnet/` only when `--mainnet-electrum-bitcoin` is given as `ssl://host:port`. The repository presets no Bitcoin mainnet service. Purity mainnet uses the official service `ssl://electrum.bitcoinpurity.org:50002`, which `--mainnet-electrum-purity` replaces. The routes take the same requests as the Signet routes with these differences:
+The local web server opens `/electrum/mainnet/` only when `--mainnet-electrum-bitcoin` is given as `ssl://host:port`. The repository presets no Bitcoin Core mainnet service. Bitcoin Purity mainnet uses the official service `ssl://electrum.bitcoinpurity.org:50002`, which `--mainnet-electrum-purity` replaces. The routes take the same requests as the Signet routes with these differences:
 
 - `window`, `positions`, `spend-time`, `ancestry`, `ancestry-walk`, `mempool` and the `ancestor_lookback` request are not available. The browser takes this data from authenticated headers and proven rows.
 - `header-page` takes `chain`, `start` and `count` (at most 2016) and returns consecutive raw headers with the current tip.

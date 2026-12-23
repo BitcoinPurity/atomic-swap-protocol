@@ -1,6 +1,6 @@
 # Currency naming and market migration
 
-[REQ-014](../input/requirements.md#req-014-currency-names-and-protocol-market) establishes the current naming and wire market for the Bitcoin Purity and Bitcoin Core test-network exchange.
+[REQ-014](../input/requirements.md#req-014-currency-names-and-protocol-market) establishes the current naming and wire market for the exchange between Bitcoin Purity and Bitcoin Core.
 
 | Field or designation | Current value |
 | --- | --- |
@@ -24,4 +24,4 @@ Legacy signed records preserve their original ticker, market, canonical bodies, 
 
 ## Validation scope
 
-The updated naming, asset and context identity, schema and signatures are subject to [TASK-018](tasks/TASK-018.md) regression coverage. Recorded historical evidence remains specific to its original profile and test case. The supported network scope remains regtest and Signet.
+The updated naming, asset and context identity, schema and signatures are subject to [TASK-018](tasks/TASK-018.md) regression coverage. Recorded historical evidence remains specific to its original profile and test case. The mainnet browser wallet came later under [REQ-015](../input/requirements.md#req-015-browser-swaps-on-mainnet) and uses only the current market for new orders.

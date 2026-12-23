@@ -32,7 +32,7 @@ test('the mainnet page names mainnet, warns about real funds and shows only the 
  await page.getByRole('navigation',{name:'Page navigation'}).getByRole('link',{name:'Mainnet wallet',exact:true}).click();
  await expect(page).toHaveURL(/\/trading\.html\?network=mainnet$/);
  await expect(page).toHaveTitle(/mainnet/);
- await expect(page.locator('header .tag')).toHaveText('PUR / BTC · MAINNET');
+ await expect(page.locator('header .tag')).toHaveText('BTC1 / BTC · MAINNET');
  await expect(page.getByRole('note',{name:'Mainnet warning'})).toContainText('Mainnet uses real funds.');
  await expect(page.getByRole('note',{name:'Mainnet warning'})).toContainText('Start that server with --mainnet-electrum-bitcoin.');
  await expect(page.getByRole('note',{name:'Mainnet warning'})).toContainText('Purity uses the official service electrum.bitcoinpurity.org unless you set --mainnet-electrum-purity.');
@@ -47,7 +47,7 @@ test('the mainnet page names mainnet, warns about real funds and shows only the 
  const leftovers=()=>page.locator('body').evaluate(body=>[body.innerText,...Array.from(body.querySelectorAll('[aria-label],[placeholder]'),node=>node.getAttribute('aria-label')+' '+node.getAttribute('placeholder'))]
   .filter(text=>/\bSignet\b|tb1|test coin|Mainnet is disabled/.test(text)));
  expect(await leftovers()).toEqual([]);
- await expect(page.getByText('Bitcoin Mainnet wallet address',{exact:true})).toBeVisible();
+ await expect(page.getByText('Bitcoin Core Mainnet wallet address',{exact:true})).toBeVisible();
  await expect(page.getByRole('status',{name:'Mainnet Wallet Status',exact:true})).toBeVisible();
 });
 

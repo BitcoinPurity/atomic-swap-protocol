@@ -15,7 +15,7 @@ The Signet wallet vault encrypts every record value, but IndexedDB keys are stor
 
 The regtest native runtime journal keys its trade and outbox rows by an HMAC of the identifier under a subkey of the journal key and keeps the identifiers in AEAD-sealed name columns, so the SQLite file without the key no longer shows trade IDs, ORDER IDs or outbox IDs such as `funding:{txid}`. Revisions, row counts and sent flags remain visible.
 
-Mainnet is enabled for the browser wallet, see [TASK-018](tasks/TASK-018.md). No independent external security audit has taken place, and the project owner does not require one for enablement. Phase 0 Approved. Current original language test with experimental realization and implementation, not fully applied for acceptance or independent security audit. `test-vectors/` With all the secret and private keys in the generator, it is open to test data and can never receive real assets.
+Mainnet is enabled for the browser wallet, see [TASK-019](tasks/TASK-019.md). No independent external security audit has taken place, and the project owner does not require one for enablement. Phase 0 Approved. Current original language test with experimental realization and implementation, not fully applied for acceptance or independent security audit. `test-vectors/` With all the secret and private keys in the generator, it is open to test data and can never receive real assets.
 
 Reference pre-conditions for realization: Phase 0. Two-chain standard, recovery, Browner acceptances. `specs/status.json` Status cannot be raised by vector automatically.
 

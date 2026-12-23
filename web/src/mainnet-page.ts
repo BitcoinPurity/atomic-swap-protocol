@@ -20,8 +20,8 @@ function relabel(node: Node): void {
 export function showMainnetPage(demoRequested: boolean): void {
   const shown = ["mainnet-notice", ...(demoRequested ? ["mainnet-demo-refused"] : ["signet-observation-panel", "signet-wallet-panel"])];
   for (const child of Array.from(document.querySelector("main")!.children) as HTMLElement[]) child.hidden = !shown.includes(child.id);
-  document.querySelector("header .tag")!.textContent = "PUR / BTC · MAINNET";
-  document.title = "PUR / BTC mainnet trading and recovery";
+  document.querySelector("header .tag")!.textContent = "BTC1 / BTC · MAINNET";
+  document.title = "BTC1 / BTC mainnet trading and recovery";
   for (const chain of ["bitcoin", "purity"]) {
     const start = document.getElementById(`signet-wallet-${chain}-start`) as HTMLInputElement;
     start.value = start.defaultValue = String(forkHeight);
