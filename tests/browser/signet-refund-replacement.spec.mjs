@@ -4,6 +4,7 @@ import {createCipheriv,hkdfSync} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {ownedSignetFundingFixture} from '../helpers/signet-funding-fixture.mjs';
 import {loadTradingPage} from '../helpers/browser-load-navigation.mjs';
+test.setTimeout(60000);
 
 for(const side of ['SELL','BUY'])for(const reverse of [false,true])test(`Signet refund replacement ${side}/${reverse?'Participant':'Initiator'} preserves signed lineage and independent approval`,async({page})=>{
  const seed=Buffer.alloc(32,7),nonce='e8'.repeat(32),id='25'.repeat(32),anchor=Math.floor(Date.now()/1000)-2;

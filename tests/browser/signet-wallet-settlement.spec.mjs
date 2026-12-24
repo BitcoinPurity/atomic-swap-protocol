@@ -4,6 +4,13 @@ import {loadTradingPage} from '../helpers/browser-load-navigation.mjs';
 import {signetEvidenceFixture} from '../helpers/signet-evidence-fixture.mjs';
 import {installWalletSettlement} from '../helpers/signet-wallet-settlement.mjs';
 test.setTimeout(60000);
+const hash=raw=>createHash('sha256').update(createHash('sha256').update(Buffer.from(raw,'hex')).digest()).digest().reverse().toString('hex');
+async function bitcoinSpend(page){
+ const {rows,hashes}=signetEvidenceFixture('bitcoin'),headers=rows.map(row=>row.header_hex);
+ const bitcoinFunding=await page.evaluate(()=>window.settlementHarness.fundings.second.txid);
+ const raw='0200000001'+Buffer.from(bitcoinFunding,'hex').reverse().toString('hex')+'0000000000ffffffff01a086010000000000015100000000';
+ return {headers,hashes,spend:{height:327023,block_hash:hashes[1],txid:hash(raw),tx_hex:raw}};
+}
 test('wallet exposes original-source dual-chain settlement review',async({page})=>{
  await loadTradingPage(page);expect(await page.evaluate(async()=>typeof (await import('/dist/signet-wallet-vault.js')).BrowserSignetWallet.prototype.reviewSwapSettlement)).toBe('function');
 });
@@ -66,10 +73,13 @@ test('wallet settlement refuses retained observation faults without clearing the
  await installWalletSettlement(page);const r=await page.evaluate(async()=>{const h=window.settlementHarness;h.states.purity.onBlock=()=>{h.states.purity.stale=true;};await h.wallet.observeSwapWatch(h.trade,h.readers);h.states.purity.onBlock=null;h.states.purity.stale=false;const before=await h.journal(),rejected=await h.wallet.reviewSwapSettlement(h.trade,h.readers,h.policy,'1').then(()=>false,e=>/history is incomplete or paused/.test(String(e)));return {rejected,unchanged:JSON.stringify(before)===JSON.stringify(await h.journal()),nativeCalls:h.calls.length};});expect(r).toEqual({rejected:true,unchanged:true,nativeCalls:0});
 });
 test('demo wallet settlement resumes read-only review after a fresh observation of a previous read failure',async({page})=>{
- await installWalletSettlement(page);const r=await page.evaluate(async()=>{
+ await installWalletSettlement(page);const {headers,hashes,spend}=await bitcoinSpend(page);
+ const r=await page.evaluate(async({tip,spend})=>{
   const h=window.settlementHarness,review=()=>h.wallet.reviewSwapSettlement(h.trade,h.readers,h.policy,'1');
   for(const reader of Object.values(h.readers))Object.defineProperty(reader,'demoTrustElectrum',{value:true,configurable:true});
   for(const state of Object.values(h.states))state.confirmFunding=true;
+  // A spent contract output keeps the pause, because the demo wallet resumes only unspent funding.
+  h.states.bitcoin.tip=tip;h.states.bitcoin.spendingTransaction=spend;
   h.states.purity.onBlock=()=>{h.states.purity.stale=true;};
   const failed=await h.wallet.observeSwapWatch(h.trade,h.readers);
   h.states.purity.onBlock=null;h.states.purity.stale=false;
@@ -81,7 +91,7 @@ test('demo wallet settlement resumes read-only review after a fresh observation 
   const strictRejected=await review().then(()=>false,e=>/history is incomplete or paused/.test(String(e)));
   return {failed:failed.first.outcome,recovered:recovered.first.outcome,pause:recovered.first.pause?.reason,
    outcome:result.outcome,refusedWhileFailed,unchanged,strictRejected};
- });expect(r).toEqual({failed:'read_failed',recovered:'observed',pause:'read_failed',outcome:'redeemed',
+ },{tip:{height:327024,hash:hashes[2],headers},spend});expect(r).toEqual({failed:'read_failed',recovered:'observed',pause:'read_failed',outcome:'redeemed',
   refusedWhileFailed:true,unchanged:true,strictRejected:true});
 });
 test('demo wallet settlement can finish a current review after 30 seconds of reads',async({page})=>{
@@ -120,14 +130,11 @@ test('demo settlement can fill an earlier observation gap with current evidence 
 });
 test('demo settlement reviews a one-block tip reorg above the original spend and blocks a displaced spend',async({page})=>{
  await installWalletSettlement(page);
- const {rows,hashes}=signetEvidenceFixture('bitcoin'),headers=rows.map(row=>row.header_hex);
- const hash=raw=>createHash('sha256').update(createHash('sha256').update(Buffer.from(raw,'hex')).digest()).digest().reverse().toString('hex');
+ const {headers,hashes,spend}=await bitcoinSpend(page);
  const forkHeader=(header,nonce)=>header.slice(0,-2)+nonce;
  const tip=(block,chainHeaders)=>({height:327024,hash:block,headers:chainHeaders});
  const shallow=forkHeader(headers[2],'11'),changedSpend=forkHeader(headers[1],'22');
  const deeper=headers[2].slice(0,8)+Buffer.from(hash(changedSpend),'hex').reverse().toString('hex')+headers[2].slice(72);
- const bitcoinFunding=await page.evaluate(()=>window.settlementHarness.fundings.second.txid);
- const raw='0200000001'+Buffer.from(bitcoinFunding,'hex').reverse().toString('hex')+'0000000000ffffffff01a086010000000000015100000000';
  const outcome=await page.evaluate(async({original,fork,displaced,spend})=>{
   const h=window.settlementHarness,bitcoin=h.states.bitcoin;
   const policy=structuredClone(h.policy);
@@ -154,9 +161,8 @@ test('demo settlement reviews a one-block tip reorg above the original spend and
    standardBlocked,zeroBudgetBlocked,unchanged,result:result.outcome,depth:result.second_verified_reorg_floor,
    spendReorg:spendReorg.second.outcome,spendReorgBlocked:await blocked()};
  },{original:tip(hashes[2],headers),fork:tip(hash(shallow),[...headers.slice(0,2),shallow]),
-  displaced:{...tip(hash(deeper),[headers[0],changedSpend,deeper]),spendingBlock:hash(changedSpend)},
-  spend:{height:327023,block_hash:hashes[1],txid:hash(raw),tx_hex:raw}});
- expect(outcome).toEqual({initialSpend:hash(raw),reorg:'chain_reorg',current:'observed',standardBlocked:true,zeroBudgetBlocked:true,
+  displaced:{...tip(hash(deeper),[headers[0],changedSpend,deeper]),spendingBlock:hash(changedSpend)},spend});
+ expect(outcome).toEqual({initialSpend:spend.txid,reorg:'chain_reorg',current:'observed',standardBlocked:true,zeroBudgetBlocked:true,
   unchanged:true,result:'redeemed',depth:'1',spendReorg:'chain_reorg',spendReorgBlocked:true});
 });
 test('wallet settlement reviews an isolated encrypted recovery copy while new observation stays prohibited',async({page,browser})=>{
