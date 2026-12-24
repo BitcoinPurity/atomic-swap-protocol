@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,19 @@ class BrowserStaticTransport(unittest.TestCase):
             client.request('GET', '/module.js')
             self.assertEqual(client.getresponse().read(), self.data)
             self.assertIs(client.sock, sock)
+
+    def test_response_body_does_not_wait_for_a_delayed_acknowledgement(self):
+        served, send_head = [], SERVER.BrowserStaticHandler.send_head
+
+        def record(handler):
+            served.append(handler.connection.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY))
+            return send_head(handler)
+
+        with patch.object(SERVER.BrowserStaticHandler, 'send_head', record), \
+                closing(http.client.HTTPConnection(*self.address, timeout=10)) as client:
+            client.request('GET', '/module.js')
+            self.assertEqual(client.getresponse().read(), self.data)
+        self.assertTrue(served and served[0])
 
     def test_static_reload_returns_current_module_even_with_cached_timestamp(self):
         with closing(http.client.HTTPConnection(*self.address, timeout=10)) as client:

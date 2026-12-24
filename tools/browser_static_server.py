@@ -578,6 +578,8 @@ def signet_electrum_fee(chain: str, *, network: str = 'signet'):
 
 class BrowserStaticHandler(SimpleHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
+    # Headers and body are separate writes. Nagle would hold the body for about 40 ms per request.
+    disable_nagle_algorithm = True
 
     def __init__(self, *args, electrum_networks=(), **kwargs):
         self.electrum_networks = electrum_networks
