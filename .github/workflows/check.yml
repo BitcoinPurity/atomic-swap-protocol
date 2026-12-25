@@ -7,9 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
+      - run: bash tools/ci-node.sh
       - run: python3 -c 'import sys; print(sys.version); assert sys.version_info >= (3, 11), "Python 3.11+ required"'
       - run: bash tools/ci-rustup.sh
       - run: rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
@@ -35,9 +33,7 @@ jobs:
       CARGO_PROFILE_DEV_OPT_LEVEL: '2'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
+      - run: bash tools/ci-node.sh
       - run: python3 -c 'import sys; print(sys.version); assert sys.version_info >= (3, 11), "Python 3.11+ required"'
       - run: bash tools/ci-rustup.sh
       - run: rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
@@ -306,9 +302,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
+      - run: bash tools/ci-node.sh
       - run: bash tools/ci-rustup.sh
       - run: rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
       - run: rustup default 1.96.0
@@ -337,9 +331,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
+      - run: bash tools/ci-node.sh
       - run: bash tools/ci-rustup.sh
       - run: rustup toolchain install 1.96.0 --profile minimal
       - run: rustup default 1.96.0
