@@ -36,6 +36,8 @@ To use another Bitcoin Purity service, add `--mainnet-electrum-purity ssl://HOST
 
 Open [the mainnet wallet](http://127.0.0.1:8080/trading.html?network=mainnet). The browser reads all block headers since Bitcoin Purity activation and checks them before it shows a chain tip. A service needs real mining work to forge a confirmation, but on Bitcoin Purity this can cost little more than one block. It can also hide blocks and transactions.
 
+In each risk policy, set the minimum added chain work to several blocks. One block adds about its difficulty times 4,294,967,296. Take the current difficulty of each chain from an independent explorer. The chain work in an order cannot protect you on mainnet, because one block already exceeds its largest value.
+
 Before you send funds, read the [known limits](docs/tasks/TASK-019.md#known-limits) and the [security policy](docs/security.md). A wallet can fund a swap only with coins that descend from a coinbase mined after Bitcoin Purity activation. Start with a small amount and follow the [manual acceptance steps](docs/tasks/TASK-019.md#manual-acceptance).
 
 ## Repository guide

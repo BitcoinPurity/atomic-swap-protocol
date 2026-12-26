@@ -132,7 +132,7 @@ impl ChainPolicy {
             min_confirmations: integer(&self.min_confirmations)?
                 .try_into()
                 .map_err(|_| invalid())?,
-            min_chainwork_delta: integer(&self.min_chainwork_delta)?,
+            min_chainwork_delta: integer(&self.min_chainwork_delta)?.into(),
             max_recent_reorg_depth: integer(&self.max_recent_reorg_depth)?
                 .try_into()
                 .map_err(|_| invalid())?,
@@ -353,7 +353,7 @@ impl BrowserSettlementReview {
                 })
                 .ok_or_else(invalid)?;
             if u64::from(risk.min_confirmations) < uint(&signed["min_confirmations"])?
-                || risk.min_chainwork_delta < uint(&signed["min_chainwork_delta"])?
+                || risk.min_chainwork_delta < uint(&signed["min_chainwork_delta"])?.into()
             {
                 return Err(invalid());
             }

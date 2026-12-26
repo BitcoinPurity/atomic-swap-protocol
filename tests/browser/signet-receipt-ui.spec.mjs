@@ -1,6 +1,11 @@
 import {test,expect} from '@playwright/test';import {loadTradingPage} from '../helpers/browser-load-navigation.mjs';
 import {expectSignetNarrowText} from '../helpers/signet-narrow-text.mjs';
 test('actual static wallet includes optional Signet receipt controls with no implicit risk defaults',async({page})=>{await loadTradingPage(page);await expect(page.locator('#signet-receipt-heading')).toHaveText('Signet receipts and optional public records');for(const id of ['review','sign-proposal','send-proposal','receive-proposal','review-peer','sign-public','send-public','receive-public','review-pair','publish'])await expect(page.locator('#signet-receipt-'+id)).toBeDisabled();await expect(page.locator('#signet-receipt-first_min_confirmations')).toHaveValue('');});
+test('work minimum fields hold the work of several mainnet blocks',async({page})=>{
+ await loadTradingPage(page);
+ for(const id of ['receipt-first_min_chainwork_delta','receipt-second_min_chainwork_delta','funding-min_first_chainwork_delta'])
+  await expect(page.locator('#signet-'+id)).toHaveAttribute('maxlength','39');
+});
 import {publicationRelay} from '../helpers/signet-publication-relay.mjs';import {installReceiptUI,selectReceipt,fillReceiptPolicy,receiptDecision} from '../helpers/signet-receipt-ui.mjs';
 let relay;test.beforeAll(async()=>{relay=await publicationRelay({mailbox:true});});test.afterAll(async()=>{await relay.close();});
 const field=(p,n)=>p.locator('#signet-receipt-'+n);

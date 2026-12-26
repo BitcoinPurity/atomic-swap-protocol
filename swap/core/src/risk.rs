@@ -16,7 +16,7 @@ pub fn check_signed_reveal_chain_risk(
         .ok_or(Error::Risk)?;
     let floor = |field: &str| purity_wire::uint(&signed[field]).map_err(|_| Error::Risk);
     if u64::from(policy.min_confirmations) < floor("min_confirmations")?
-        || policy.min_chainwork_delta < floor("min_chainwork_delta")?
+        || policy.min_chainwork_delta < floor("min_chainwork_delta")?.into()
         || policy.mtp_advance < floor("mtp_advance_seconds")?
         || policy.mtp_lag < floor("mtp_lag_seconds")?
         || policy.confirmation_budget < floor("confirmation_budget_seconds")?
@@ -34,7 +34,7 @@ pub fn check_signed_reveal_chain_risk(
 #[serde(deny_unknown_fields)]
 pub struct ChainRisk {
     pub min_confirmations: u32,
-    pub min_chainwork_delta: u64,
+    pub min_chainwork_delta: u128,
     pub mtp_advance: u64,
     pub mtp_lag: u64,
     pub confirmation_budget: u64,
@@ -55,7 +55,7 @@ pub struct ChainEvidence {
     pub mtp: u64,
     pub refund_locktime: u64,
     pub confirmations: u32,
-    pub chainwork_delta: u64,
+    pub chainwork_delta: u128,
     pub unspent: bool,
     pub mempool: bool,
     pub replacement_reliable: bool,
@@ -83,7 +83,7 @@ pub struct RevealEvidence {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SettlementChainRisk {
     pub min_confirmations: u32,
-    pub min_chainwork_delta: u64,
+    pub min_chainwork_delta: u128,
     pub max_recent_reorg_depth: u32,
     pub max_age: u64,
 }
@@ -167,7 +167,7 @@ pub fn evaluate_cancellation(
 ) -> Result<CancellationReview, Error> {
     let risk = &policy.chain;
     let mut minimum = [0u8; 32];
-    minimum[24..].copy_from_slice(&risk.min_chainwork_delta.to_be_bytes());
+    minimum[16..].copy_from_slice(&risk.min_chainwork_delta.to_be_bytes());
     if utc_upper
         .checked_sub(utc_lower)
         .is_none_or(|width| width > policy.max_clock_uncertainty)
@@ -232,7 +232,7 @@ pub fn evaluate_settlement(
             || evidence.confirmations < risk.min_confirmations
             || evidence.chainwork_delta < {
                 let mut minimum = [0u8; 32];
-                minimum[24..].copy_from_slice(&risk.min_chainwork_delta.to_be_bytes());
+                minimum[16..].copy_from_slice(&risk.min_chainwork_delta.to_be_bytes());
                 minimum
             }
             || evidence.recent_reorg_depth > risk.max_recent_reorg_depth

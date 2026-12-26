@@ -6348,7 +6348,7 @@ export class BrowserSignetWallet {
       if (Object.keys(r).sort().join() !== "max_age,max_recent_reorg_depth,min_chainwork_delta,min_confirmations" ||
           transportUint(r.min_confirmations) === 0n || transportUint(r.min_confirmations) > 0xffffffffn ||
           transportUint(r.max_recent_reorg_depth) > 0xffffffffn || transportUint(r.max_age) === 0n) throw invalid();
-      transportUint(r.min_chainwork_delta);
+      transportUint(r.min_chainwork_delta, 128n);
     }
     const width = transportUint(clockUncertaintySeconds);
     if (width > transportUint(risk.max_clock_uncertainty) || transportUint(risk.max_first_amount) === 0n || transportUint(risk.max_second_amount) === 0n) throw invalid();
@@ -6378,7 +6378,7 @@ export class BrowserSignetWallet {
     for (const leg of watchSides) {
       const t = watch.ownership[leg], signed = terms.risk.chains.find((c: {chain_profile: string}) => c.chain_profile === terms[leg].chain_profile);
       if (!signed || transportUint(risk[leg].min_confirmations) < transportUint(signed.min_confirmations) ||
-          transportUint(risk[leg].min_chainwork_delta) < transportUint(signed.min_chainwork_delta) ||
+          transportUint(risk[leg].min_chainwork_delta, 128n) < transportUint(signed.min_chainwork_delta) ||
           transportUint(t.amount_sat) > transportUint(leg === "first" ? risk.max_first_amount : risk.max_second_amount)) throw invalid();
       bindings[leg] = leg === watch.ownership.local_leg ? {type: "frozen", request_json: original.local.record.request_json,
         wallet_pubkey: identity[t.chain].pubkey, signed_tx_hex: original.local.record.signed_tx_hex,
@@ -9098,8 +9098,8 @@ export class BrowserSignetWallet {
     await this.#cooperativeSource(template.trade_id);
     const {tips, readers} = source;
     if (Object.keys(limits).sort().join() !== "max_fee_sat,max_own_amount,max_tip_age_seconds,min_first_chainwork_delta,min_first_confirmations,min_refund_headroom_seconds,min_root_depth" ||
-        Object.values(limits).some(value => typeof value !== "string" || !/^[1-9][0-9]{0,19}$/.test(value) ||
-          BigInt(value) > 0xffffffffffffffffn) ||
+        Object.entries(limits).some(([key, value]) => typeof value !== "string" || !/^[1-9][0-9]{0,38}$/.test(value) ||
+          BigInt(value) >= 1n << (key === "min_first_chainwork_delta" ? 128n : 64n)) ||
         BigInt(limits.max_tip_age_seconds) > 30n || BigInt(limits.min_first_confirmations) > 0xffffffffn ||
         BigInt(limits.max_own_amount) > 2_100_000_000_000_000n || BigInt(limits.max_fee_sat) > 2_100_000_000_000_000n ||
         BigInt(source.inputPolicy.intended_min_depth) < BigInt(limits.min_root_depth) ||
@@ -9198,9 +9198,9 @@ export class BrowserSignetWallet {
     const limits = Object.freeze(structuredClone(policy));
     const {min_confirmations, min_chainwork_delta, max_observation_age_seconds} = limits;
     if (![min_confirmations, min_chainwork_delta, max_observation_age_seconds].every(
-      value => typeof value === "string" && /^(?:0|[1-9][0-9]{0,19})$/.test(value)) ||
+      value => typeof value === "string" && /^(?:0|[1-9][0-9]{0,38})$/.test(value)) ||
       BigInt(min_confirmations) < 1n || BigInt(min_confirmations) > 0xffffffffn ||
-      BigInt(min_chainwork_delta) > 0xffffffffffffffffn ||
+      BigInt(min_chainwork_delta) >= 1n << 128n ||
       BigInt(max_observation_age_seconds) < 1n || BigInt(max_observation_age_seconds) > 30n)
       throw Error("invalid Signet peer funding risk policy");
     const now = () => Math.floor(Date.now() / 1000);

@@ -33,9 +33,16 @@ test('wallet settlement real Native boundary rejects modeled spends without prom
 });
 test('wallet settlement rejects malformed or weaker explicit risk before querying the chains',async({page})=>{
  await installWalletSettlement(page);const r=await page.evaluate(async()=>{const h=window.settlementHarness,readers={bitcoin:{getVerifiedSnapshot(){throw Error('unexpected chain query');}},purity:{getVerifiedSnapshot(){throw Error('unexpected chain query');}}},out=[];
-  for(const change of [p=>p.extra=true,p=>p.first.min_confirmations='0',p=>p.second.min_chainwork_delta='01',p=>p.first.max_age='0',p=>p.first.max_recent_reorg_depth='4294967296',p=>p.max_clock_uncertainty='3',p=>p.max_first_amount='0',p=>p.max_second_amount='18446744073709551616']){const p=structuredClone(h.policy);change(p);out.push(await h.wallet.reviewSwapSettlement(h.trade,readers,p,'1').then(()=>false,e=>!/unexpected chain query/.test(String(e))));}
+  for(const change of [p=>p.extra=true,p=>p.first.min_confirmations='0',p=>p.second.min_chainwork_delta='01',p=>p.first.min_chainwork_delta=String(1n<<128n),p=>p.first.max_age='0',p=>p.first.max_recent_reorg_depth='4294967296',p=>p.max_clock_uncertainty='3',p=>p.max_first_amount='0',p=>p.max_second_amount='18446744073709551616']){const p=structuredClone(h.policy);change(p);out.push(await h.wallet.reviewSwapSettlement(h.trade,readers,p,'1').then(()=>false,e=>!/unexpected chain query/.test(String(e))));}
   out.push(await h.wallet.reviewSwapSettlement(h.trade,readers,h.policy,'2').then(()=>false,e=>!/unexpected chain query/.test(String(e))));return out;
- });expect(r).toEqual(Array(9).fill(true));
+ });expect(r).toEqual(Array(10).fill(true));
+});
+test('wallet settlement passes a work minimum of several mainnet blocks to the verifier unchanged',async({page})=>{
+ await installWalletSettlement(page);const work=String(3n<<78n);
+ const minimums=await page.evaluate(async work=>{const h=window.settlementHarness;h.policy.first.min_chainwork_delta=h.policy.second.min_chainwork_delta=work;
+  const {policy}=JSON.parse((await h.wallet.reviewSwapSettlement(h.trade,h.readers,h.policy,'1')).settlement_json);return [policy.first,policy.second].map(leg=>leg.min_chainwork_delta);
+ },work);
+ expect(minimums).toEqual([work,work]);
 });
 test('wallet settlement checks every returned contract history policy outcome deadline and public field',async({page})=>{
  await installWalletSettlement(page);const r=await page.evaluate(async()=>{const h=window.settlementHarness,before=await h.journal(),out=[];for(const bad of ['point','history','policy','outcome','flags','expiry','raw']){h.mode.bad=bad;out.push(await h.wallet.reviewSwapSettlement(h.trade,h.readers,h.policy,'1').then(()=>false,()=>true));}return {out,unchanged:JSON.stringify(before)===JSON.stringify(await h.journal()),resources:h.resources};});expect(r.out).toEqual(Array(7).fill(true));expect(r.unchanged).toBe(true);expect(r.resources.created).toBe(r.resources.freed);expect(r.resources.spends).toBe(r.resources.spendFree);

@@ -1,4 +1,5 @@
 use crate::network;
+use crate::risk::chainwork;
 use crate::{script_scan::BrowserSignetConfirmedSpend, signet_history::BrowserSignetHistoryReview};
 use purity_swap::{
     evaluate_settlement, SettlementChainEvidence, SettlementChainRisk, SettlementOutcome,
@@ -33,7 +34,7 @@ impl ChainPolicy {
     fn risk(&self) -> Option<SettlementChainRisk> {
         Some(SettlementChainRisk {
             min_confirmations: uint(&self.min_confirmations)?.try_into().ok()?,
-            min_chainwork_delta: uint(&self.min_chainwork_delta)?,
+            min_chainwork_delta: chainwork(&self.min_chainwork_delta)?,
             max_recent_reorg_depth: uint(&self.max_recent_reorg_depth)?.try_into().ok()?,
             max_age: uint(&self.max_age)?,
         })
@@ -114,7 +115,7 @@ fn review_inputs(
             || bound["accept_event_id"] != context["accept"]["event_id"]
             || number(&bound["amount_sat"])? > uint(amount_limit)?
             || u64::from(risk.min_confirmations) < number(&signed["min_confirmations"])?
-            || risk.min_chainwork_delta < number(&signed["min_chainwork_delta"])?
+            || risk.min_chainwork_delta < number(&signed["min_chainwork_delta"])?.into()
             || history["format"] != "purity-signet-history-review-v1"
             || history["declared_proofs_complete"] != true
             || history["observation_fault"] != false
@@ -489,6 +490,30 @@ mod tests {
             v["observed_at_utc"] = json!((NOW - 31).to_string());
         }
         assert!(checked(raw, &bad, &old).is_none());
+    }
+    #[test]
+    fn settlement_work_minimum_can_require_several_mainnet_blocks() {
+        let (mut raw, mut contracts, histories) = inputs();
+        let block = 1u128 << 78;
+        for contract in &mut contracts {
+            contract["spend_chainwork_delta"] = json!(format!("{block:064x}"));
+        }
+        for (minimum, accepted) in [
+            (block.to_string(), true),
+            ((block + 1).to_string(), false),
+            ((3 * block).to_string(), false),
+            (format!("0{block}"), false),
+            (format!("+{block}"), false),
+            ("340282366920938463463374607431768211456".into(), false),
+        ] {
+            raw["policy"]["first"]["min_chainwork_delta"] = json!(minimum);
+            let request: Request = serde_json::from_value(raw.clone()).unwrap();
+            assert_eq!(
+                review_inputs(&request, &contracts, &histories, NOW).is_some(),
+                accepted,
+                "{minimum}"
+            );
+        }
     }
     #[test]
     fn settlement_history_preserves_reorg_floor_and_rejects_faults_unanchored_and_mixed_branches() {

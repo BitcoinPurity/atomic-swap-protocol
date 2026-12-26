@@ -73,7 +73,7 @@ async function pair({afterEval,beforeBlock,driftAfterEval=false,missing=false,in
       result[name]={chain_profile:terms.chain_profile,tip_hash:snap.tip_hash,tip_height:snap.height,tip_chainwork:snap.segment_work,
         mtp:snap.mtp,observed_at_utc:snap.observed_at_utc,funding_txid:notice.payload.txid,funding_wtxid:input[name+'_funding_wtxid'],
         funding_vout:'0',funding_block:snap.tip_hash,funding_height:height,amount_sat:terms.amount,script_pubkey:scan.script_pubkey,
-        confirmations:'1',chainwork_delta:String(work===undefined?BigInt('0x'+snap.segment_work):work<2n**64n?work:2n**64n-1n),
+        confirmations:'1',chainwork_delta:String(work??BigInt('0x'+snap.segment_work)),
         refund_locktime:terms.refund_locktime,declared_fee_budget:'1000',notice_event_id:notice.event_id};
     }
     evaluated++;
@@ -148,13 +148,14 @@ for(const indexed of [false,true])test(`Signet dual reveal ${indexed?'uses bound
   }finally{p.close();}
 });
 
-test('a reveal review accepts the capped work of mainnet-sized blocks',async()=>{
-  // One recorded Bitcoin mainnet block already has more work than the reported u64 can hold.
+test('a reveal review binds the complete work of mainnet-sized blocks',async()=>{
   for(const work of [2n**64n-1n,2n**64n,547530165750508549308877n]){
     const p=await pair({work});
-    try{assert.equal((await p.assess()).first.chainwork_delta,String(2n**64n-1n));}finally{p.close();}
-    const wrong=await pair({work,afterEval:r=>({...r,first:{...r.first,chainwork_delta:String(2n**64n-2n)}})});
-    try{await assert.rejects(wrong.assess(),/binding/);}finally{wrong.close();}
+    try{assert.equal((await p.assess()).first.chainwork_delta,String(work));}finally{p.close();}
+    for(const reported of [work-1n,2n**64n-2n]){
+      const wrong=await pair({work,afterEval:r=>({...r,first:{...r.first,chainwork_delta:String(reported)}})});
+      try{await assert.rejects(wrong.assess(),/binding/);}finally{wrong.close();}
+    }
   }
 });
 

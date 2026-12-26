@@ -74,6 +74,8 @@ Separate mainnet from the test networks by chain profile and network context, ke
 
 Use one Electrum service per chain. The local gateway uses the official Bitcoin Purity service for Bitcoin Purity mainnet by default, and the person who runs it can replace that service. That person supplies the Bitcoin Core mainnet service; the repository presets none, and the mainnet routes stay closed until it is supplied. Authenticate headers from a fixed checkpoint by parent linkage, proof of work, the chain's difficulty rule, and median time past. Accept a transaction as confirmed only with a Merkle branch to an authenticated header. One service can still withhold blocks or transactions; apply tip freshness limits and document the remaining risk.
 
+Let each user set a local minimum of added chain work that spans many mainnet blocks, and apply it before second funding, before the first redemption, and in settlement reviews. This local minimum is the defense against a cheap branch from an old Bitcoin Purity block. The chain work field in the signed terms keeps its 64-bit format and cannot provide it.
+
 Preserve the existing input isolation rule: each funding input must descend from a coinbase mined after the Bitcoin Purity activation height on its own chain. Mainnet has no other replay protection between the two chains. State before funding that real funds are at risk and that the software has not been externally audited. See [TASK-019](../docs/tasks/TASK-019.md).
 
 ## Out of scope for v1

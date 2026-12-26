@@ -36,6 +36,7 @@ test('the mainnet page names mainnet, warns about real funds and shows only the 
  await expect(page.getByRole('note',{name:'Mainnet warning'})).toContainText('Mainnet uses real funds.');
  await expect(page.getByRole('note',{name:'Mainnet warning'})).toContainText('Start that server with --mainnet-electrum-bitcoin.');
  await expect(page.getByRole('note',{name:'Mainnet warning'})).toContainText('Purity uses the official service electrum.bitcoinpurity.org unless you set --mainnet-electrum-purity.');
+ await expect(page.getByRole('note',{name:'Mainnet warning'})).toContainText('set the minimum added chain work to several blocks');
  expect(await visible(page)).toEqual(['mainnet-notice','signet-observation-panel','signet-wallet-panel']);
  for(const chain of ['bitcoin','purity']){
   await expect(page.locator(`#signet-wallet-${chain}-start`)).toHaveValue('961637');

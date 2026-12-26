@@ -54,6 +54,8 @@ A row without a branch MUST be refused on mainnet. A branch MUST be refused on S
 
 One Electrum service per chain reports all facts. The local gateway has a default service for Bitcoin Purity only. That service gets no extra trust, and every check in this document applies to it. A service cannot invent a confirmation without mining on the pinned chain. It can withhold a transaction, a spend, or newer blocks. The wallet therefore keeps the tip freshness limits (the interface starts at a median time age of 21600 seconds on mainnet), treats a missing row as unknown rather than absent, and never releases a reservation on absence alone. The service also learns every queried script and txid with the client's address. Summaries keep `source_authenticated: false`, because authentication covers headers and inclusion and not completeness.
 
+A branch from an old Bitcoin Purity block with a first block dated now costs little more than one block, because the difficulty of the later blocks falls quickly. Confirmation counts do not reveal it. The local minimum of added chain work does when it exceeds the work of one block. The wallet MUST accept a local minimum of up to 2^128 - 1 for second funding, the first redemption and settlement reviews, and MUST compare it with the full work of the authenticated headers. It MUST NOT cap or truncate either value. The `min_chainwork_delta` in the signed terms stays a u64 string, which every mainnet block exceeds.
+
 ## Network separation
 
 - One verifier instance serves one network. The first use fixes the network, and a later change MUST be refused.

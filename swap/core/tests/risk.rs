@@ -85,6 +85,45 @@ fn reveal_budget_accounts_for_mtp_observation_rbf_and_freshness() {
     assert!(evaluate_reveal(&p, &a, &b, 100, 110).is_err());
 }
 
+#[test]
+fn local_work_minimum_can_require_several_mainnet_blocks() {
+    let block = 1u128 << 78;
+    let mut chain = risk();
+    chain.min_chainwork_delta = 3 * block;
+    let policy = RevealPolicy {
+        first: chain.clone(),
+        second: chain,
+        latest_reveal: 120,
+        max_clock_uncertainty: 2,
+    };
+    let mut first = evidence(1, 500);
+    let mut second = evidence(5, 300);
+    first.chainwork_delta = 3 * block;
+    second.chainwork_delta = 3 * block;
+    assert!(evaluate_reveal(&policy, &first, &second, 100, 101).is_ok());
+    second.chainwork_delta = block;
+    assert!(evaluate_reveal(&policy, &first, &second, 100, 101).is_err());
+
+    let chain = SettlementChainRisk {
+        min_confirmations: 7,
+        min_chainwork_delta: 3 * block,
+        max_recent_reorg_depth: 1,
+        max_age: 5,
+    };
+    let policy = SettlementPolicy {
+        first: chain.clone(),
+        second: chain,
+        max_clock_uncertainty: 2,
+    };
+    let mut first = settlement_evidence(1, false);
+    let mut second = settlement_evidence(5, false);
+    first.chainwork_delta[16..].copy_from_slice(&(3 * block).to_be_bytes());
+    second.chainwork_delta = first.chainwork_delta;
+    assert!(evaluate_settlement(&policy, &first, &second, 100, 101).is_ok());
+    second.chainwork_delta[16..].copy_from_slice(&block.to_be_bytes());
+    assert!(evaluate_settlement(&policy, &first, &second, 100, 101).is_err());
+}
+
 fn settlement_evidence(id: u8, refund: bool) -> SettlementChainEvidence {
     let mut chainwork_delta = [0u8; 32];
     chainwork_delta[31] = 100;

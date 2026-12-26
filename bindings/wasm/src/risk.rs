@@ -20,6 +20,11 @@ fn invalid() -> JsValue {
     JsValue::from_str("invalid or unsupported browser reveal risk")
 }
 
+/// Reads a canonical decimal amount of work. One mainnet block already exceeds u64.
+pub(super) fn chainwork(value: &str) -> Option<u128> {
+    value.parse().ok().filter(|n: &u128| n.to_string() == value)
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct LocalChainRisk {
@@ -41,7 +46,7 @@ impl LocalChainRisk {
             min_confirmations: integer(&self.min_confirmations)?
                 .try_into()
                 .map_err(|_| invalid())?,
-            min_chainwork_delta: integer(&self.min_chainwork_delta)?,
+            min_chainwork_delta: chainwork(&self.min_chainwork_delta).ok_or_else(invalid)?,
             mtp_advance: integer(&self.mtp_advance)?,
             mtp_lag: integer(&self.mtp_lag)?,
             confirmation_budget: integer(&self.confirmation_budget)?,
@@ -208,7 +213,7 @@ fn checked_chain_budget(
     leg: &ValidatedLeg,
     risk: &ChainRisk,
     fee: u64,
-) -> Result<u64, JsValue> {
+) -> Result<u128, JsValue> {
     if fee == 0
         || fee > leg.fee_cap
         || leg
@@ -217,15 +222,12 @@ fn checked_chain_budget(
             .is_none_or(|amount| amount < fee)
         || risk.require_mempool
         || risk.require_replacement
+        || work[..16].iter().any(|b| *b != 0)
     {
         return Err(invalid());
     }
-    // Policies compare against a u64 minimum, which any larger work also meets.
-    if work[..24].iter().any(|b| *b != 0) {
-        return Ok(u64::MAX);
-    }
-    Ok(u64::from_be_bytes(
-        work[24..].try_into().map_err(|_| invalid())?,
+    Ok(u128::from_be_bytes(
+        work[16..].try_into().map_err(|_| invalid())?,
     ))
 }
 
@@ -588,7 +590,10 @@ pub(super) fn historical_risk(
         let tip = number(&summary["tip_height"])?;
         let creation = number(&summary["funding_height"])?;
         let work = decode_hash(&summary["tip_chainwork"])?;
-        let delta = number(&summary["chainwork_delta"])?;
+        let delta = summary["chainwork_delta"]
+            .as_str()
+            .and_then(chainwork)
+            .ok_or_else(invalid)?;
         let mtp = number(&summary["mtp"])?;
         let outpoint = bitcoin::OutPoint::new(
             summary["funding_txid"]
@@ -622,8 +627,8 @@ pub(super) fn historical_risk(
             || number(&summary["confirmations"])? != tip - creation + 1
             || delta == 0
             || work == [0; 32]
-            || work[..24].iter().all(|b| *b == 0)
-                && delta > u64::from_be_bytes(work[24..].try_into().map_err(|_| invalid())?)
+            || work[..16].iter().all(|b| *b == 0)
+                && delta > u128::from_be_bytes(work[16..].try_into().map_err(|_| invalid())?)
             || risk.require_mempool
             || risk.require_replacement
             || summary["notice_event_id"]

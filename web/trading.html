@@ -69,6 +69,7 @@
       <p><strong>Mainnet uses real funds.</strong> No independent party has audited this wallet or protocol. A lost key, a missed refund deadline, or a chain reorganization can cause a permanent loss.</p>
       <p>Bitcoin Core and Bitcoin Purity addresses both start with bc1. Check the chain name next to each address before you send funds. This wallet cannot find or spend a payment that was sent on the wrong chain.</p>
       <p>This page reads both chains through the local web server. Start that server with <code>--mainnet-electrum-bitcoin</code>. Without this option, every chain read fails. Bitcoin Purity uses the official service electrum.bitcoinpurity.org unless you set <code>--mainnet-electrum-purity</code>.</p>
+      <p>In each risk policy, set the minimum added chain work to several blocks. One block adds about its difficulty times 4,294,967,296. Take the current difficulty of each chain from an independent explorer.</p>
       <p>Keep this page in the foreground during a swap. Keep the unlock key, the backup key, and the encrypted recovery file separately outside this browser.</p>
     </section>
     <p id="mainnet-demo-refused" role="alert" hidden>The live demo uses test coins and is unavailable on mainnet. Remove one of the two parameters from the page address.</p>

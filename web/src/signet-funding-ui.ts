@@ -16,6 +16,7 @@ import {mainnet} from "./public-network.js";
 import {PUBLIC_SIGNET_ELECTRUM, SignetTipMovedError} from "./signet-electrum.js";
 import type {WalletFundingRiskPolicy} from "./wallet-funding.js";
 import {signingUint} from "./wallet-signing.js";
+import {transportUint} from "./signet-order-transport.js";
 import {checkedPrivateRelayEndpoint} from "./private-relay.js";
 import {fundingConsent} from "./wallet-funding-transport-dialog.js";
 import {collapseDemoFields} from "./signet-demo-ui.js";
@@ -77,6 +78,7 @@ export function mountSignetFundingUI(host: Host) {
   locatorDetails.append(reconcileIsolation);
   const restoreInputs = button("restore-inputs", "Restore original freeze input proposal");
   const inputs = Object.fromEntries([...feeFields, ...riskFields].map(([key, title]) => [key, input(key, title)]));
+  inputs.min_first_chainwork_delta.maxLength = 39;
   const peerHeight = input("peer-height", "Participant: First leg confirmed to create height");
   const automaticHelp = node("p", host.demo ? "Review the amounts and fees. After you approve, the wallet signs and broadcasts the funding transaction." :
     "When the balance is insufficient, the wallet will ask you to approve a transaction to transfer it back. Confirmed and reviewed for funding approval. ", "automatic-help");
@@ -132,7 +134,7 @@ export function mountSignetFundingUI(host: Host) {
   let recoveryRunning = false, recoveryNeedsRead = true, lastSignatureFile: File | undefined;
   const clearSignatureFile = () => {signatureFile.value = ""; lastSignatureFile = undefined;};
   const interrupt = () => { epoch++; host.cancel(); };
-  const value = (key: string) => { const v = inputs[key].value; if (signingUint(v) === 0n) throw Error("positive funding limit required"); return v; };
+  const value = (key: string) => { const v = inputs[key].value; if (transportUint(v, key === "min_first_chainwork_delta" ? 128n : 64n) === 0n) throw Error("positive funding limit required"); return v; };
   const policy = (): WalletFundingRiskPolicy => Object.fromEntries(riskFields.map(([key]) => [key, value(key)])) as WalletFundingRiskPolicy;
   function clear(resetFields = false): void {
     clearSignatureFile(); recoveryNeedsRead = true; clearNoticeFile(); noticeRecoveryNeedsRead = true; noticeEvidence = null; noticePrivate = null; noticePaused = false;

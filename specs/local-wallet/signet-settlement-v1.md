@@ -21,7 +21,7 @@ Request_json is a strict local JSON, with maximum use of 1MiB budget for parse_l
 ChainPolicy={min_confirmations,min_chainwork_delta,max_recent_reorg_depth,max_age}
 ```
 
-Contact_json for original full contracting string. Bindings reuse original notice/frozen scheme, without creating a second settlement template. The actual must be made to be a marker or a taper under the same contract. All policy integers/UTC/value of the norm u64 decimal string. Confirm and reorganisation depth is further limited to u32. Ban Float. Now_utc must equal the request. utc_upper, lower not later than super. UTC is only used to observe the time limit, and the maturity of the refund is still rigorously verified by the original spending parent MTP.
+Contact_json for original full contracting string. Bindings reuse original notice/frozen scheme, without creating a second settlement template. The actual must be made to be a marker or a taper under the same contract. All policy integers/UTC/value of the norm u64 decimal string, except min_chainwork_delta, whose decimal string can reach 2^128 - 1. Confirm and reorganisation depth is further limited to u32. Ban Float. Now_utc must equal the request. utc_upper, lower not later than super. UTC is only used to observe the time limit, and the maturity of the refund is still rigorously verified by the original spending parent MTP.
 
 ## Prove it as history.
 
@@ -33,7 +33,7 @@ observation_fault = true or unanchored_send_count_zero MUST refused. Full statem
 
 ## Visible risk policy
 
-Min_conformations, min_chainwork_delta, max_recent_reorg_depth and max_age for each chain, with no default values for same chain confirmations. Recognition, time limits must be correct. Cumulative workload retained 256 bits of evidence, u64 policy floor zero extension comparison, prohibition of cut-off or saturation. The amount of both legs must not exceed the maximum amount of each.
+Min_conformations, min_chainwork_delta, max_recent_reorg_depth and max_age for each chain, with no default values for same chain confirmations. Recognition, time limits must be correct. Cumulative workload retained 256 bits of evidence, u128 policy floor zero extension comparison, prohibition of cut-off or saturation. The amount of both legs must not exceed the maximum amount of each.
 
 Min_confirrations and min_chainwork_delta MUST are not weaker than the lower limit of the signature of the original contract, max_clock_uncertancy may not exceed the permitted value of the original contract. UTC sector width should not exceed local max_clock_uncertancy. No observation after the super, no observation of UTC beyond the corresponding max_age. Adding, non-prescriptive or narrow-wide spills must be rejected.
 

@@ -26,6 +26,7 @@ Mainnet is enabled in the [specification status](../../specs/status.json). The m
 
 - Verify both checkpoint paths against the 117 recorded mainnet headers per chain, including the Bitcoin Core retarget at height 961632 and 101 ASERT blocks.
 - Reject broken linkage, changed targets, insufficient work, early and future timestamps, wrong activation blocks, wrong Merkle branches, wrong positions, 64-byte transactions and false inner Merkle nodes. Accept honest nodes that look like a transaction when the coinbase proves the tree depth.
+- Refuse second funding, the first redemption and a settlement review when one mainnet-sized block does not reach a local minimum of several blocks.
 - Follow the service between competing blocks of equal work, and report a chain with less work as a moved tip.
 - Read, retain and reopen a contract script history with hundreds of small payments from strangers. Evaluate the first redemption when these reads take longer than the signed clock uncertainty.
 - Refuse Signet orders, records and backups on mainnet, and the reverse.
@@ -56,7 +57,7 @@ The project owner runs these steps with real services and coins and records the 
 
 - A wallet can fund only with coins that descend from a post-activation coinbase, or that were combined with such a coin.
 - A service can withhold blocks and transactions.
-- A service can branch from an old Bitcoin Purity block with a first block dated now. The difficulty of the blocks after it then falls quickly, so such a branch costs little more than one block. The minimum added chain work in the risk policy is the defense.
+- A service can branch from an old Bitcoin Purity block with a first block dated now. The difficulty of the blocks after it then falls quickly, so such a branch costs little more than one block. The minimum added chain work in the local risk policy is the defense, and only when it requires several blocks. The user sets it for second funding, the first redemption and settlement reviews. One block adds about its difficulty times 4,294,967,296. Take the difficulty from an independent explorer. The chain work in the signed terms gives no protection on mainnet, because its largest value is 18,446,744,073,709,551,615 and every block exceeds it.
 - Anyone can pay small amounts to a contract script. The wallet reads them all, and one read can hold about 5,000 ordinary payments on mainnet, because the rows with their proofs are limited to 8,000,000 bytes. Some Electrum services stop at fewer rows. One read is limited to 18 seconds, and the first redemption repeats its reads within 30 seconds, so a slow service lowers this number. Each payment also enlarges the retained evidence, and the recovery file is limited to 32 MiB.
 - The mainnet page accepts a chain tip with a median time age of up to 21,600 seconds. In the 14 days before height 978768, the Bitcoin Purity tip was older than the Signet limit of 7,200 seconds for 15.2% of the time and never older than 21,600 seconds. A higher limit gives a service more time to hide new blocks. The user can change it.
 - Bitcoin Purity mainnet has far less proof of work than Bitcoin Core, so a given confirmation count protects less.

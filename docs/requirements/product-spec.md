@@ -54,6 +54,8 @@ The user selects mainnet explicitly; the page opens on Signet otherwise. A mainn
 
 Order forms on mainnet require the maker to choose confirmations, chain work and deadlines. The fixed demo is not available.
 
+Each user also sets a local minimum of added chain work before second funding, before the first redemption, and in settlement reviews. It can require the work of many mainnet blocks. The chain work in an order cannot, because one mainnet block already exceeds its largest value.
+
 The wallet uses one Electrum service per chain. The local gateway uses the official Bitcoin Purity service by default. The person who runs the gateway supplies the Bitcoin Core service and can replace the Bitcoin Purity service. The wallet verifies block headers from a fixed checkpoint and requires a Merkle proof for every confirmed transaction. A service can still withhold blocks or transactions.
 
 Bitcoin Core and Bitcoin Purity share their history up to height 961631 without replay protection. The wallet funds a swap only with coins that descend from a coinbase mined after Bitcoin Purity activation. A user whose coins lack such an ancestor first needs one qualifying coin to combine them with. See the [chain evidence specification](../../specs/local-wallet/mainnet-chain-evidence-v1.md).

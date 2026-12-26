@@ -117,7 +117,7 @@ fn signed_chain_risk(
     let number = |field| purity_wire::uint(&chain[field]).map_err(|_| "invalid signed risk number");
     Ok(ChainRisk {
         min_confirmations: u32::try_from(number("min_confirmations")?)?,
-        min_chainwork_delta: number("min_chainwork_delta")?,
+        min_chainwork_delta: number("min_chainwork_delta")?.into(),
         mtp_advance: number("mtp_advance_seconds")?,
         mtp_lag: number("mtp_lag_seconds")?,
         confirmation_budget: number("confirmation_budget_seconds")?,
@@ -159,7 +159,7 @@ fn chain_evidence(
         mtp: path.tip_observation().mtp,
         refund_locktime: locktime,
         confirmations: u32::try_from(inclusion.confirmations)?,
-        chainwork_delta: u64::from_be_bytes(work[24..].try_into()?),
+        chainwork_delta: u64::from_be_bytes(work[24..].try_into()?).into(),
         unspent: true,
         mempool,
         replacement_reliable: replacement,
@@ -842,7 +842,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .map(u32::try_from)
                         .transpose()?
                         .unwrap_or(1),
-                    min_chainwork_delta: request["min_chainwork_delta"].as_u64().unwrap_or(0),
+                    min_chainwork_delta: request["min_chainwork_delta"]
+                        .as_u64()
+                        .unwrap_or(0)
+                        .into(),
                     max_recent_reorg_depth: 0,
                     max_age: 30,
                 },
@@ -983,7 +986,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .map(u32::try_from)
                     .transpose()?
                     .unwrap_or(1),
-                min_chainwork_delta: request["min_chainwork_delta"].as_u64().unwrap_or(0),
+                min_chainwork_delta: request["min_chainwork_delta"].as_u64().unwrap_or(0).into(),
                 max_recent_reorg_depth: 0,
                 max_age: 30,
             };

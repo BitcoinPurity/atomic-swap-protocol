@@ -1633,9 +1633,7 @@ export class BrowserSignetReader {
             leg.notice_event_id !== noticeId || leg.funding_txid !== txid || leg.funding_vout !== "0" || leg.funding_wtxid !== wtxid ||
             leg.script_pubkey !== script || leg.amount_sat !== terms.amount || leg.refund_locktime !== terms.refund_locktime ||
             leg.declared_fee_budget !== review.policy[name + "_fee_budget"] || uint(leg.confirmations) !== tip - creation + 1n ||
-            // The verifier reports the added work as a u64 and caps a larger value.
-            uint(leg.chainwork_delta) !== [BigInt("0x" + reader.getVerifiedWorkFrom(selected, String(creation))), 0xffffffffffffffffn]
-              .reduce((a, b) => a < b ? a : b))
+            leg.chainwork_delta !== BigInt("0x" + reader.getVerifiedWorkFrom(selected, String(creation))).toString())
           throw Error("Signet reveal leg binding mismatch");
         result[name] = Object.freeze(leg);
       }

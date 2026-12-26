@@ -17,7 +17,7 @@ txid is 32 byte lowercase hex. Unknown field, repeatoutpoint, floating point num
 The location file is only a query tip, MUST NOT as evidence of positive isolation, ownership, confirmation or unexpenseed.
 
 Fee, local fee cap, CPFP reserve, input confirmation/ root depth and total `WalletFundingRiskPolicy`
-Field MUST Visible fillout, no silent default security threshold. Amount/limit to norm u64 positive integer string.
+Field MUST Visible fillout, no silent default security threshold. Amount/limit to norm u64 positive integer string. The minimum new chain work can reach 2^128 - 1.
 The fee shall not exceed the local ceiling, which may not exceed the current policy ceiling.
 The final legality is still verified by the original Native and wallet, and the form is not a new financial authority.
 

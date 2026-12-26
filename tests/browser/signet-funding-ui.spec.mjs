@@ -27,6 +27,19 @@ test('Signet funding locator parser rejects ambiguous inputs unknown fields dupl
  expect(result.rejected).toEqual(Array(7).fill(true));
 });
 
+test('Signet funding UI requires the local work minimum of several mainnet blocks for the second leg',async({page})=>{
+ const s=await mount(page,{party:'taker'});await fill(page,s);
+ await field(page,'min_first_chainwork_delta').fill(String(3n<<78n));
+ const work=blocks=>page.evaluate(value=>{window.fundingHarness.mode.work=value;},(BigInt(blocks)<<78n).toString(16).padStart(64,'0'));
+ await work(1);await field(page,'prepare').click();
+ await expect(field(page,'status')).toContainText('Funding preparation did not complete.');
+ expect(await page.evaluate(()=>window.fundingHarness.lastError)).toContain('insufficient Signet peer first funding risk evidence');
+ await work(3);await field(page,'prepare').click();
+ await expect(page.getByRole('dialog',{name:'Freezing Signet Funding',exact:true})).toBeVisible();
+ await decide(page,'Freezing Signet Funding');
+ await expect(page.getByRole('dialog',{name:'Sign Signet Funding',exact:true})).toContainText(String(3n<<78n));
+});
+
 for(const side of ['BUY','SELL'])for(const initiator of ['maker','taker'])for(const party of ['maker','taker'])test(`Signet funding UI ${side}/${initiator}/${party} freezes signs independently discloses and broadcasts original with native ownership`,async({page})=>{
  test.setTimeout(90000);
  const s=await mount(page,{side,initiator,party});await fill(page,s);await field(page,'prepare').click();await decide(page,'Freezing Signet Funding');await decide(page,'Sign Signet Funding');await expect(field(page,'overview')).toContainText('Signed');await expect(field(page,'prepare')).toBeDisabled();
