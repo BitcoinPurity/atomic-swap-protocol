@@ -36,8 +36,6 @@ for path in files:
             errors.append(f'{path.relative_to(ROOT)}: missing link {target}')
 
 status = json.loads((ROOT / 'specs/status.json').read_text())
-if status['mainnet_enabled']:
-    errors.append('Mainnet remains disabled')
 if status['frozen'] and not status.get('freeze_baseline_commit'):
     errors.append('Freeze requires a recorded review baseline')
 requirements = (ROOT / 'input/requirements.md').read_text()

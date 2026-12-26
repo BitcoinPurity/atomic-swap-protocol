@@ -1,6 +1,6 @@
 # Independent adoption and subsequent binding of my original TAKE v1
 
-REQ-006 / REQ-009 / TASK-010. Only my original prepared TAKE signature is accepted. Wire, old v1 validator, Native/WASM interface maintained with original duration. Mainnet is disabled, and the public funds acceptance is delayed.
+REQ-006 / REQ-009 / TASK-010. Only my original prepared TAKE signature is accepted. Wire, old v1 validator, Native/WASM interface maintained with original duration. The public funds acceptance is delayed.
 
 ## Verification and Candidates
 

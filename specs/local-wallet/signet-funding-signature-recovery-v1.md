@@ -1,6 +1,6 @@
 # Independent evidence of original Signet-funded signature accepted v1
 
-REQ-006 / REQ-009 / TASK-010. [Intent before signing](signet-funding-signing-intent-v1.md) Follow-up. This item deals only with the true reservation of prepared financial intent. No old WAL source, dedicated file interface, full funded restoration/A10 – A12 still pending. Open funds acceptance and inspection deferred, mainnet banned.
+REQ-006 / REQ-009 / TASK-010. [Intent before signing](signet-funding-signing-intent-v1.md) Follow-up. This item deals only with the true reservation of prepared financial intent. No old WAL source, dedicated file interface, full funded restoration/A10 – A12 still pending. Open funds acceptance and inspection deferred.
 
 ## Original and Native Certificate
 

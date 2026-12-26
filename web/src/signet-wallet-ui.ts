@@ -7,6 +7,7 @@ import {mountSignetCancelUI} from "./signet-cancel-ui.js";
 import {mountSignetTerminalUI} from "./signet-terminal-ui.js";
 import {parseSignetDemo, signetDemoOffer as demoOffer} from "./signet-demo-state.js";
 import {arrangeDemoPanel, mountSignetDemo} from "./signet-demo-ui.js";
+import {publicNetwork} from "./public-network.js";
 import {PUBLIC_SIGNET_ELECTRUM, readElectrumWalletOutputs} from "./signet-electrum.js";
 import {
   BrowserSignetWallet, redeemPreflightDeadline, maxSignetRecoveryFileBytes, type SignetRefundApproval, type RefundPreflightApproval, type RefundBroadcastApproval,
@@ -20,7 +21,7 @@ import {
   type SignetParticipantRedeemBroadcast, type SignetParticipantRedeemReconciliation,
 } from "./signet-wallet-vault.js";
 import {observeSignetWallet, type SignetWalletVerifier} from "./signet-wallet.js";
-import type {SignetReaderSession} from "./signet-observation-ui.js";
+import {staleTipHint, type SignetReaderSession} from "./signet-observation-ui.js";
 import {fundingConsent} from "./wallet-funding-transport-dialog.js";
 
 const chains = ["bitcoin", "purity"] as const;
@@ -452,6 +453,7 @@ export function mountSignetWalletUI(
         const reason = error instanceof Error ? error.message : kind === "redeem" && demo && typeof error === "string" ? error : "";
         output.textContent = reason && (kind === "scan" || kind === "funding" || kind === "redeem" && demo)
           ? (kind === "scan" ? "Scan not completed. " : failure + " Reason:") + reason : failure;
+        if (!demo) output.textContent += staleTipHint(error);
       }
     } finally {
       active = undefined;
@@ -543,7 +545,7 @@ export function mountSignetWalletUI(
         const url = URL.createObjectURL(new Blob([JSON.stringify(packet)], {type: "application/json"}));
         const link = document.createElement("a");
         link.href = url;
-        link.download = (recovery ? "purity-signet-recovery-" : "purity-signet-wallet-") + packet.id + ".json";
+        link.download = `purity-${publicNetwork}-${recovery ? "recovery" : "wallet"}-` + packet.id + ".json";
         try { link.click(); }
         finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
         status.textContent = `Browser requested to download ${label}. Confirm that the file was saved. `;

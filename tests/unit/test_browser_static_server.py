@@ -6,6 +6,9 @@ import io
 import json
 import os
 from pathlib import Path
+import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -53,6 +56,19 @@ class BrowserStaticTransport(unittest.TestCase):
             self.assertEqual(client.getresponse().read(), self.data)
             self.assertIs(client.sock, sock)
 
+    def test_response_body_does_not_wait_for_a_delayed_acknowledgement(self):
+        served, send_head = [], SERVER.BrowserStaticHandler.send_head
+
+        def record(handler):
+            served.append(handler.connection.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY))
+            return send_head(handler)
+
+        with patch.object(SERVER.BrowserStaticHandler, 'send_head', record), \
+                closing(http.client.HTTPConnection(*self.address, timeout=10)) as client:
+            client.request('GET', '/module.js')
+            self.assertEqual(client.getresponse().read(), self.data)
+        self.assertTrue(served and served[0])
+
     def test_static_reload_returns_current_module_even_with_cached_timestamp(self):
         with closing(http.client.HTTPConnection(*self.address, timeout=10)) as client:
             client.request('GET', '/module.js')
@@ -90,7 +106,7 @@ class BrowserStaticTransport(unittest.TestCase):
 
 class ElectrumWalletOutputs(unittest.TestCase):
     def setUp(self):
-        pools = {chain: SERVER.LifoQueue(maxsize=2) for chain in SERVER.SIGNET_ELECTRUM}
+        pools = {('signet', chain): SERVER.LifoQueue(maxsize=2) for chain in SERVER.SIGNET_ELECTRUM}
         self.enterContext(patch.object(SERVER, 'ELECTRUM_IDLE', pools))
         def close_idle():
             for pool in pools.values():
@@ -136,7 +152,7 @@ class ElectrumWalletOutputs(unittest.TestCase):
         opened, closed = [], []
 
         @contextmanager
-        def connect(identity, deadline):
+        def connect(identity, deadline, network):
             serial = len(opened)
             opened.append(identity)
             try:
@@ -412,6 +428,21 @@ class ElectrumWalletOutputs(unittest.TestCase):
         self.assertFalse(result['mempool'])
         self.assertEqual([call.args[0] for call in stream.settimeout.call_args_list], [5, 5, 5, 12, 5, 5])
 
+    def test_batches_may_take_the_rest_of_the_read_deadline(self):
+        tip, txid = {'height': 332000, 'hex': '11' * 80}, '22' * 32
+        history = [{'tx_hash': txid, 'height': 332000}]
+        replies = b''.join(json.dumps(reply).encode() + b'\n' for reply in [
+            {'id': 1, 'result': ['fixture', '1.4']}, {'id': 2, 'result': '55' * 80}, {'id': 3, 'result': tip}, {'id': 4, 'result': history},
+            [{'id': 5, 'result': '01' * 80}], {'id': 6, 'result': tip}])
+        with (patch.object(SERVER, 'SIGNET_ELECTRUM', {'purity': ('fixture', 60002, SERVER.header_id('55' * 80))}),
+              patch.object(SERVER, 'monotonic', return_value=0), patch.object(SERVER.socket, 'create_connection'),
+              patch.object(SERVER.ssl, 'create_default_context') as tls):
+            stream = tls.return_value.wrap_socket.return_value.__enter__.return_value
+            stream.makefile.return_value.__enter__.return_value = io.BytesIO(replies)
+            result = SERVER.signet_electrum_history('purity', '33' * 32, 332000)
+        self.assertEqual([row['txid'] for row in result['transactions']], [txid])
+        self.assertEqual([call.args[0] for call in stream.settimeout.call_args_list], [5, 5, 5, 12, 18, 5])
+
     def test_dusted_script_lists_stay_readable_and_overflow_is_reported_as_too_large(self):
         tip = {'height': 332000, 'hex': '11' * 80}
         dust = [{'tx_hash': f'{index:064x}', 'tx_pos': 0, 'height': 331999, 'value': 330} for index in range(1, 301)]
@@ -420,8 +451,13 @@ class ElectrumWalletOutputs(unittest.TestCase):
             self.assertEqual(len(SERVER.signet_electrum_outputs('bitcoin', '33' * 32)['outputs']), 300)
         history = [{'tx_hash': row['tx_hash'], 'height': 331999} for row in dust]
         with patch.object(SERVER, 'signet_electrum_call') as connection:
-            connection.return_value.__enter__.return_value.side_effect = [tip, history, '44' * 22, '55' * 80, *['44' * 22] * 299, tip]
-            self.assertEqual(len(SERVER.signet_electrum_history('purity', '77' * 32, 331999)['transactions']), 300)
+            request = connection.return_value.__enter__.return_value
+            request.side_effect = [tip, history, *[['44' * 22] * 32] * 9, ['44' * 22] * 12, ['55' * 80], tip]
+            transactions = SERVER.signet_electrum_history('purity', '77' * 32, 331999)['transactions']
+        self.assertEqual([row['txid'] for row in transactions], [row['tx_hash'] for row in dust])
+        self.assertEqual({row['block_hash'] for row in transactions}, {SERVER.header_id('55' * 80)})
+        self.assertEqual(request.call_count, 14)
+        self.assertTrue(all(call.kwargs == {'batch': True} and len(call.args[1]) <= 32 for call in request.call_args_list[2:-1]))
         flood = [{'tx_hash': f'{index:064x}', 'tx_pos': 0, 'height': 331999, 'value': 330}
                  for index in range(1, SERVER.MAX_SCRIPT_LIST_ROWS + 2)]
         for read, rows in [(lambda: SERVER.signet_electrum_outputs('bitcoin', '33' * 32), flood),
@@ -431,6 +467,40 @@ class ElectrumWalletOutputs(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'too large'):
                     read()
 
+    def test_script_history_stops_reading_at_the_transaction_byte_budget(self):
+        tip = {'height': 332000, 'hex': '11' * 80}
+        history = [{'tx_hash': f'{index:064x}', 'height': 332000} for index in range(1, 97)]
+        with patch.object(SERVER, 'signet_electrum_call') as connection:
+            request = connection.return_value.__enter__.return_value
+            request.side_effect = [tip, history, ['44' * 62_500] * 32, ['44' * 62_500] * 32]
+            with self.assertRaisesRegex(ValueError, 'byte budget'):
+                SERVER.signet_electrum_history('purity', '77' * 32, 331999)
+        self.assertEqual(request.call_count, 4)
+
+    def test_script_history_reads_smaller_batches_from_a_service_that_limits_replies(self):
+        tip = {'height': 332000, 'hex': '11' * 80}
+        history = [{'tx_hash': f'{index:064x}', 'height': 332000} for index in range(1, 41)]
+        sizes = []
+        def call(method, params, *, batch=False):
+            if method != 'blockchain.transaction.get':
+                return tip if method == 'blockchain.headers.subscribe' else history
+            sizes.append(len(params))
+            if len(params) > 10 or [f'{7:064x}'] in params and refused:
+                raise ValueError('invalid Electrum batch reply')
+            return [txid[-2:] * 10 for [txid] in params]
+        for refused in (False, True):
+            with self.subTest(refused=refused), patch.object(SERVER, 'signet_electrum_call') as connection:
+                connection.return_value.__enter__.return_value = call
+                sizes.clear()
+                if refused:
+                    with self.assertRaisesRegex(ValueError, 'invalid Electrum batch reply'):
+                        SERVER.signet_electrum_history('purity', '77' * 32, 331999)
+                    self.assertEqual(sizes, [32, 16, 8, 4, 4, 2, 2, 1])
+                else:
+                    rows = SERVER.signet_electrum_history('purity', '77' * 32, 331999)['transactions']
+                    self.assertEqual([row['tx_hex'] for row in rows], [row['tx_hash'][-2:] * 10 for row in history])
+                    self.assertEqual(sizes, [32, 16, 8, 8, 16, 8, 8, 8])
+
     def test_contract_mempool_fetches_only_unconfirmed_raw_from_selected_services_script_index(self):
         tip = {'height': 332000, 'hex': '11' * 80}
         ids = ['22' * 32, '33' * 32]
@@ -438,14 +508,15 @@ class ElectrumWalletOutputs(unittest.TestCase):
             request = connection.return_value.__enter__.return_value
             request.side_effect = [tip, [dict(tx_hash='66' * 32, height=331999),
                                          *(dict(tx_hash=txid, height=-i) for i, txid in enumerate(ids))],
-                                   '44' * 22, '55' * 22, tip]
+                                   ['44' * 22, '55' * 22], tip]
             result = SERVER.signet_electrum_history('bitcoin', '77' * 32)
         self.assertEqual(result['transactions'], [dict(txid=txid, tx_hex=raw * 22)
                                                   for txid, raw in zip(ids, ['44', '55'], strict=True)])
         self.assertEqual([call.args[0] for call in request.call_args_list], [
             'blockchain.headers.subscribe', 'blockchain.scripthash.get_history', 'blockchain.transaction.get',
-            'blockchain.transaction.get', 'blockchain.headers.subscribe',
+            'blockchain.headers.subscribe',
         ])
+        self.assertEqual(request.call_args_list[2].args[1], [[txid] for txid in ids])
 
     def test_script_history_requests_only_confirmed_transactions_in_range(self):
         tip = {'height': 332000, 'hex': '11' * 80}
@@ -453,7 +524,7 @@ class ElectrumWalletOutputs(unittest.TestCase):
                    {'tx_hash': '66' * 32, 'height': 331998}]
         with patch.object(SERVER, 'signet_electrum_call') as connection:
             request = connection.return_value.__enter__.return_value
-            request.side_effect = [tip, history, '44' * 22, '55' * 80, tip]
+            request.side_effect = [tip, history, ['44' * 22], ['55' * 80], tip]
             result = SERVER.signet_electrum_history('purity', '77' * 32, 331999)
         self.assertEqual(result['transactions'], [{'txid': '22' * 32, 'height': 331999, 'tx_hex': '44' * 22,
                                                   'block_hash': SERVER.header_id('55' * 80)}])
@@ -630,3 +701,169 @@ class ElectrumWalletOutputs(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join()
+
+
+class MainnetElectrumDefaults(unittest.TestCase):
+    def test_only_purity_has_a_default_mainnet_service(self):
+        self.assertEqual(SERVER.MAINNET_ELECTRUM, {
+            'purity': ('electrum.bitcoinpurity.org', 50002, SERVER.MAINNET_ACTIVATION['purity'])})
+
+
+class MainnetElectrum(unittest.TestCase):
+    HEIGHT = 981272
+    RAW = '02' * 40
+    TXID = 'ab' * 32
+
+    def setUp(self):
+        self.tip = {'height': self.HEIGHT, 'hex': '11' * 80}
+        self.tip_hash = SERVER.header_id(self.tip['hex'])
+        services = {chain: ('fixture.example', 50002, activation) for chain, activation in SERVER.MAINNET_ACTIVATION.items()}
+        self.enterContext(patch.dict(SERVER.MAINNET_ELECTRUM, services))
+        self.enterContext(patch.dict(SERVER.ELECTRUM_IDLE, {key: SERVER.LifoQueue(maxsize=2) for key in SERVER.ELECTRUM_IDLE}))
+
+    def read(self, operation, replies, *args, **kwargs):
+        """Runs one operation against fixed replies and returns the result with the requests."""
+        requests = []
+        def call(method, params, *, batch=False):
+            requests.append((method, params))
+            return self.tip if method == 'blockchain.headers.subscribe' else replies[method]
+        with patch.object(SERVER, 'signet_electrum_call') as connection:
+            connection.return_value.__enter__.return_value = call
+            result = operation(*args, network='mainnet', **kwargs)
+            connection.assert_called_once_with(args[0], 'mainnet')
+        return result, requests
+
+    def test_connection_checks_the_mainnet_activation_block_with_a_fixed_protocol(self):
+        header = '55' * 80
+        for activation, valid in ((SERVER.header_id(header), True), (SERVER.MAINNET_ACTIVATION['purity'], False)):
+            stream = MagicMock()
+            stream.makefile.return_value.__enter__.return_value = io.BytesIO(b''.join(
+                json.dumps({'id': index, 'result': value}).encode() + b'\n'
+                for index, value in enumerate((['fixture', '1.4'], header, self.tip), 1)))
+            with (self.subTest(valid=valid), patch.dict(SERVER.MAINNET_ELECTRUM, {'purity': ('fixture.example', 50002, activation)}),
+                  patch.object(SERVER.socket, 'create_connection'), patch.object(SERVER.ssl, 'create_default_context') as tls):
+                tls.return_value.wrap_socket.return_value.__enter__.return_value = stream
+                if valid:
+                    self.assertEqual(SERVER.signet_electrum_tip('purity', network='mainnet'), self.HEIGHT)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'unexpected Electrum chain'):
+                        SERVER.signet_electrum_tip('purity', network='mainnet')
+                sent = [json.loads(call.args[0]) for call in stream.sendall.call_args_list]
+                self.assertEqual(sent[0]['params'][1], ['1.4', '1.4.5'])
+                self.assertEqual(sent[1]['params'], [961637])
+
+    def test_header_page_returns_consecutive_raw_headers_with_the_current_tip(self):
+        page = {'blockchain.block.headers': {'count': 3, 'hex': '22' * 240, 'max': 2016}}
+        value, requests = self.read(SERVER.mainnet_electrum_header_page, page, 'bitcoin', 961637, 2016)
+        self.assertEqual(value, dict(chain='bitcoin', activation_block_hash=SERVER.MAINNET_ACTIVATION['bitcoin'],
+                                     tip_height=self.HEIGHT, tip_hash=self.tip_hash, start=961637, headers_hex='22' * 240))
+        self.assertEqual(requests[1], ('blockchain.block.headers', [961637, 2016]))
+        for bad in (None, {'count': 0, 'hex': ''}, {'count': 2, 'hex': '22' * 240}, {'count': 4, 'hex': '22' * 320}, {'count': True, 'hex': '22' * 80}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.read(SERVER.mainnet_electrum_header_page, {'blockchain.block.headers': bad}, 'bitcoin', 961637, 3)
+        with self.assertRaises(ValueError):
+            self.read(SERVER.mainnet_electrum_header_page, page, 'bitcoin', self.HEIGHT + 1, 1)
+
+    def test_every_confirmed_row_carries_its_merkle_branch(self):
+        branch, height, header = ['cd' * 32, 'ef' * 32], 961800, '33' * 80
+        inclusion = {'block_height': height, 'pos': 3, 'merkle': branch}
+        replies = {'blockchain.transaction.get_merkle': inclusion, 'blockchain.transaction.get': self.RAW,
+                   'blockchain.block.header': header, 'blockchain.transaction.id_from_pos': {'tx_hash': self.TXID, 'merkle': branch},
+                   'blockchain.scripthash.get_history': [{'tx_hash': self.TXID, 'height': height}],
+                   'blockchain.scripthash.listunspent': [{'tx_hash': self.TXID, 'tx_pos': 0, 'height': height, 'value': 1}]}
+        merkle = {'position': 3, 'branch': branch}
+        transaction, _ = self.read(SERVER.signet_electrum_transaction, replies, 'bitcoin', height, self.TXID)
+        self.assertEqual((transaction['merkle'], transaction['block_hash']), (merkle, SERVER.header_id(header)))
+        coinbase, requests = self.read(SERVER.signet_electrum_transaction, replies, 'purity', height)
+        self.assertEqual((coinbase['txid'], coinbase['merkle']), (self.TXID, {'position': 0, 'branch': branch}))
+        self.assertIn(('blockchain.transaction.id_from_pos', [height, 0, True]), requests)
+        for output in (None, 0):
+            position, _ = self.read(SERVER.signet_electrum_position, replies, 'bitcoin', self.TXID, '99' * 32, output)
+            self.assertEqual((position['height'], position['merkle']), (height, merkle))
+        history, requests = self.read(SERVER.signet_electrum_history, {**replies, 'blockchain.transaction.get_merkle': [inclusion],
+                                      'blockchain.transaction.get': [self.RAW], 'blockchain.block.header': [header]},
+                                      'purity', '99' * 32, 961637)
+        self.assertEqual(history['transactions'][0]['merkle'], merkle)
+        self.assertIn(('blockchain.transaction.get_merkle', [[self.TXID, height]]), requests)
+        for bad in ({**inclusion, 'merkle': None}, {**inclusion, 'merkle': ['cd']}, {**inclusion, 'merkle': branch * 17},
+                    {**inclusion, 'block_height': height + 1}, {**inclusion, 'pos': -1}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.read(SERVER.signet_electrum_transaction, {**replies, 'blockchain.transaction.get_merkle': bad}, 'bitcoin', height, self.TXID)
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.read(SERVER.signet_electrum_position, {**replies, 'blockchain.transaction.get_merkle': bad}, 'bitcoin', self.TXID, '99' * 32)
+        unconfirmed = {**replies, 'blockchain.scripthash.get_history': [{'tx_hash': self.TXID, 'height': 0}]}
+        position, _ = self.read(SERVER.signet_electrum_position, unconfirmed, 'bitcoin', self.TXID, '99' * 32)
+        self.assertNotIn('merkle', position)
+        self.assertTrue(position['mempool'])
+
+    def test_a_branch_that_resembles_a_transaction_comes_with_the_first_transaction(self):
+        # Senders can choose transaction IDs whose tree node looks like a transaction with one input and one output.
+        height, header, first = 961800, '33' * 80, 'ee' * 32
+        for script in range(5):
+            node = bytearray(64)
+            node[4], node[41], node[46 + script], node[55 + script] = 1, script, 1, 4 - script
+            txid, sibling = (bytes(half)[::-1].hex() for half in (node[:32], node[32:]))
+            for position, own, other in ((2, txid, sibling), (3, sibling, txid)):
+                inclusion = {'block_height': height, 'pos': position, 'merkle': [other, 'cd' * 32]}
+                def call(method, params, *, batch=False):
+                    replies = {'blockchain.headers.subscribe': self.tip, 'blockchain.block.header': header,
+                               'blockchain.transaction.get_merkle': inclusion,
+                               'blockchain.scripthash.get_history': [{'tx_hash': own, 'height': height}],
+                               'blockchain.transaction.id_from_pos': {'tx_hash': first, 'merkle': ['ab' * 32, 'ef' * 32]}}
+                    if method == 'blockchain.transaction.get':
+                        replies[method] = '01' * 40 if params == [first] else self.RAW
+                    return [call(method, row) for row in params] if batch else replies[method]
+                expected = {'position': position, 'branch': [other, 'cd' * 32],
+                            'coinbase': {'tx_hex': '01' * 40, 'branch': ['ab' * 32, 'ef' * 32]}}
+                with (self.subTest(script=script, position=position), patch.object(SERVER, 'signet_electrum_call') as connection):
+                    connection.return_value.__enter__.return_value = call
+                    history = SERVER.signet_electrum_history('purity', '99' * 32, 961637, network='mainnet')
+                    self.assertEqual(history['transactions'][0]['merkle'], expected)
+                    self.assertEqual(SERVER.signet_electrum_transaction('purity', height, own, network='mainnet')['merkle'], expected)
+                    self.assertEqual(SERVER.signet_electrum_position('purity', own, '99' * 32, network='mainnet')['merkle'], expected)
+
+    def test_routes_open_only_with_mainnet_services_and_refuse_unproven_reads(self):
+        page = {'chain': 'bitcoin', 'start': 961637, 'count': 2016}
+        with tempfile.TemporaryDirectory() as directory:
+            for services, cases in (
+                (None, [('mainnet/header-page', page, 404), ('signet/header-page', page, 404)]),
+                ({'bitcoin': ('a.example', 1), 'purity': ('b.example', 2)}, [
+                    ('mainnet/header-page', page, 200), ('signet/header-page', page, 404),
+                    ('mainnet/header-page', {**page, 'start': 961636}, 400), ('mainnet/header-page', {**page, 'count': 2017}, 400),
+                    ('mainnet/header-page', {**page, 'network': 'signet'}, 400),
+                    ('mainnet/transaction', {'chain': 'bitcoin', 'txid': self.TXID, 'height': 961700, 'ancestor_lookback': True}, 400),
+                    *((f'mainnet/{name}', {'chain': 'purity'}, 404) for name in sorted(SERVER.SIGNET_ONLY_READS)),
+                    ('regtest/header-page', page, 404), ('mainnet/../signet/fee', {'chain': 'bitcoin'}, 404)]),
+                ({'bitcoin': ('c.example', 3)}, [('mainnet/header-page', page, 200)]),
+            ):
+                expected = SERVER.MAINNET_ELECTRUM | {
+                    chain: (*service, SERVER.MAINNET_ACTIVATION[chain]) for chain, service in (services or {}).items()}
+                server = SERVER.create_server(Path(directory), 0, True, services)
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    with patch.object(SERVER, 'mainnet_electrum_header_page', return_value={'headers_hex': ''}) as read:
+                        for path, body, status in cases:
+                            with self.subTest(path=path, body=body), closing(http.client.HTTPConnection(*server.server_address, timeout=10)) as client:
+                                host = f'127.0.0.1:{server.server_port}'
+                                client.request('POST', '/electrum/' + path, json.dumps(body),
+                                               {'Content-Type': 'application/json', 'Origin': f'http://{host}'})
+                                self.assertEqual(client.getresponse().status, status)
+                        if services:
+                            read.assert_called_once_with(**page, network='mainnet')
+                        self.assertEqual(SERVER.MAINNET_ELECTRUM, expected)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join()
+
+    def test_command_line_needs_a_bitcoin_service_and_tls(self):
+        script = Path(SERVER.__file__)
+        for arguments, message in (
+            (['--mainnet-electrum-purity', 'ssl://b.example:50002'], b'mainnet requires --mainnet-electrum-bitcoin'),
+            (['--mainnet-electrum-bitcoin', 'tcp://a.example:50001'], b'expected ssl://host:port'),
+        ):
+            with self.subTest(arguments=arguments):
+                run = subprocess.run([sys.executable, script, '0', *arguments], capture_output=True, timeout=20)
+                self.assertEqual(run.returncode, 2)
+                self.assertIn(message, run.stderr)

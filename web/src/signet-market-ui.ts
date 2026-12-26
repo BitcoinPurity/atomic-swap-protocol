@@ -11,7 +11,7 @@ import {transportRelays, type SignetOrderInbox, type SignetOrderInboxMessage, ty
 import type {AnySignetMakerOrder, BrowserSignetWallet, SignetMakerOrderApproval, SignetNegotiationSummary, SignetOrderSignatureRecoveryApproval} from "./signet-wallet-vault.js";
 import type {SignetNegotiationApproval, SignetOrderActionApproval, SignetMakerLedger} from "./signet-order-journal.js";
 import type {SignetWalletVerifier} from "./signet-wallet.js";
-import type {SignetReaderSession} from "./signet-observation-ui.js";
+import {staleTipHint, type SignetReaderSession} from "./signet-observation-ui.js";
 import {fundingConsent} from "./wallet-funding-transport-dialog.js";
 import {nameSignetHistory, nameSignetStatus} from "./signet-panel-accessibility.js";
 import {demoFirstFundingSeconds, demoTakeLifetimeSeconds, matchesSignetDemoOrder, signetDemoOffer, type SignetDemo} from "./signet-demo-state.js";
@@ -1022,7 +1022,7 @@ export function mountSignetMarketUI(host: Host) {
       }
       const reason = typeof error === "string" ? error :
         error.cause instanceof Error ? error.message + " (" + error.cause.message + ")" : error.message;
-      status.textContent = "Signet observation registration is not complete. Read the persistent record and check it. Reason:" + reason;
+      status.textContent = "Signet observation registration is not complete. Read the persistent record and check it. Reason:" + reason + staleTipHint(error);
       return;
     }
     check();

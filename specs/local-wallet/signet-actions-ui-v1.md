@@ -34,4 +34,4 @@ and [Market interface](signet-market-ui-v1.md), only add static interfaces to th
 
 This entry does not change the format of wre, password code, chain file, database or old original. Final inventory/receipts,
 Prepared manual recovery, independent READY/Financial interface, open chain funds, A10 – A12 and external audit still pending.
-Phase8 – 9 Not completed, mainnet disabled.
+Phase8 – 9 Not completed.

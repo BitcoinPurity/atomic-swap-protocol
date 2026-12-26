@@ -1,8 +1,16 @@
-use super::{Error, SignetHeaderPath, PURITY_FORK};
+use super::{Error, InclusionProof, SignetHeaderPath};
 use bitcoin::{Amount, BlockHash, OutPoint, Transaction, TxOut, Txid};
 
 const MAX_SIGNET_ANCESTRY_BLOCKS: usize = 128;
 pub const MAX_SIGNET_ANCESTRY_SPENDS: usize = 1024;
+
+/// Proofs in the order of the transactions they cover.
+#[derive(Clone, Copy)]
+pub struct IsolationInclusion<'a> {
+    pub intended: &'a InclusionProof,
+    pub opposite: &'a InclusionProof,
+    pub ancestry: &'a [InclusionProof],
+}
 
 #[derive(Clone, Copy)]
 pub struct SignetIndexedIsolationRequest<'a> {
@@ -13,6 +21,7 @@ pub struct SignetIndexedIsolationRequest<'a> {
     pub ancestry: &'a [(u64, u32, &'a Transaction, u32)],
     pub outpoint: OutPoint,
     pub policy: [u64; 5],
+    pub inclusion: Option<IsolationInclusion<'a>>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -63,12 +72,37 @@ impl SignetHeaderPath {
         {
             return Err(Error::Chain);
         }
+        let inclusion = request.inclusion;
+        if inclusion.is_some_and(|proofs| {
+            proofs.ancestry.len() != request.ancestry.len()
+                || proofs.intended.position != 0
+                || proofs.opposite.position != 0
+        }) {
+            return Err(Error::Chain);
+        }
+        self.check_inclusion(
+            root,
+            request.intended_coinbase,
+            inclusion.map(|proofs| proofs.intended),
+        )?;
+        opposite.check_inclusion(
+            root,
+            request.opposite_coinbase,
+            inclusion.map(|proofs| proofs.opposite),
+        )?;
 
         let mut current = OutPoint::new(root_txid, request.root_vout);
         let mut output = checked_output(request.intended_coinbase, request.root_vout)?;
         let mut previous = (root, 0);
         let mut block_count = 0;
-        for &(height, position, transaction, next_vout) in request.ancestry {
+        for (index, &(height, position, transaction, next_vout)) in
+            request.ancestry.iter().enumerate()
+        {
+            let proof = inclusion.map(|proofs| &proofs.ancestry[index]);
+            if proof.is_some_and(|proof| proof.position != position) {
+                return Err(Error::Chain);
+            }
+            self.check_inclusion(height, transaction, proof)?;
             if (height, position) <= previous
                 || height - root < 100
                 || height > self.tip_height()
@@ -116,7 +150,8 @@ impl SignetHeaderPath {
                     .is_some_and(|age| age <= max_age)
         };
         if self.chain == opposite.chain
-            || root_height <= PURITY_FORK
+            || self.network != opposite.network
+            || root_height <= self.network.activation_height()
             || intended_min_depth == 0
             || opposite_min_depth == 0
             || !fresh(self, intended_age)

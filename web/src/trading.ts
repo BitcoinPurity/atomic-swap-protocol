@@ -59,6 +59,8 @@ import {readWalletBalance} from './wallet-balance.js';
 import {mountSignetObservationUI} from './signet-observation-ui.js';
 import {parseSignetDemo,useSignetDemoWallets} from './signet-demo-state.js';
 import {mountSignetWalletUI} from './signet-wallet-ui.js';
+import {mainnet,publicNetwork} from './public-network.js';
+import {showMainnetPage} from './mainnet-page.js';
 const storageKey = 'purity-trading-public-v1';
 const status = document.getElementById('setup-announcement')!;
 const field = (id: string) => document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement;
@@ -180,10 +182,14 @@ async function walletList(preferred?:string){
 }
 window.addEventListener('purity-wallet-records-installed',()=>{void walletList().catch(()=>{walletStatus.textContent='Normal Wallet List Refreshed Uncompleted; Record retention installed, please check cold. ';});});
 function nativeWallet():Promise<typeof import('../wasm/purity_wasm.js')>{
- return nativePromise??=import('../wasm/purity_wasm.js').then(async w=>{await w.default();return w;});
+ return nativePromise??=import('../wasm/purity_wasm.js').then(async w=>{await w.default();w.select_public_network(publicNetwork);return w;});
 }
-const signetDemo=!!parseSignetDemo(new URL(location.href));if(signetDemo)useSignetDemoWallets();
-mountSignetWalletUI(nativeWallet,mountSignetObservationUI(nativeWallet,signetDemo));
+const signetDemo=!!parseSignetDemo(new URL(location.href));
+if(mainnet)showMainnetPage(signetDemo);
+if(!mainnet||!signetDemo){
+ if(signetDemo)useSignetDemoWallets();
+ mountSignetWalletUI(nativeWallet,mountSignetObservationUI(nativeWallet,signetDemo));
+}
 async function walletOpen(create:boolean){
  let unlock:Uint8Array|undefined,candidate:BrowserLocalWallet|undefined;const generation=++walletGeneration;busy=true;walletButtons();
  try{

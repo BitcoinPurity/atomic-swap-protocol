@@ -1,3 +1,4 @@
+use crate::network;
 use crate::{chain::BrowserSignetHeaderPath, signet_contract, swap::integer};
 use bitcoin::{pow::Work, BlockHash, OutPoint, ScriptBuf, Txid};
 use purity_chain_backends::{ChainKind, SignetHeaderPath};
@@ -138,13 +139,13 @@ impl Evidence {
         if intended == opposite
             || point.is_null()
             || proof["format"] != "purity-signet-input-isolation-v1"
-            || proof["network"] != "signet"
+            || proof["network"] != network::name()
             || proof["funds_authorized"] != false
             || proof["utxo_status"] != "unknown"
             || proof["mempool_status"] != "unknown"
             || proof["intended_tip"] != tips.intended.hash.to_string()
             || proof["opposite_tip"] != tips.opposite.hash.to_string()
-            || root <= SignetHeaderPath::CHECKPOINT_HEIGHT + 1
+            || root <= network::selected().activation_height()
             || creation < root
             || creation > tips.intended.height
             || intended_depth == 0
@@ -184,7 +185,7 @@ impl Evidence {
     }
     fn value(&self, now: u64) -> Value {
         read_only(
-            json!({"format":"purity-signet-native-input-isolation-v1","network":"signet","request_id":self.request_id,"proof":self.proof,"policy":self.policy,"tips":self.tips.value(),"observed_at_utc":self.observed.to_string(),"checked_at_utc":now.to_string(),"expires_at_utc":self.expires.to_string()}),
+            json!({"format":"purity-signet-native-input-isolation-v1","network":network::name(),"request_id":self.request_id,"proof":self.proof,"policy":self.policy,"tips":self.tips.value(),"observed_at_utc":self.observed.to_string(),"checked_at_utc":now.to_string(),"expires_at_utc":self.expires.to_string()}),
         )
     }
 }
@@ -432,7 +433,7 @@ impl BrowserSignetFundingIsolationReview {
         }
         inputs.sort_by_key(|(index, _)| *index);
         let out = read_only(
-            json!({"format":"purity-signet-funding-isolation-review-v1","network":"signet","request_id":self.request_id,"binding":self.binding,"policy":self.policy.value(),"input_count":inputs.len().to_string(),"inputs":inputs.into_iter().map(|(_, v)| v).collect::<Vec<_>>(),"tips":self.tips.as_ref()?.value(),"created_at_utc":self.created.to_string(),"checked_at_utc":now.to_string(),"expires_at_utc":expires.to_string(),"funding_confirmed":false}),
+            json!({"format":"purity-signet-funding-isolation-review-v1","network":network::name(),"request_id":self.request_id,"binding":self.binding,"policy":self.policy.value(),"input_count":inputs.len().to_string(),"inputs":inputs.into_iter().map(|(_, v)| v).collect::<Vec<_>>(),"tips":self.tips.as_ref()?.value(),"created_at_utc":self.created.to_string(),"checked_at_utc":now.to_string(),"expires_at_utc":expires.to_string(),"funding_confirmed":false}),
         );
         self.checked = now;
         Some(out)

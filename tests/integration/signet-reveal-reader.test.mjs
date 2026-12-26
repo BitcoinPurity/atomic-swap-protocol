@@ -25,7 +25,7 @@ const sha256=bytes=>createHash('sha256').update(bytes).digest();
 const fundingRaw=notices.map(({payload})=>'0200000001'+'21'.repeat(32)+'0000000000ffffffff01a086010000000000220020'+payload.script_hash+'00000000');
 const fundingIds=fundingRaw.map(raw=>sha256(sha256(Buffer.from(raw,'hex'))).reverse().toString('hex'));
 
-async function pair({afterEval,beforeBlock,driftAfterEval=false,missing=false,indexed=false,demo=false,spent=false}={}){
+async function pair({afterEval,beforeBlock,driftAfterEval=false,missing=false,indexed=false,demo=false,spent=false,work}={}){
   const reads=[],released=[],opened=[],readers=[];
   let evaluated=0,clock=now;
   class Path {
@@ -43,7 +43,7 @@ async function pair({afterEval,beforeBlock,driftAfterEval=false,missing=false,in
     }
     tip(){return this.inner.tip();}
     verified_block_hash(...args){return this.inner.verified_block_hash(...args);}
-    work_from(...args){return this.inner.work_from(...args);}
+    work_from(...args){return work?.toString(16).padStart(64,'0')??this.inner.work_from(...args);}
     start_script_scan(script,start,age,observed){
       assert.equal(observed,now);
       const inner=this.inner.start_script_scan(script,start,age,observed),chain=this.chain;
@@ -60,7 +60,7 @@ async function pair({afterEval,beforeBlock,driftAfterEval=false,missing=false,in
   }
   let snapshots;
   const verifier={BrowserSignetHeaderPath:Path,inspect_electrum_script_history:wasm.inspect_electrum_script_history,assess_signet_swap_reveal(ctx,raw,...scans){
-    assert.deepEqual(JSON.parse(ctx),demo?{...context,now_utc:clock}:context);
+    assert.deepEqual(JSON.parse(ctx),{...context,now_utc:clock});
     const input=JSON.parse(raw),review=input.review;
     const result={format:'purity-signet-reveal-review-v1',network:'signet',decision:'passes_declared_fixed_path_assumptions',
       ...ids,accept_event_id:context.accept.event_id,policy:review.policy,utc_lower:review.utc_lower,utc_upper:review.utc_upper,
@@ -73,11 +73,11 @@ async function pair({afterEval,beforeBlock,driftAfterEval=false,missing=false,in
       result[name]={chain_profile:terms.chain_profile,tip_hash:snap.tip_hash,tip_height:snap.height,tip_chainwork:snap.segment_work,
         mtp:snap.mtp,observed_at_utc:snap.observed_at_utc,funding_txid:notice.payload.txid,funding_wtxid:input[name+'_funding_wtxid'],
         funding_vout:'0',funding_block:snap.tip_hash,funding_height:height,amount_sat:terms.amount,script_pubkey:scan.script_pubkey,
-        confirmations:'1',chainwork_delta:BigInt('0x'+snap.segment_work).toString(),
+        confirmations:'1',chainwork_delta:String(work??BigInt('0x'+snap.segment_work)),
         refund_locktime:terms.refund_locktime,declared_fee_budget:'1000',notice_event_id:notice.event_id};
     }
     evaluated++;
-    return JSON.stringify(afterEval?.(result)??result);
+    return JSON.stringify(afterEval?.(result,value=>{clock=value;})??result);
   }};
   try{
     for(const chain of chains){
@@ -142,10 +142,21 @@ for(const indexed of [false,true])test(`Signet dual reveal ${indexed?'uses bound
     assert([result,result.first,result.second,result.policy,result.policy.first].every(Object.isFrozen));
     assert.deepEqual(p.opened,chains);
     assert.deepEqual(p.released,[...chains].reverse());
-    assert.deepEqual(p.reads.filter(({url})=>url==='/electrum/signet/history').map(({chain})=>chain),chains);
+    assert.deepEqual(p.reads.filter(({url})=>url==='/electrum/signet/history').map(({chain})=>chain).sort(),chains);
     for(const {q} of p.reads)for(const notice of notices)assert(!JSON.stringify(q).includes(notice.payload.txid));
     for(const chain of chains)assert.equal(p.reads.filter(row=>row.chain===chain&&row.url==='/electrum/signet/headers').length,2);
   }finally{p.close();}
+});
+
+test('a reveal review binds the complete work of mainnet-sized blocks',async()=>{
+  for(const work of [2n**64n-1n,2n**64n,547530165750508549308877n]){
+    const p=await pair({work});
+    try{assert.equal((await p.assess()).first.chainwork_delta,String(work));}finally{p.close();}
+    for(const reported of [work-1n,2n**64n-2n]){
+      const wrong=await pair({work,afterEval:r=>({...r,first:{...r.first,chainwork_delta:String(reported)}})});
+      try{await assert.rejects(wrong.assess(),/binding/);}finally{wrong.close();}
+    }
+  }
 });
 
 test('Signet reveal reader rejects foreign, same-chain and out-of-path inputs before network reads',async()=>{
@@ -160,11 +171,22 @@ test('Signet reveal reader rejects foreign, same-chain and out-of-path inputs be
   }finally{p.close();}
 });
 
+test('long contract histories do not use up the signed clock window',async()=>{
+  let waiting=0;
+  const p=await pair({beforeBlock:(_,clock)=>{waiting++;clock('1792404008');}});
+  try{
+    const review=await p.assess();
+    assert.equal(waiting,2);
+    assert.deepEqual([review.utc_lower,review.utc_upper],['1792404008','1792404010']);
+  }finally{p.close();}
+});
+
 test('Signet reveal readers free both scans on failed reads, clock drift, cancellation and changed tip',async()=>{
   const cancel=new AbortController();
   for(const [config,signal,pattern] of [
     [{missing:true},undefined,/Electrum history/],
-    [{beforeBlock:(chain,clock)=>{if(chain==='purity')clock('1792404003');}},undefined,/clock|UTC/],
+    [{beforeBlock:(chain,clock)=>{if(chain==='purity')clock('1792403999');}},undefined,/clock/],
+    [{afterEval:(_,clock)=>{clock('1792404003');}},undefined,/UTC window/],
     [{afterEval:()=>{cancel.abort();}},cancel.signal,/cancelled/],
     [{driftAfterEval:true},undefined,/tip changed/],
     [{afterEval:r=>({...r,second:{...r.second,funding_wtxid:'ee'.repeat(32)}})},undefined,/binding/],
@@ -172,7 +194,7 @@ test('Signet reveal readers free both scans on failed reads, clock drift, cancel
     const p=await pair(config);
     try{
       await assert.rejects(p.assess({signal}),pattern);
-      assert.deepEqual(p.opened,config.missing ? chains.slice(0,1) : chains);
+      assert.deepEqual(p.opened,config.missing||config.beforeBlock ? [] : chains);
       assert.deepEqual(p.released,[...p.opened].reverse());
     }finally{p.close();}
   }

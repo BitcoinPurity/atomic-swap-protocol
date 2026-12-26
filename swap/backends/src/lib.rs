@@ -43,8 +43,8 @@ mod profile;
 pub use profile::{ChainKind, RegtestRuntimeProfile};
 mod signet_path;
 pub use signet_path::{
-    SignetHeaderPath, SignetIndexedIsolationRequest, SignetInputIsolation,
-    MAX_SIGNET_ANCESTRY_SPENDS,
+    InclusionProof, IsolationInclusion, PublicNetwork, SignetHeaderPath,
+    SignetIndexedIsolationRequest, SignetInputIsolation, MAX_SIGNET_ANCESTRY_SPENDS,
 };
 #[derive(Debug, Error)]
 pub enum Error {

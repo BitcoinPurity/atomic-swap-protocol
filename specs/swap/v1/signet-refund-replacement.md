@@ -1,6 +1,6 @@
 # Signet refund replacement staging
 
-Experimental Signet wallet-only contract under REQ-006/REQ-009/TASK-010. Mainnet remains disabled. This specifies signing, independent active-wallet preflight/broadcast and authenticated local recovery reading. Replacement reconciliation, active same-candidate retry and recovery-only review are included below. Explicit protective recovery dispatch is included below. Static UI and explicit manual same-candidate protective retry are included below. The dedicated manual-review UI is specified below. Public-chain validation remains unfinished work.
+Experimental Signet wallet-only contract under REQ-006/REQ-009/TASK-010. This specifies signing, independent active-wallet preflight/broadcast and authenticated local recovery reading. Replacement reconciliation, active same-candidate retry and recovery-only review are included below. Explicit protective recovery dispatch is included below. Static UI and explicit manual same-candidate protective retry are included below. The dedicated manual-review UI is specified below. Public-chain validation remains unfinished work.
 
 ## Public interfaces
 

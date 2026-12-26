@@ -1,6 +1,6 @@
 # Signet READY Enduring Intentions Before Signing v1
 
-REQ-006 / REQ-009 / TASK-010. Fix `stageSwapReady` Discs when the signature is completed. Do not change the READY wire format, Native or original v1 public result. Open funds extended, Phase8 – 9 Open, mainnet disabled.
+REQ-006 / REQ-009 / TASK-010. Fix `stageSwapReady` Discs when the signature is completed. Do not change the READY wire format, Native or original v1 public result. Open funds extended, Phase8 – 9 Open.
 
 ## Same TT: Intent
 

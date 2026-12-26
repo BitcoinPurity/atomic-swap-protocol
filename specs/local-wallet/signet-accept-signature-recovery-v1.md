@@ -1,6 +1,6 @@
 # Independent admission of wallets for the original ACCEPT signature v1
 
-REQ-006 / REQ-009 / TASK-010. Fixed DoubleSignet, local recovery of API. Wire protocol/old v1 records verification/original approval window maintained. Mainnet is disabled, and the public funds acceptance is delayed.
+REQ-006 / REQ-009 / TASK-010. Fixed DoubleSignet, local recovery of API. Wire protocol/old v1 records verification/original approval window maintained. The public funds acceptance is delayed.
 
 ## API and Mandate
 

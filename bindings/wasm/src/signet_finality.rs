@@ -1,3 +1,4 @@
+use crate::network;
 use crate::{
     signet_isolation::BrowserSignetFundingIsolationReview,
     signet_settlement::BrowserSignetSettlementReview,
@@ -19,8 +20,8 @@ struct Link {
 fn link(settlement: &Value, funding: &Value, now: u64) -> Option<Link> {
     if settlement["format"] != "purity-signet-settlement-review-v1"
         || funding["format"] != "purity-signet-funding-isolation-review-v1"
-        || settlement["network"] != "signet"
-        || funding["network"] != "signet"
+        || settlement["network"] != network::name()
+        || funding["network"] != network::name()
         || settlement["decision"] != "passes_declared_signet_settlement_assumptions"
         || funding["funding_confirmed"] != false
         || funding["signing_authorized"] != false
@@ -168,7 +169,7 @@ impl BrowserSignetIsolatedSettlementReview {
         if bound.expires != self.expires {
             return None;
         }
-        let mut result = json!({"format":"purity-signet-isolated-settlement-review-v1","network":"signet","request_id":self.request_id,
+        let mut result = json!({"format":"purity-signet-isolated-settlement-review-v1","network":network::name(),"request_id":self.request_id,
             "trade_id":s["trade_id"],"agreement_id":s["agreement_id"],"accept_event_id":s["accept_event_id"],"local_author_pubkey":s["local_author_pubkey"],
             "local_leg":bound.leg,"local_chain":bound.chain,"input_isolation_scope":"local_funding_only","local_funding_inclusion_bound":true,
             "outcome":s["outcome"],"settlement":s,"funding_isolation":f,"created_at_utc":self.created.to_string(),"checked_at_utc":now.to_string(),"expires_at_utc":self.expires.to_string(),

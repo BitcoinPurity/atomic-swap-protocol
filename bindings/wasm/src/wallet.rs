@@ -1,5 +1,6 @@
+use crate::network;
 use bitcoin::Network;
-use purity_chain_backends::{ChainKind, SignetHeaderPath};
+use purity_chain_backends::{ChainKind, PublicNetwork};
 use serde_json::Value;
 use wasm_bindgen::prelude::*;
 
@@ -35,7 +36,9 @@ fn derive_branch(
     if seed.len() != 32 {
         return Err("invalid wallet seed");
     }
-    let mut indices = vec![707552, 1, branch];
+    // Branches 2 and 3 are the public ones; 0 and 1 always belong to regtest.
+    let mainnet = branch >= 2 && network::selected() == PublicNetwork::Mainnet;
+    let mut indices = vec![707552, u32::from(!mainnet), branch];
     if let Some(value) = nonce {
         for chunk in value.chunks(3) {
             indices.push(chunk.iter().fold(0, |n, byte| (n << 8) | u32::from(*byte)));
@@ -234,12 +237,27 @@ fn wallet_public_for_network(seed: &[u8], signet: bool) -> Result<Value, &'stati
     use bitcoin::secp256k1::{PublicKey, Secp256k1, SecretKey};
     use bitcoin::{Address, CompressedPublicKey};
     use serde_json::json;
-    let (network, format, branch) = if signet {
-        (Network::Signet, "purity-signet-wallet-public-v1", 2)
+    let selected = network::selected();
+    let (network, name, format, branch) = if signet {
+        let network = match selected {
+            PublicNetwork::Signet => Network::Signet,
+            PublicNetwork::Mainnet => Network::Bitcoin,
+        };
+        (
+            network,
+            selected.as_str(),
+            "purity-signet-wallet-public-v1",
+            2,
+        )
     } else {
-        (Network::Regtest, "purity-local-wallet-public-v1", 0)
+        (
+            Network::Regtest,
+            "regtest",
+            "purity-local-wallet-public-v1",
+            0,
+        )
     };
-    let mut result = json!({"format":format,"network":network.to_string(),"funds_authorized":false,"signing_authorized":false,"broadcast_authorized":false});
+    let mut result = json!({"format":format,"network":name,"funds_authorized":false,"signing_authorized":false,"broadcast_authorized":false});
     for (chain, bytes) in [ChainKind::Bitcoin, ChainKind::Purity]
         .into_iter()
         .zip(derive_branch(seed, None, &[2, 3], branch)?)
@@ -250,7 +268,7 @@ fn wallet_public_for_network(seed: &[u8], signet: bool) -> Result<Value, &'stati
         let address = Address::p2wpkh(&public, network);
         let mut asset = json!({"pubkey":public.to_string(),"address":address.to_string(),"script_pubkey":hex::encode(address.script_pubkey().as_bytes())});
         if signet {
-            asset["activation_block_hash"] = json!(SignetHeaderPath::activation_block_hash(chain));
+            asset["activation_block_hash"] = json!(selected.activation_block_hash(chain));
         }
         result[chain.as_str()] = asset;
     }

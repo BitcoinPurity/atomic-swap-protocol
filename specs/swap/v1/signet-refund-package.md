@@ -1,6 +1,6 @@
 # Signet refund package observations
 
-Experimental Signet read-only prerequisite for refund replacement. Mainnet remains disabled. This does not enable replacement signing, transaction admission, broadcast or recovery activation.
+Experimental Signet read-only prerequisite for refund replacement. This does not enable replacement signing, transaction admission, broadcast or recovery activation.
 
 ## Query and response
 

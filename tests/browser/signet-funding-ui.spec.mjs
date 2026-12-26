@@ -5,7 +5,7 @@ import {loadTradingPage} from '../helpers/browser-load-navigation.mjs';
 test.setTimeout(60000);
 const field=(p,n)=>p.locator('#signet-funding-'+n);
 test.afterEach(async({page},info)=>{if(info.status===info.expectedStatus)return;const data=await page.evaluate(()=>{const n=document.getElementById('signet-funding-overview'),range=document.createRange();if(n)range.selectNodeContents(n);return {error:window.fundingHarness?.lastError??null,width:innerWidth,document_width:document.documentElement.scrollWidth,overview:n?{width:n.clientWidth,scroll_width:n.scrollWidth,text_right:range.getBoundingClientRect().right,wrap:getComputedStyle(n).overflowWrap}:null,overflow:Array.from(document.querySelectorAll('body *')).filter(n=>n.getBoundingClientRect().right>innerWidth+1).slice(0,20).map(n=>({tag:n.tagName,id:n.id,width:n.getBoundingClientRect().width}))};}).catch(()=>null);await info.attach('funding-ui-diagnostic',{body:Buffer.from(JSON.stringify(data)),contentType:'application/json'});});
-async function attach(page,demo=false){await page.evaluate(async demo=>{const h=window.fundingHarness,{mountSignetFundingUI}=await import('/dist/signet-funding-ui.js');const root=document.getElementById('signet-funding-panel');if(!root)throw Error('missing product funding panel');root.replaceChildren();h.ui=mountSignetFundingUI({demo,wallet:()=>h.owner,busy:()=>!!h.active,cancel:()=>h.active?.abort(),withReaders:async(signal,use)=>use(h.readers,signal),run:async(out,pending,failure,task)=>{h.active=new AbortController();out.textContent=pending;h.ui.update();try{await task(h.active.signal);}catch(error){h.lastError=String(error);out.textContent=failure;}finally{h.active=null;h.ui.update();}}});document.getElementById('signet-wallet-panel').open=true;},demo);}
+async function attach(page,demo=false){await page.evaluate(async demo=>{const h=window.fundingHarness,[{mountSignetFundingUI},{staleTipHint}]=await Promise.all([import('/dist/signet-funding-ui.js'),import('/dist/signet-observation-ui.js')]);const root=document.getElementById('signet-funding-panel');if(!root)throw Error('missing product funding panel');root.replaceChildren();h.ui=mountSignetFundingUI({demo,wallet:()=>h.owner,busy:()=>!!h.active,cancel:()=>h.active?.abort(),withReaders:async(signal,use)=>use(h.readers,signal),run:async(out,pending,failure,task)=>{h.active=new AbortController();out.textContent=pending;h.ui.update();try{await task(h.active.signal);}catch(error){h.lastError=String(error);out.textContent=failure+(demo?'':staleTipHint(error));}finally{h.active=null;h.ui.update();}}});document.getElementById('signet-wallet-panel').open=true;},demo);}
 async function mount(page,options){const source=await installSignetFundingUI(page,options);await attach(page);await field(page,'list').click();await field(page,'trades').selectOption(source.trade);await field(page,'read').click();await expect(field(page,'overview')).toContainText(source.role);return source;}
 async function fill(page,s){for(const [k,v] of Object.entries({...s.fees,...s.inputPolicy,...s.policy}))await field(page,k).fill(v);if(s.peer_height)await field(page,'peer-height').fill(s.peer_height);await field(page,'locators').setInputFiles({name:'owned-input-locators.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(s.locators))});await field(page,'endpoint').fill('https://'+s.chain+'.example/query');await field(page,'blocks').fill('2');await field(page,'notice-lifetime').fill('120');await field(page,'relay').fill('ws://127.0.0.1:18877/ws');}
 async function decide(page,title,yes=true){const d=page.getByRole('dialog',{name:title,exact:true});await expect(d).toBeVisible();await d.getByRole('button',{name:yes?'Approve '+title:'Decline',exact:true}).click();await expect(d).toHaveCount(0);}
@@ -25,6 +25,19 @@ test('Signet funding locator parser rejects ambiguous inputs unknown fields dupl
  });
  expect(result.accepted).toEqual([0,615,1024]);
  expect(result.rejected).toEqual(Array(7).fill(true));
+});
+
+test('Signet funding UI requires the local work minimum of several mainnet blocks for the second leg',async({page})=>{
+ const s=await mount(page,{party:'taker'});await fill(page,s);
+ await field(page,'min_first_chainwork_delta').fill(String(3n<<78n));
+ const work=blocks=>page.evaluate(value=>{window.fundingHarness.mode.work=value;},(BigInt(blocks)<<78n).toString(16).padStart(64,'0'));
+ await work(1);await field(page,'prepare').click();
+ await expect(field(page,'status')).toContainText('Funding preparation did not complete.');
+ expect(await page.evaluate(()=>window.fundingHarness.lastError)).toContain('insufficient Signet peer first funding risk evidence');
+ await work(3);await field(page,'prepare').click();
+ await expect(page.getByRole('dialog',{name:'Freezing Signet Funding',exact:true})).toBeVisible();
+ await decide(page,'Freezing Signet Funding');
+ await expect(page.getByRole('dialog',{name:'Sign Signet Funding',exact:true})).toContainText(String(3n<<78n));
 });
 
 for(const side of ['BUY','SELL'])for(const initiator of ['maker','taker'])for(const party of ['maker','taker'])test(`Signet funding UI ${side}/${initiator}/${party} freezes signs independently discloses and broadcasts original with native ownership`,async({page})=>{
@@ -78,6 +91,23 @@ for(const side of ['BUY','SELL'])for(const initiator of ['maker','taker'])for(co
  await expect(field(page, 'status')).toContainText('The counterparty’s original funding notice is already saved.',{timeout:15000});
  await field(page, 'read').click();
  await expect(summary).toHaveText(detail);
+});
+
+for(const noticeSigned of [true,false])test(`Signet funding UI names the chain tip age limit when it ${noticeSigned?'sends the notice and checks the status':'signs the notice'}`,async({page})=>{
+ const s=await mount(page),hint='raise the maximum chain tip MTP age in the chain monitoring settings';await fill(page,s);
+ await field(page,'prepare').click();await decide(page,'Freezing Signet Funding');await decide(page,'Sign Signet Funding');await expect(field(page,'overview')).toContainText('Signed');
+ if(noticeSigned){await field(page,'notice-sign').click();await decide(page,'Sign Signet Funding Notifications');await expect(field(page,'notice')).toContainText('FUNDING_NOTICE');}
+ await page.evaluate(()=>{
+  const {readers}=window.fundingHarness;
+  readers.purity.getVerifiedSnapshot=async()=>{throw Error('stale Signet tip');};
+  readers.bitcoin.getVerifiedSnapshot=async()=>{await new Promise(resolve=>setTimeout(resolve,200));throw Error('Electrum headers unavailable');};
+ });
+ if(noticeSigned){
+  await field(page,'notice-send').click();await decide(page,'Send Signet Funding Notifications');await expect(field(page,'status')).toContainText(hint);
+  await field(page,'reconcile').click();await expect(field(page,'status')).toContainText('This check has been documented');await expect(field(page,'status')).toContainText(hint);
+ }else{
+  await field(page,'notice-sign').click();await decide(page,'Sign Signet Funding Notifications');await expect(field(page,'status')).toContainText(hint);
+ }
 });
 
 test('Signet funding UI preserves frozen intent on refused signature and cancels an approval on edits or lock',async({page},info)=>{
@@ -528,6 +558,15 @@ for (const side of ['BUY', 'SELL']) test(`Signet automatic isolation ${side} con
   await decide(page, 'Collapse Signet Wallet Balance');
   await expect(field(page, 'status')).toContainText('Waiting for the isolation transaction to reach the required confirmations.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.evaluate(() => {
+    const reader = window.fundingHarness.readers.purity, read = reader.getIndexedSnapshot;
+    reader.getIndexedSnapshot = async () => {
+      reader.getIndexedSnapshot = read;
+      throw Error('stale Signet tip');
+    };
+  });
+  await page.clock.fastForward(15_000);
+  await expect(field(page, 'status')).toHaveText(/Waiting for the isolation transaction.*raise the maximum chain tip MTP age/);
   await page.evaluate(() => window.fundingHarness.automatic.confirm());
   await page.clock.fastForward(15_000);
   await decide(page, 'Freezing Signet Funding', false);

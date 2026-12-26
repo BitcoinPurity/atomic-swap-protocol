@@ -1,3 +1,4 @@
+import {publicNetwork} from "./public-network.js";
 import {canonicalJson} from "./canonical.js";
 import {checkedPrivateRelayEndpoint} from "./private-relay.js";
 import {signetPublicReceiptFlags,type SignetPublicReceipt} from "./signet-public-receipt.js";
@@ -17,7 +18,7 @@ export function validateSignetPublication(wallet:string,trade:string,row:SignetP
  const q=JSON.parse(row.request_json),c=JSON.parse(row.context_json),p=q.proof,own=JSON.parse(local.native_result_json),actor=own.local_author_pubkey,maker=c.order.author_pubkey===actor,ownEvent=JSON.parse(own.event_json),peer=JSON.parse(peerEvent);
  if(![c.order.author_pubkey,c.take.author_pubkey].includes(actor)||peer.event_id!==row.peer_event_id||q.events?.[maker?"maker":"taker"]!==own.event_json||q.events?.[maker?"taker":"maker"]!==peerEvent||
  Object.keys(p).sort().join()!=="accept_event_id,broadcast_authorized,checked_at_utc,expires_at_utc,first_tip,format,funds_authorized,history_completeness_proved,inventory_release_authorized,isolated_settlement_request_id,local_author_pubkey,maker_event_id,network,network_context,receipt_authorized,receipt_body,receipt_id,recovery_reactivated,second_tip,secret_exposure_authorized,source_authenticated,taker_event_id"||
- p.format!=="purity-signet-current-receipt-pair-v1"||p.network!=="signet"||p.local_author_pubkey!==actor||p.network_context!==c.order.network_context||p.accept_event_id!==c.accept.event_id||p.receipt_body.trade_id!==trade||p.receipt_body.agreement_id!==c.accept.payload.agreement_id||
+ p.format!=="purity-signet-current-receipt-pair-v1"||p.network!==publicNetwork||p.local_author_pubkey!==actor||p.network_context!==c.order.network_context||p.accept_event_id!==c.accept.event_id||p.receipt_body.trade_id!==trade||p.receipt_body.agreement_id!==c.accept.payload.agreement_id||
  ![p.first_tip,p.second_tip,p.isolated_settlement_request_id,p.receipt_id,p.maker_event_id,p.taker_event_id,q.binding?.source_digest].every(hash)||Object.keys({...signetPublicReceiptFlags,source_authenticated:false,history_completeness_proved:false}).filter(k=>k!=="publication_authorized").some(k=>p[k]!==false))throw invalid();
  const claim=JSON.parse(wasm.validate_signet_receipt_pair_claim(row.context_json,q.events.maker,q.events.taker,p.checked_at_utc));
  if(claim.settlement_verified!==false||claim.receipt_id!==p.receipt_id||canonicalJson(claim.receipt_body)!==canonicalJson(p.receipt_body)||claim.maker_event_id!==p.maker_event_id||claim.taker_event_id!==p.taker_event_id)throw invalid();

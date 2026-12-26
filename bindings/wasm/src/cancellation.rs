@@ -142,7 +142,7 @@ impl BrowserCancellationReview {
                 min_confirmations: number(&chain["min_confirmations"])?
                     .try_into()
                     .map_err(|_| invalid())?,
-                min_chainwork_delta: number(&chain["min_chainwork_delta"])?,
+                min_chainwork_delta: number(&chain["min_chainwork_delta"])?.into(),
                 max_recent_reorg_depth: number(&chain["max_recent_reorg_depth"])?
                     .try_into()
                     .map_err(|_| invalid())?,

@@ -1,6 +1,6 @@
 # Former ABOT/ABOT_ACK Inner Layer Independent Adoption v1
 
-REQ-006 / REQ-009 / TASK-010. [Original termination intent](signet-wallet-terminal-v1.md) Follow-up. Only the true reserved prepared controlled inner level signatures are retrieved. Do not construct an encrypted envelope or send. Independent PIVATE sealing and subsequent renewal of the dedicated file interface, fully funded restored/A10 –A12 and Phase8 – 9 open, open funds extended, mainnet banned.
+REQ-006 / REQ-009 / TASK-010. [Original termination intent](signet-wallet-terminal-v1.md) Follow-up. Only the true reserved prepared controlled inner level signatures are retrieved. Do not construct an encrypted envelope or send. Independent PIVATE sealing and subsequent renewal of the dedicated file interface, fully funded restored/A10 –A12 and Phase8 – 9 open, open funds extended.
 
 ## Original verification
 

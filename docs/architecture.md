@@ -33,6 +33,7 @@ Observation updates follow a separate path. Chain readers resolve transaction, o
 | Mode | Path | Trust and validation |
 | --- | --- | --- |
 | Public Signet browser | Same-origin `/electrum/signet/` gateway with one preset Electrum service per chain | The live demo uses those reports for its acceptance observations. It still binds approvals and signatures locally and refreshes spend and reorg facts. |
+| Mainnet browser | Same-origin `/electrum/mainnet/` gateway with one Electrum service per chain: the official Bitcoin Purity service by default and an operator-supplied Bitcoin Core service | The browser authenticates headers from a fixed checkpoint and requires a Merkle proof for each confirmed transaction. See [mainnet chain evidence](../specs/local-wallet/mainnet-chain-evidence-v1.md). |
 | Regtest browser | Chain-specific `purity-chain-access` service and configured Electrum endpoints | The browser verifies applicable chain and transaction evidence against its configured profiles and swap terms. |
 | Native regtest and recovery | Runtime adapters and configured Electrum services | Native verification applies profile, transaction, ancestry, and recovery rules as required by the operation. Historical records can be checked offline. |
 

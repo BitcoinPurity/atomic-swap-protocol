@@ -26,14 +26,14 @@ test('Signet watch retains the first confirmed spender and durable pause across 
 });
 
 test('Signet watch records disappearance without erasing evidence and pauses before history exceeds its bound',()=>{
-  const initial=advanceSignetWatchLeg(identity,null,tip(2,Array.from({length:256},(_,i)=>output(i+1))),null,'1000');
+  const initial=advanceSignetWatchLeg(identity,null,tip(2,Array.from({length:16384},(_,i)=>output(i+1))),null,'1000');
   const missing=advanceSignetWatchLeg(identity,initial,tip(3,[]),null,'1001');
   assert.equal(missing.pause.reason,'chain_reorg');
-  assert.equal(missing.history.length,256);
-  const over=advanceSignetWatchLeg(identity,missing,tip(4,[output(257)]),null,'1002');
+  assert.equal(missing.history.length,16384);
+  const over=advanceSignetWatchLeg(identity,missing,tip(4,[output(16385)]),null,'1002');
   assert.equal(over.outcome,'history_limit');
   assert.strictEqual(over.latest,missing.latest);
-  assert.equal(over.history.length,256);
+  assert.equal(over.history.length,16384);
   assert.equal(over.funds_authorized,false);
   assert.equal(over.broadcast_authorized,false);
 });

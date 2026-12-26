@@ -30,4 +30,4 @@ Returned records MUST omit transaction/signature bytes, keep `source_authenticat
 
 ## Remaining scope
 
-Explicit unknown-attempt continuation, fee-successor candidates, all-candidate finality/risk monitoring, full funded recovery and UI remain separate work. No inventory release is inferred from cancellation confirmation. The browser test Reader is a model; real signed transactions in that model do not establish public-chain inclusion or funded acceptance. Public Signet funds acceptance remains deferred and mainnet disabled.
+Explicit unknown-attempt continuation, fee-successor candidates, all-candidate finality/risk monitoring, full funded recovery and UI remain separate work. No inventory release is inferred from cancellation confirmation. The browser test Reader is a model; real signed transactions in that model do not establish public-chain inclusion or funded acceptance. Public Signet funds acceptance remains deferred.

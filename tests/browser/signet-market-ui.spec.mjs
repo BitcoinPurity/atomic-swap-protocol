@@ -196,6 +196,13 @@ test('Signet market shows why the original swap observation could not be registe
  });
  await field(page,'watch').click();
  await expect(field(page,'status')).toContainText('Signet script witness verification failed');
+ await expect(field(page,'status')).not.toContainText('chain monitoring settings');
+ await page.evaluate(async()=>{
+  const {BrowserSignetWallet}=await import('/dist/signet-wallet-vault.js');
+  BrowserSignetWallet.prototype.installSwapWatch=async()=>{throw Error('stale Signet tip');};
+ });
+ await field(page,'watch').click();
+ await expect(field(page,'status')).toContainText('raise the maximum chain tip MTP age in the chain monitoring settings');
 });
 
 test('Signet market UI reads prepared originals and encrypted recovery without enabling negotiation writes',async({page,browser})=>{

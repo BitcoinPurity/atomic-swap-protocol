@@ -1,5 +1,5 @@
 use crate::{
-    chain::{bounded_output_total, bytes},
+    chain::{bounded_output_total, bytes, ElectrumMerkle},
     swap::integer,
 };
 use bitcoin::{BlockHash, OutPoint, ScriptBuf, Transaction, TxOut, Txid, Wtxid};
@@ -249,7 +249,7 @@ impl BrowserSignetConfirmedSpend {
         let tip_height = self.path.tip_height();
         self.checked = now;
         Ok(json!({
-            "format":"purity-signet-confirmed-spend-v1", "network":"signet", "chain":self.chain.as_str(),
+            "format":"purity-signet-confirmed-spend-v1", "network":self.path.network().as_str(), "chain":self.chain.as_str(),
             "script_pubkey":hex::encode(self.output.script_pubkey.as_bytes()),"start_height":self.start.to_string(),
             "funding_txid":self.point.txid.to_string(),"funding_wtxid":self.funding_wtxid.to_string(),
             "funding_vout":self.point.vout.to_string(),"amount_sat":self.output.value.to_sat().to_string(),
@@ -295,7 +295,7 @@ impl BrowserSignetScriptScan {
         }
         let start = integer(start_height)?;
         let max_age = integer(max_age_seconds)?;
-        if start <= SignetHeaderPath::CHECKPOINT_HEIGHT || start > path.tip_height() {
+        if start <= path.network().checkpoint_height() || start > path.tip_height() {
             return Err(JsValue::from_str("invalid Signet discovery height"));
         }
         if max_age == 0 {
@@ -432,10 +432,18 @@ impl BrowserSignetScriptScan {
             self.start,
             self.path.tip_height(),
             observations,
-            |height, hash| {
+            |height, hash, transaction, merkle| {
                 self.path
                     .verified_block_hash(height)
                     .is_ok_and(|known| known == hash)
+                    && merkle
+                        .map(ElectrumMerkle::proof)
+                        .transpose()
+                        .is_ok_and(|proof| {
+                            self.path
+                                .check_inclusion(height, transaction, proof.as_ref())
+                                .is_ok()
+                        })
             },
         )?;
         self.loaded = true;
@@ -452,7 +460,7 @@ impl BrowserSignetScriptScan {
             ));
         }
         Ok(json!({
-            "network": "signet",
+            "network": self.path.network().as_str(),
             "chain": self.chain.as_str(),
             "script_pubkey": hex::encode(self.script.as_bytes()),
             "start_height": self.start.to_string(),

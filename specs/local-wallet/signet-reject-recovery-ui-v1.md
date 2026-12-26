@@ -1,6 +1,6 @@
 # Static Page originally refused to sign back interface v1
 
-REQ-006 / REQ-009 / TASK-010. Access [Original REJECT evidence SDK](signet-reject-signature-recovery-v1.md) without changing Native, SDK, wre or old v1 verification. Mainnet is disabled and Signet funds are publicly released for delayed receipt.
+REQ-006 / REQ-009 / TASK-010. Access [Original REJECT evidence SDK](signet-reject-signature-recovery-v1.md) without changing Native, SDK, wre or old v1 verification. Signet funds are publicly released for delayed receipt.
 
 ## Source and File
 

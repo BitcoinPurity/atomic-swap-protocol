@@ -1766,7 +1766,7 @@ fn check_reveal_chain(
         || evidence.mtp != tip.mtp
         || evidence.refund_locktime != locktime
         || u64::from(evidence.confirmations) != inclusion.confirmations
-        || evidence.chainwork_delta != actual_work
+        || evidence.chainwork_delta != u128::from(actual_work)
         || !evidence.unspent
         || output.output().script_pubkey != leg.htlc.script_pubkey()
         || output.output().value.to_sat() != leg.amount
@@ -5822,7 +5822,8 @@ fn observe_recovered_regtest_reveal_proof(
                 work[24..]
                     .try_into()
                     .map_err(|_| StageFundingError::State)?,
-            ),
+            )
+            .into(),
             unspent: true,
             mempool: capabilities.mempool_query,
             replacement_reliable: capabilities.rbf == RbfPolicy::Always,

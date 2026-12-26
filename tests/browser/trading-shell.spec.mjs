@@ -11,7 +11,7 @@ test('static trading setup is keyboard reachable, keeps public settings after re
  await expect(page.getByText('Keep this page in the foreground and retain the encrypted recovery file. Closing the page or putting the system to sleep stops monitoring.')).toBeVisible();
  const flow=page.getByRole('region',{name:'Transaction process'});
  await expect(flow).toContainText('This page is for local regtest only and can be exchanged with individual operational independent approvals. ');
- await expect(flow).toContainText('Mainnet is disabled; Full recovery and cross-browser acceptance is not yet complete. ');
+ await expect(flow).toContainText('Full recovery and cross-browser acceptance is not yet complete. ');
  await expect(page.locator('main')).not.toContainText('We can’t start a financial exchange here yet.');
  await expect(page.locator('main')).not.toContainText('The exit is still in.');
  await page.getByLabel('Relay URLs (one per line)').fill('wss://relay-a.example/ws\nwss://relay-b.example/ws');

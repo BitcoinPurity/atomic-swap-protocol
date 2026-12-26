@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { indexedSignetEvidenceFixture } from '../helpers/signet-evidence-fixture.mjs';
+import { indexedSignetEvidenceFixture,signetEvidenceFixture } from '../helpers/signet-evidence-fixture.mjs';
 import { riskFixture,scans,signRiskEvent } from '../helpers/reveal-risk.mjs';
 import { signetFundingFixture } from '../helpers/signet-funding-fixture.mjs';
 import { hash } from '../helpers/browser-chain.mjs';
@@ -30,6 +30,24 @@ test('Signet reveal review requires both notice-bound outputs on fresh complete 
   Object.assign(request.policy,{latest_reveal:terms.deadlines.latest_reveal_utc,max_first_amount:terms.first.amount,max_second_amount:terms.second.amount});
   const evidence={review:request,first_funding_wtxid:'51'.repeat(32),second_funding_wtxid:'52'.repeat(32)};
   const paths=[],active=[];
+  const u32=value=>{const raw=Buffer.alloc(4);raw.writeUInt32LE(value);return raw;};
+  const funded=leg=>{
+    const amount=Buffer.alloc(8),script=Buffer.from(agreement[leg].script_pubkey,'hex');
+    amount.writeBigUInt64LE(BigInt(terms[leg].amount));
+    const tx=Buffer.concat([u32(2),Buffer.from([1]),Buffer.alloc(32,leg==='first'?41:42),u32(0),Buffer.from([0]),u32(0xffffffff),
+      Buffer.from([1]),amount,Buffer.from([script.length]),script,u32(0)]).toString('hex');
+    const chain=Object.keys(market.profiles).find(name=>market.profiles[name].id===terms[leg].chain_profile);
+    const [activation,next]=signetEvidenceFixture(chain).rows.map(row=>row.header_hex);
+    // The funding block carries the difficulty of a recorded Bitcoin mainnet block.
+    const block=Buffer.from(next,'hex');
+    block.writeUInt32LE(0x1702353d,72);
+    const path=wasm.BrowserSignetHeaderPath.from_electrum_headers(chain,activation+block.toString('hex'));
+    paths.push(path);
+    const typed=path.start_script_scan(agreement[leg].script_pubkey,'327022','7200',now);
+    active.push(typed);
+    typed.load_electrum_history(JSON.stringify([{txid:hash(tx),height:'327023',block_hash:hash(block.toString('hex')),tx_hex:tx}]));
+    return {typed,txid:hash(tx),notice:signRiskEvent(notice(leg,leg==='first'?1:2),body=>{body.payload.txid=hash(tx);},leg==='first'?1:2)};
+  };
   const scan=(leg,{complete=true,observed=now}={})=>{
     const chain=Object.keys(market.profiles).find(name=>market.profiles[name].id===terms[leg].chain_profile);
     const {index,headers}=indexedSignetEvidenceFixture(chain,327022,agreement[leg].script_pubkey);
@@ -50,6 +68,19 @@ test('Signet reveal review requires both notice-bound outputs on fresh complete 
     assert.throws(()=>assess(first,second,{...evidence,first_funding_wtxid:'00'}));
     const weakened=structuredClone(evidence);weakened.review.policy.first.min_confirmations='0';
     assert.throws(()=>assess(first,second,weakened),/invalid or unsupported browser reveal risk/);
+
+    const own=funded('first'),peer=funded('second'),work=(1n<<256n)/((0x02353dn<<160n)+1n);
+    const input=minimum=>{
+      const value={review:structuredClone(request),first_funding_wtxid:own.txid,second_funding_wtxid:peer.txid};
+      Object.assign(value.review,{first_notice:own.notice,second_notice:peer.notice});
+      value.review.policy.first.min_chainwork_delta=value.review.policy.second.min_chainwork_delta=String(minimum);
+      return value;
+    };
+    const accepted=JSON.parse(assess(own.typed,peer.typed,input(work)));
+    assert.equal(accepted.first.chainwork_delta,String(work));
+    assert.equal(accepted.second.chainwork_delta,String(work));
+    for(const minimum of [work+1n,3n*work,1n<<128n,`0${work}`])
+      assert.throws(()=>assess(own.typed,peer.typed,input(minimum)),/invalid or unsupported browser reveal risk/);
   }finally{active.forEach(value=>value.free());paths.forEach(value=>value.free());}
 });
 test('WASM derives both exact HTLC risk inputs from completed owned scans in all four roles',()=>{

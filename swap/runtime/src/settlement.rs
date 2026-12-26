@@ -649,7 +649,9 @@ pub(super) fn signed_settlement_floor(
         purity_wire::uint(&signed["min_confirmations"]).map_err(|_| StageFundingError::State)?;
     let work =
         purity_wire::uint(&signed["min_chainwork_delta"]).map_err(|_| StageFundingError::State)?;
-    if u64::from(policy.min_confirmations) < confirmations || policy.min_chainwork_delta < work {
+    if u64::from(policy.min_confirmations) < confirmations
+        || policy.min_chainwork_delta < work.into()
+    {
         return Err(StageFundingError::LocalPolicy);
     }
     Ok(())

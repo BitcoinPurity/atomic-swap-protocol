@@ -12,7 +12,7 @@ Keep changes scoped to the project and align requirements, product behavior, int
 
 ## REQ-003 Implementation and network scope
 
-Use a Rust sans-I/O core for protocol and transaction verification and TypeScript with Rust/WASM bindings for the browser. Keep the order, relay, and swap layers independently versioned and usable through their own interfaces. License project-owned code under MIT and track third-party notices. Support isolated regtest and specifically authorized Signet flows. Keep mainnet disabled.
+Use a Rust sans-I/O core for protocol and transaction verification and TypeScript with Rust/WASM bindings for the browser. Keep the order, relay, and swap layers independently versioned and usable through their own interfaces. License project-owned code under MIT and track third-party notices. Support isolated regtest, specifically authorized Signet flows, and the browser wallet on Bitcoin Core and Bitcoin Purity mainnet under [REQ-015](#req-015-browser-swaps-on-mainnet). Keep the native runtime on regtest.
 
 ## REQ-004 Orders and inventory
 
@@ -28,19 +28,19 @@ Support replaceable relays and chain services, with public Nostr relays as the o
 
 ## REQ-007 Security and privacy
 
-Document chainwork, reorg exposure, observation limits, timing and median-time-past, replacement, fees, chain stalls, and privacy assumptions. Separate identity, encryption, and funds keys. Apply the network and feature contracts to remote sources and peer messages. Preserve protocol evidence across failures. Keep experimental thresholds and infrastructure scoped to supported test networks.
+Document chainwork, reorg exposure, observation limits, timing and median-time-past, replacement, fees, chain stalls, and privacy assumptions. Separate identity, encryption, and funds keys. Apply the network and feature contracts to remote sources and peer messages. Preserve protocol evidence across failures. Keep demo thresholds and preset demo infrastructure scoped to the supported test networks. Mainnet thresholds are chosen by the parties to each agreement.
 
 ## REQ-008 Validation and release gates
 
-Maintain schema and vector tests with pinned BIP340 and RFC 8785 baselines, cross-language interoperability, state and fuzz tests, and two-chain funding, redemption, refund, and crash recovery checks. Cover lost READY, conflicting spends, replacement policy, refund MTP boundaries, and signer isolation. Record simulated, controlled regtest, and live public Signet outcomes distinctly. Production authorization requires completed protocol, chain, browser recovery, and signer validation, an independent external security audit, and explicit approval. Keep mainnet disabled while those conditions are open.
+Maintain schema and vector tests with pinned BIP340 and RFC 8785 baselines, cross-language interoperability, state and fuzz tests, and two-chain funding, redemption, refund, and crash recovery checks. Cover lost READY, conflicting spends, replacement policy, refund MTP boundaries, and signer isolation. Record simulated, controlled regtest, live public Signet, and live mainnet outcomes distinctly. Enabling mainnet requires completed protocol, chain, browser recovery, and signer validation for the REQ-015 path and explicit approval. An independent external security audit is not a condition for enabling mainnet; documentation must state that no such audit has taken place.
 
 ## REQ-009 Experimental implementation
 
-Phase 1–9 development is authorized within the reviewed baseline and test-network scope. Implement and validate the layers, runtime, browser, and recovery incrementally. Individual test results do not complete project-wide acceptance. Public release and mainnet require separate approval.
+Phase 1–9 development is authorized within the reviewed baseline and test-network scope. Implement and validate the layers, runtime, browser, and recovery incrementally. Individual test results do not complete project-wide acceptance. The project owner authorized mainnet development and enablement for the browser wallet on 2026-12-23 under REQ-015. Public release requires separate approval.
 
 ## REQ-010 Reviewed protocol baseline
 
-Retain the Phase 0 review decision of 2026-09-22 and the frozen draft-v3 baseline at commit `c85fd59`. Track later profile and experimental interface additions against their own specifications. Keep the approval record and current network scope in [specification status](../specs/status.json).
+Retain the Phase 0 review decision of 2026-09-22 and the frozen draft-v3 baseline at commit `c85fd59`. Track later profile, mainnet, and experimental interface additions against their own specifications. Keep the approval record and current network scope in [specification status](../specs/status.json).
 
 ## REQ-011 Browser swaps on two public Signets
 
@@ -58,7 +58,7 @@ Apply the original contract’s thresholds to existing swaps. New demo agreement
 
 ## REQ-013 Electrum chain access
 
-Use Electrum for online observations and transaction submission in public Signet, regtest, the SDK, wallets, and recovery tools. Preserve offline interpretation of historical records. Use the preset Electrum service for each public Signet. Only the live Signet demo accepts those service reports as the basis for chain tip, transaction inclusion, confirmations, fees, and chain time under its demo trust policy. Keep local transaction validation, binding, and fresh spend and reorg checks. Apply the stronger evidence and ancestry rules specified for the protocol, SDK, regtest workbench, and recovery.
+Use Electrum for online observations and transaction submission in public Signet, regtest, the SDK, wallets, and recovery tools. Preserve offline interpretation of historical records. Use the preset Electrum service for each public Signet. Only the live Signet demo accepts those service reports as the basis for chain tip, transaction inclusion, confirmations, fees, and chain time under its demo trust policy. Mainnet uses one Electrum service per chain as defined in REQ-015 and authenticates its headers and inclusion proofs under REQ-015. Keep local transaction validation, binding, and fresh spend and reorg checks. Apply the stronger evidence and ancestry rules specified for the protocol, SDK, regtest workbench, and recovery.
 
 Check signed bytes, identity, amounts, fees, scripts, and policy locally before submission. Persist attempts and reconcile unknown results against the original transaction. Treat Electrum acceptance and chain confirmation separately. For regtest browser funding CPFP, require an unconfirmed original parent, confirmed original inputs spent by that parent, spendable wallet change, and a fee quote for the intended package. Bind signing and broadcast to the applicable approvals. See [TASK-015](../docs/tasks/TASK-015.md).
 
@@ -66,6 +66,18 @@ Check signed bytes, identity, amounts, fees, scripts, and policy locally before 
 
 Use the chain display names Bitcoin Core and Bitcoin Purity, and the currency tickers BTC and BTC1, respectively, throughout the implementation, UI, and documentation. New signed asset descriptors use `BTC1` for Bitcoin Purity, and new signed order and swap contexts use the `BTC1/BTC` market. Keep the internal chain identifiers `bitcoin` and `purity` and existing protocol field names. Recompute the affected asset IDs, context IDs, signatures, and deterministic test vectors. Preserve original historical signed evidence and its identity for interpretation under its original protocol context. Exercise the changed protocol and its interoperability in the regression suite. See [TASK-018](../docs/tasks/TASK-018.md).
 
+## REQ-015 Browser swaps on mainnet
+
+Support BTC–BTC1 swaps on Bitcoin Core mainnet and Bitcoin Purity mainnet from the browser wallet, covering orders, both funding legs, redemption, refunds, and recovery. Mainnet is an explicit selection; the browser default remains Signet. The fixed Signet demo is not available on mainnet, and mainnet order forms carry no demo defaults for confirmations or deadlines.
+
+Separate mainnet from the test networks by chain profile and network context, key derivation and address format, browser database, stored record network, and gateway route. Refuse a backup, recovery bundle, order, or record that belongs to another network. Key the mainnet wallet's stored slot names under the unlock key so that a copied browser profile does not reveal which public outputs it holds.
+
+Use one Electrum service per chain. The local gateway uses the official Bitcoin Purity service for Bitcoin Purity mainnet by default, and the person who runs it can replace that service. That person supplies the Bitcoin Core mainnet service; the repository presets none, and the mainnet routes stay closed until it is supplied. Authenticate headers from a fixed checkpoint by parent linkage, proof of work, the chain's difficulty rule, and median time past. Accept a transaction as confirmed only with a Merkle branch to an authenticated header. One service can still withhold blocks or transactions; apply tip freshness limits and document the remaining risk.
+
+Let each user set a local minimum of added chain work that spans many mainnet blocks, and apply it before second funding, before the first redemption, and in settlement reviews. This local minimum is the defense against a cheap branch from an old Bitcoin Purity block. The chain work field in the signed terms keeps its 64-bit format and cannot provide it.
+
+Preserve the existing input isolation rule: each funding input must descend from a coinbase mined after the Bitcoin Purity activation height on its own chain. Mainnet has no other replay protection between the two chains. State before funding that real funds are at risk and that the software has not been externally audited. See [TASK-019](../docs/tasks/TASK-019.md).
+
 ## Out of scope for v1
 
-Market orders, derivatives, margin, custody, central accounts, KYC, fiat rails, automated market making, Lightning, adaptor signatures, mobile UI, and a production web interface are outside v1. The test-network workflows make no anonymity or production availability guarantee.
+Market orders, derivatives, margin, custody, central accounts, KYC, fiat rails, automated market making, Lightning, adaptor signatures, mobile UI, native runtime use on mainnet, and a hosted production web service are outside v1. No workflow makes an anonymity or availability guarantee.

@@ -10,7 +10,7 @@
 </head>
 <body>
   <header>
-    <nav aria-label="Page navigation"><a href="index.html">Protocol lab</a> <a href="trading.html?demo=maker">Live demo</a></nav>
+    <nav aria-label="Page navigation"><a href="index.html">Protocol lab</a> <a href="trading.html?demo=maker">Live demo</a> <a href="trading.html?network=mainnet">Mainnet wallet</a></nav>
     <span class="tag">BTC1 / BTC · REGTEST</span>
     <h1>BTC1 / BTC trading and recovery</h1>
     <p>Connect to services you choose. The trading parties agree on each order and retain control of their own funds.</p>
@@ -65,6 +65,14 @@
         </div>
       </div>
     </section>
+    <section id="mainnet-notice" class="notice" role="note" aria-label="Mainnet warning" hidden>
+      <p><strong>Mainnet uses real funds.</strong> No independent party has audited this wallet or protocol. A lost key, a missed refund deadline, or a chain reorganization can cause a permanent loss.</p>
+      <p>Bitcoin Core and Bitcoin Purity addresses both start with bc1. Check the chain name next to each address before you send funds. This wallet cannot find or spend a payment that was sent on the wrong chain.</p>
+      <p>This page reads both chains through the local web server. Start that server with <code>--mainnet-electrum-bitcoin</code>. Without this option, every chain read fails. Bitcoin Purity uses the official service electrum.bitcoinpurity.org unless you set <code>--mainnet-electrum-purity</code>.</p>
+      <p>In each risk policy, set the minimum added chain work to several blocks. One block adds about its difficulty times 4,294,967,296. Take the current difficulty of each chain from an independent explorer.</p>
+      <p>Keep this page in the foreground during a swap. Keep the unlock key, the backup key, and the encrypted recovery file separately outside this browser.</p>
+    </section>
+    <p id="mainnet-demo-refused" role="alert" hidden>The live demo uses test coins and is unavailable on mainnet. Remove one of the two parameters from the page address.</p>
     <p class="notice">The standard trading panel is for <span>local testing (regtest) only</span>. The public Signet wallet supports test-coin swaps and refunds.</p>
     <p>Keep this page in the foreground and retain the encrypted recovery file. Closing the page or putting the system to sleep stops monitoring.</p>
     <p>Refunds become available when the on-chain timelock matures. Once the secret reaches the network, the other party may learn it even if a reorganization removes the transaction.</p>
@@ -114,7 +122,7 @@
     <details id="signet-wallet-panel">
       <summary>Public Signet wallet</summary>
       <div id="signet-wallet-setup">
-      <p>This wallet uses separate encrypted storage for Signet. Both chains use addresses starting with tb1. Check which chain you are using. </p>
+      <p>This wallet uses separate encrypted storage for Signet. Both chains use the same address prefix. Check which chain you are using. </p>
       <label for="signet-wallet-select">Local Signet Wallet</label>
       <select id="signet-wallet-select"><option value="">Select Local Signet Wallet</option></select>
       <label for="signet-wallet-key">Signet Unlock Key</label>
@@ -899,10 +907,10 @@
         <li>Funding after reconciliation of amounts, costs, time frames and double-chain risk. </li>
         <li>Exchange, refund or restoration of funds; The receipt must be published with a separate permission. </li>
       </ol>
-      <p>This page is for local regtest only and can be exchanged with individual operational independent approvals. Mainnet is disabled; Full recovery and cross-browser acceptance is not yet complete. </p>
+      <p>This page is for local regtest only and can be exchanged with individual operational independent approvals. Full recovery and cross-browser acceptance is not yet complete. </p>
     </section>
   </main>
-  <footer>Mainnet is disabled. Encrypted storage does not guarantee that the device is out of charge or protect unlocked pages already taken over. </footer>
+  <footer>Encrypted storage does not guarantee that the device is out of charge or protect unlocked pages already taken over. </footer>
   <script type="module" src="dist/trading.js"></script>
 </body>
 </html>

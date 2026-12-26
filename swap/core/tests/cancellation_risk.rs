@@ -71,7 +71,7 @@ fn cancellation_risk_uses_full_width_work_and_checked_clock_interval() {
     let policy = CancellationPolicy {
         chain: SettlementChainRisk {
             min_confirmations: 1,
-            min_chainwork_delta: u64::MAX,
+            min_chainwork_delta: u128::MAX,
             max_recent_reorg_depth: 0,
             max_age: 1,
         },

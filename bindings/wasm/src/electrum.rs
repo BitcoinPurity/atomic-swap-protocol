@@ -1,5 +1,5 @@
 use crate::{
-    chain::bounded_output_total,
+    chain::{bounded_output_total, ElectrumMerkle},
     script_scan::{render_script_matches, Match, Spend},
     swap::integer,
     transactions::transaction,
@@ -20,6 +20,7 @@ struct Observation {
     height: String,
     block_hash: BlockHash,
     tx_hex: String,
+    merkle: Option<ElectrumMerkle>,
 }
 
 fn bad_position() -> JsValue {
@@ -759,7 +760,7 @@ pub(super) fn indexed_script_matches(
     start: u64,
     tip: u64,
     observations: &str,
-    check_position: impl Fn(u64, BlockHash) -> bool,
+    check_position: impl Fn(u64, BlockHash, &Transaction, Option<&ElectrumMerkle>) -> bool,
 ) -> Result<Vec<Match>, JsValue> {
     let invalid = || JsValue::from_str("invalid Electrum script history");
     if start == 0 || start > tip || script.is_empty() || observations.len() > 8_000_000 {
@@ -778,16 +779,14 @@ pub(super) fn indexed_script_matches(
     let mut outputs = BTreeMap::new();
     for row in rows {
         let height = integer(&row.height)?;
-        if height < start
-            || height > tip
-            || !seen.insert(row.txid)
-            || !check_position(height, row.block_hash)
-        {
+        if height < start || height > tip || !seen.insert(row.txid) {
             return Err(invalid());
         }
         let tx = transaction(&row.tx_hex)?;
         bounded_output_total(&tx)?;
-        if tx.compute_txid() != row.txid {
+        if tx.compute_txid() != row.txid
+            || !check_position(height, row.block_hash, &tx, row.merkle.as_ref())
+        {
             return Err(invalid());
         }
         let wtxid = tx.compute_wtxid();
@@ -847,7 +846,7 @@ pub fn inspect_electrum_script_history(
     let script = crate::chain::bytes(script, 10_000)?;
     let start = integer(start_height)?;
     let tip = integer(tip_height)?;
-    let matches = indexed_script_matches(&script, start, tip, observations, |_, _| true)?;
+    let matches = indexed_script_matches(&script, start, tip, observations, |_, _, _, _| true)?;
     Ok(serde_json::Value::Array(render_script_matches(&matches, tip, true)).to_string())
 }
 
@@ -995,7 +994,7 @@ mod script_history_tests {
             1,
             10,
             &serde_json::Value::Array(rows).to_string(),
-            |_, _| true,
+            |_, _, _, _| true,
         )
         .unwrap();
         assert_eq!(matches.len(), 300);

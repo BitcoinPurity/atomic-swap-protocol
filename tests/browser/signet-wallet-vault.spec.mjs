@@ -1852,6 +1852,9 @@ test('Signet wallet reviews the exact owned output and rejects spent or stale ev
       const secondBound=secondTiming.peer_first.notice.txid==='a4'.repeat(32)&&
         secondTiming.peer_first.snapshot===tips.bitcoin&&tipCalls===beforePeer;
       const missingPeer=await rejected(()=>wallet.reviewFundingRisk(secondPreview,risk,null),/missing peer/);
+      const mainnetWork=value=>()=>wallet.reviewFundingRisk(secondPreview,{...risk,min_first_chainwork_delta:String(value)},peer);
+      const severalBlocks=await rejected(mainnetWork(3n<<78n),/insufficient .* risk evidence/)&&
+        await rejected(mainnetWork(1n<<128n),/invalid .* risk policy/);
       mode='peer-hints-moved';
       const movedPeerHints=await rejected(()=>wallet.reviewFundingRisk(secondPreview,risk,peer),/peer first funding node hints changed/);
       mode='stale';
@@ -2268,7 +2271,7 @@ test('Signet wallet reviews the exact owned output and rejects spent or stale ev
       return {ready:ready.wallet_id===wallet.id&&ready.chain==='purity'&&ready.confirmed.output.txid===txid&&
         ready.confirmed.output.script_pubkey===script&&ready.funds_authorized===false&&
         ready.signing_authorized===false&&ready.broadcast_authorized===false&&ready.node_hints.length===2,
-        prepared,forged,riskBound,rootFloor,alienRisk,movedTip,secondBound,missingPeer,movedPeerHints,
+        prepared,forged,riskBound,rootFloor,alienRisk,movedTip,secondBound,missingPeer,severalBlocks,movedPeerHints,
         staleFreeze,changedHints,durable,unfrozen,declined,revoked,unsignedAfterRevocation,approvalCancelled,staged,ciphertextOnly,
         cold,coldSigned,coldBound,localBinding,preflight,coldDisclosures,broadcastGate,coldBroadcast,witnessReconciled,mempoolGate,foreignPreview,conflict,reserved,rolledBack,
         duplicate,movedPool,foreign,foreignNoScan,spent,spentNoHints,altered,shallow,nodeSpend,nodeDisagrees,nodeMissing,stale,cancelled,closeObserved,recovery};
@@ -2276,7 +2279,7 @@ test('Signet wallet reviews the exact owned output and rejects spent or stale ev
   });
   const {recovery,...checks}=result;
   expect(checks).toEqual({ready:true,prepared:true,forged:true,riskBound:true,rootFloor:true,alienRisk:true,movedTip:true,
-    secondBound:true,missingPeer:true,movedPeerHints:true,staleFreeze:true,changedHints:true,durable:true,
+    secondBound:true,missingPeer:true,severalBlocks:true,movedPeerHints:true,staleFreeze:true,changedHints:true,durable:true,
     unfrozen:true,declined:true,revoked:true,unsignedAfterRevocation:true,approvalCancelled:true,staged:true,ciphertextOnly:true,
     cold:true,coldSigned:true,coldBound:true,localBinding:true,preflight:true,coldDisclosures:true,broadcastGate:true,coldBroadcast:true,witnessReconciled:true,mempoolGate:true,foreignPreview:true,
     conflict:true,reserved:true,rolledBack:true,duplicate:true,movedPool:true,foreign:true,foreignNoScan:true,spent:true,spentNoHints:true,altered:true,
@@ -3158,7 +3161,7 @@ test('Signet peer first funding review binds the confirmed output, work and node
         },
         getVerifiedWorkFrom(s,height){
           if(s!==snapshot||height!=='327023')throw Error('unexpected work range');
-          return (mode==='low-work'?'5':'64').padStart(64,'0');
+          return (mode==='low-work'?'5':mode==='mainnet-block'?(1n<<78n).toString(16):'64').padStart(64,'0');
         },
         async getOutpointStatusHints(s,id,vout){
           if(s!==snapshot||id!==txid||vout!=='0')throw Error('unexpected status query');
@@ -3177,6 +3180,11 @@ test('Signet peer first funding review binds the confirmed output, work and node
       const rejected=(action,reason)=>action().then(()=>false,e=>reason.test(String(e)));
       const depth=await rejected(()=>review({...policy,min_confirmations:'4'}),/risk/);
       mode='low-work';const work=await rejected(review,/risk/);
+      mode='mainnet-block';
+      const minimum=value=>()=>review({...policy,min_chainwork_delta:String(value)});
+      const oneBlock=(await minimum(1n<<78n)()).chainwork_delta===(1n<<78n).toString(16).padStart(64,'0');
+      const severalBlocks=await rejected(minimum(3n<<78n),/insufficient .* risk evidence/);
+      const unboundedWork=await rejected(minimum(1n<<128n),/invalid .* risk policy/);
       mode='wrong';const amount=await rejected(review,/outpoint/);
       mode='spent';const spent=await rejected(review,/available/);
       mode='new-tip';const reorg=await rejected(review,/snapshot/);
@@ -3185,10 +3193,10 @@ test('Signet peer first funding review binds the confirmed output, work and node
       const invalidPolicy=await rejected(()=>review({...policy,max_observation_age_seconds:'0'}),/risk/);
       const unqueried=scans===before;
       const expired=await rejected(()=>review({...policy,max_observation_age_seconds:'1'}),/expired/);
-      return {record,depth,work,amount,spent,reorg,forged,invalidPolicy,expired,unqueried};
+      return {record,depth,work,oneBlock,severalBlocks,unboundedWork,amount,spent,reorg,forged,invalidPolicy,expired,unqueried};
     }finally{wallet.close();}
   },{f,notice,script});
-  expect(result).toMatchObject({depth:true,work:true,amount:true,spent:true,reorg:true,forged:true,invalidPolicy:true,expired:true,unqueried:true,
+  expect(result).toMatchObject({depth:true,work:true,oneBlock:true,severalBlocks:true,unboundedWork:true,amount:true,spent:true,reorg:true,forged:true,invalidPolicy:true,expired:true,unqueried:true,
     record:{format:'purity-signet-peer-first-funding-review-v1',notice:{notice_event_id:notice.event_id,txid:notice.payload.txid},
       chainwork_delta:'64'.padStart(64,'0'),funds_authorized:false,signing_authorized:false,broadcast_authorized:false}});
 });

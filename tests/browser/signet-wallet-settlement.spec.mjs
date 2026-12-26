@@ -4,6 +4,13 @@ import {loadTradingPage} from '../helpers/browser-load-navigation.mjs';
 import {signetEvidenceFixture} from '../helpers/signet-evidence-fixture.mjs';
 import {installWalletSettlement} from '../helpers/signet-wallet-settlement.mjs';
 test.setTimeout(60000);
+const hash=raw=>createHash('sha256').update(createHash('sha256').update(Buffer.from(raw,'hex')).digest()).digest().reverse().toString('hex');
+async function bitcoinSpend(page){
+ const {rows,hashes}=signetEvidenceFixture('bitcoin'),headers=rows.map(row=>row.header_hex);
+ const bitcoinFunding=await page.evaluate(()=>window.settlementHarness.fundings.second.txid);
+ const raw='0200000001'+Buffer.from(bitcoinFunding,'hex').reverse().toString('hex')+'0000000000ffffffff01a086010000000000015100000000';
+ return {headers,hashes,spend:{height:327023,block_hash:hashes[1],txid:hash(raw),tx_hex:raw}};
+}
 test('wallet exposes original-source dual-chain settlement review',async({page})=>{
  await loadTradingPage(page);expect(await page.evaluate(async()=>typeof (await import('/dist/signet-wallet-vault.js')).BrowserSignetWallet.prototype.reviewSwapSettlement)).toBe('function');
 });
@@ -26,9 +33,16 @@ test('wallet settlement real Native boundary rejects modeled spends without prom
 });
 test('wallet settlement rejects malformed or weaker explicit risk before querying the chains',async({page})=>{
  await installWalletSettlement(page);const r=await page.evaluate(async()=>{const h=window.settlementHarness,readers={bitcoin:{getVerifiedSnapshot(){throw Error('unexpected chain query');}},purity:{getVerifiedSnapshot(){throw Error('unexpected chain query');}}},out=[];
-  for(const change of [p=>p.extra=true,p=>p.first.min_confirmations='0',p=>p.second.min_chainwork_delta='01',p=>p.first.max_age='0',p=>p.first.max_recent_reorg_depth='4294967296',p=>p.max_clock_uncertainty='3',p=>p.max_first_amount='0',p=>p.max_second_amount='18446744073709551616']){const p=structuredClone(h.policy);change(p);out.push(await h.wallet.reviewSwapSettlement(h.trade,readers,p,'1').then(()=>false,e=>!/unexpected chain query/.test(String(e))));}
+  for(const change of [p=>p.extra=true,p=>p.first.min_confirmations='0',p=>p.second.min_chainwork_delta='01',p=>p.first.min_chainwork_delta=String(1n<<128n),p=>p.first.max_age='0',p=>p.first.max_recent_reorg_depth='4294967296',p=>p.max_clock_uncertainty='3',p=>p.max_first_amount='0',p=>p.max_second_amount='18446744073709551616']){const p=structuredClone(h.policy);change(p);out.push(await h.wallet.reviewSwapSettlement(h.trade,readers,p,'1').then(()=>false,e=>!/unexpected chain query/.test(String(e))));}
   out.push(await h.wallet.reviewSwapSettlement(h.trade,readers,h.policy,'2').then(()=>false,e=>!/unexpected chain query/.test(String(e))));return out;
- });expect(r).toEqual(Array(9).fill(true));
+ });expect(r).toEqual(Array(10).fill(true));
+});
+test('wallet settlement passes a work minimum of several mainnet blocks to the verifier unchanged',async({page})=>{
+ await installWalletSettlement(page);const work=String(3n<<78n);
+ const minimums=await page.evaluate(async work=>{const h=window.settlementHarness;h.policy.first.min_chainwork_delta=h.policy.second.min_chainwork_delta=work;
+  const {policy}=JSON.parse((await h.wallet.reviewSwapSettlement(h.trade,h.readers,h.policy,'1')).settlement_json);return [policy.first,policy.second].map(leg=>leg.min_chainwork_delta);
+ },work);
+ expect(minimums).toEqual([work,work]);
 });
 test('wallet settlement checks every returned contract history policy outcome deadline and public field',async({page})=>{
  await installWalletSettlement(page);const r=await page.evaluate(async()=>{const h=window.settlementHarness,before=await h.journal(),out=[];for(const bad of ['point','history','policy','outcome','flags','expiry','raw']){h.mode.bad=bad;out.push(await h.wallet.reviewSwapSettlement(h.trade,h.readers,h.policy,'1').then(()=>false,()=>true));}return {out,unchanged:JSON.stringify(before)===JSON.stringify(await h.journal()),resources:h.resources};});expect(r.out).toEqual(Array(7).fill(true));expect(r.unchanged).toBe(true);expect(r.resources.created).toBe(r.resources.freed);expect(r.resources.spends).toBe(r.resources.spendFree);
@@ -66,10 +80,13 @@ test('wallet settlement refuses retained observation faults without clearing the
  await installWalletSettlement(page);const r=await page.evaluate(async()=>{const h=window.settlementHarness;h.states.purity.onBlock=()=>{h.states.purity.stale=true;};await h.wallet.observeSwapWatch(h.trade,h.readers);h.states.purity.onBlock=null;h.states.purity.stale=false;const before=await h.journal(),rejected=await h.wallet.reviewSwapSettlement(h.trade,h.readers,h.policy,'1').then(()=>false,e=>/history is incomplete or paused/.test(String(e)));return {rejected,unchanged:JSON.stringify(before)===JSON.stringify(await h.journal()),nativeCalls:h.calls.length};});expect(r).toEqual({rejected:true,unchanged:true,nativeCalls:0});
 });
 test('demo wallet settlement resumes read-only review after a fresh observation of a previous read failure',async({page})=>{
- await installWalletSettlement(page);const r=await page.evaluate(async()=>{
+ await installWalletSettlement(page);const {headers,hashes,spend}=await bitcoinSpend(page);
+ const r=await page.evaluate(async({tip,spend})=>{
   const h=window.settlementHarness,review=()=>h.wallet.reviewSwapSettlement(h.trade,h.readers,h.policy,'1');
   for(const reader of Object.values(h.readers))Object.defineProperty(reader,'demoTrustElectrum',{value:true,configurable:true});
   for(const state of Object.values(h.states))state.confirmFunding=true;
+  // A spent contract output keeps the pause, because the demo wallet resumes only unspent funding.
+  h.states.bitcoin.tip=tip;h.states.bitcoin.spendingTransaction=spend;
   h.states.purity.onBlock=()=>{h.states.purity.stale=true;};
   const failed=await h.wallet.observeSwapWatch(h.trade,h.readers);
   h.states.purity.onBlock=null;h.states.purity.stale=false;
@@ -81,7 +98,7 @@ test('demo wallet settlement resumes read-only review after a fresh observation 
   const strictRejected=await review().then(()=>false,e=>/history is incomplete or paused/.test(String(e)));
   return {failed:failed.first.outcome,recovered:recovered.first.outcome,pause:recovered.first.pause?.reason,
    outcome:result.outcome,refusedWhileFailed,unchanged,strictRejected};
- });expect(r).toEqual({failed:'read_failed',recovered:'observed',pause:'read_failed',outcome:'redeemed',
+ },{tip:{height:327024,hash:hashes[2],headers},spend});expect(r).toEqual({failed:'read_failed',recovered:'observed',pause:'read_failed',outcome:'redeemed',
   refusedWhileFailed:true,unchanged:true,strictRejected:true});
 });
 test('demo wallet settlement can finish a current review after 30 seconds of reads',async({page})=>{
@@ -120,14 +137,11 @@ test('demo settlement can fill an earlier observation gap with current evidence 
 });
 test('demo settlement reviews a one-block tip reorg above the original spend and blocks a displaced spend',async({page})=>{
  await installWalletSettlement(page);
- const {rows,hashes}=signetEvidenceFixture('bitcoin'),headers=rows.map(row=>row.header_hex);
- const hash=raw=>createHash('sha256').update(createHash('sha256').update(Buffer.from(raw,'hex')).digest()).digest().reverse().toString('hex');
+ const {headers,hashes,spend}=await bitcoinSpend(page);
  const forkHeader=(header,nonce)=>header.slice(0,-2)+nonce;
  const tip=(block,chainHeaders)=>({height:327024,hash:block,headers:chainHeaders});
  const shallow=forkHeader(headers[2],'11'),changedSpend=forkHeader(headers[1],'22');
  const deeper=headers[2].slice(0,8)+Buffer.from(hash(changedSpend),'hex').reverse().toString('hex')+headers[2].slice(72);
- const bitcoinFunding=await page.evaluate(()=>window.settlementHarness.fundings.second.txid);
- const raw='0200000001'+Buffer.from(bitcoinFunding,'hex').reverse().toString('hex')+'0000000000ffffffff01a086010000000000015100000000';
  const outcome=await page.evaluate(async({original,fork,displaced,spend})=>{
   const h=window.settlementHarness,bitcoin=h.states.bitcoin;
   const policy=structuredClone(h.policy);
@@ -154,9 +168,8 @@ test('demo settlement reviews a one-block tip reorg above the original spend and
    standardBlocked,zeroBudgetBlocked,unchanged,result:result.outcome,depth:result.second_verified_reorg_floor,
    spendReorg:spendReorg.second.outcome,spendReorgBlocked:await blocked()};
  },{original:tip(hashes[2],headers),fork:tip(hash(shallow),[...headers.slice(0,2),shallow]),
-  displaced:{...tip(hash(deeper),[headers[0],changedSpend,deeper]),spendingBlock:hash(changedSpend)},
-  spend:{height:327023,block_hash:hashes[1],txid:hash(raw),tx_hex:raw}});
- expect(outcome).toEqual({initialSpend:hash(raw),reorg:'chain_reorg',current:'observed',standardBlocked:true,zeroBudgetBlocked:true,
+  displaced:{...tip(hash(deeper),[headers[0],changedSpend,deeper]),spendingBlock:hash(changedSpend)},spend});
+ expect(outcome).toEqual({initialSpend:spend.txid,reorg:'chain_reorg',current:'observed',standardBlocked:true,zeroBudgetBlocked:true,
   unchanged:true,result:'redeemed',depth:'1',spendReorg:'chain_reorg',spendReorgBlocked:true});
 });
 test('wallet settlement reviews an isolated encrypted recovery copy while new observation stays prohibited',async({page,browser})=>{

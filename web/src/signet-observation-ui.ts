@@ -1,16 +1,23 @@
+import {mainnet, publicNetwork, type PublicNetwork} from "./public-network.js";
 import {BrowserSignetReader, parseSignetEndpoints, type SignetVerifier} from "./signet-reader.js";
 import {PUBLIC_SIGNET_MEMPOOL} from "./signet-public-mempool.js";
 import {PUBLIC_SIGNET_ELECTRUM, readElectrumTipHeights} from "./signet-electrum.js";
 
-const STORAGE_KEY = "purity-signet-observation-v1";
+const STORAGE_KEY = `purity-${publicNetwork}-observation-v1`;
 const chains = ["bitcoin", "purity"] as const;
+/** Names the setting that refuses a chain tip for its age, so that the user can change it. */
+export function staleTipHint(error: unknown): string {
+  return [error, error instanceof Error ? error.cause : ""].join().includes("stale Signet tip")
+    ? " The time of the newest blocks is outside the accepted range. Check the clock of this computer. Then wait for a new block, " +
+      "or raise the maximum chain tip MTP age in the chain monitoring settings." : "";
+}
 export type SignetReaderSession = <T>(
   signal: AbortSignal, use: (readers: Readonly<Record<typeof chains[number], BrowserSignetReader>>, signal: AbortSignal) => Promise<T>,
 ) => Promise<T>;
 
 type SignetObservationSettings = {
   version: "1";
-  network: "signet";
+  network: PublicNetwork;
   bitcoin_endpoints: string[];
   purity_endpoints: string[];
   max_tip_age_seconds: string;
@@ -29,17 +36,17 @@ export function parseSignetObservationSettings(value: unknown): SignetObservatio
     throw Error("invalid Signet settings");
   const raw = value as Record<string, unknown>;
   const age = raw.max_tip_age_seconds;
-  if (raw.version !== "1" || raw.network !== "signet" ||
+  if (raw.version !== "1" || raw.network !== publicNetwork ||
       typeof age !== "string" || !/^[1-9][0-9]{0,4}$/.test(age) || Number(age) > 86400)
     throw Error("invalid Signet observation age or network");
-  if (usesElectrumPair(raw as SignetObservationSettings)) return {version:"1", network:"signet",
+  if (usesElectrumPair(raw as SignetObservationSettings)) return {version:"1", network:publicNetwork,
     bitcoin_endpoints:[PUBLIC_SIGNET_ELECTRUM.bitcoin], purity_endpoints:[PUBLIC_SIGNET_ELECTRUM.purity], max_tip_age_seconds:age};
   const bitcoin = parseSignetEndpoints(raw.bitcoin_endpoints);
   const purity = parseSignetEndpoints(raw.purity_endpoints);
   if (bitcoin.some(url => purity.includes(url))) throw Error("Signet chains need distinct endpoints");
   if (bitcoin.includes(PUBLIC_SIGNET_MEMPOOL.purity) || purity.includes(PUBLIC_SIGNET_MEMPOOL.bitcoin))
     throw Error("Public Mempool endpoint belongs to the other Signet chain");
-  return {version:"1", network:"signet", bitcoin_endpoints:bitcoin, purity_endpoints:purity, max_tip_age_seconds:age};
+  return {version:"1", network:publicNetwork, bitcoin_endpoints:bitcoin, purity_endpoints:purity, max_tip_age_seconds:age};
 }
 
 export function mountSignetObservationUI(loadVerifier: () => Promise<SignetVerifier>, demo = false): SignetReaderSession {
@@ -58,7 +65,7 @@ export function mountSignetObservationUI(loadVerifier: () => Promise<SignetVerif
     bitcoin: document.getElementById("signet-bitcoin-tip")!,
     purity: document.getElementById("signet-purity-tip")!,
   };
-  const defaults = parseSignetObservationSettings({version:"1", network:"signet",
+  const defaults = parseSignetObservationSettings({version:"1", network:publicNetwork,
     bitcoin_endpoints:[PUBLIC_SIGNET_ELECTRUM.bitcoin], purity_endpoints:[PUBLIC_SIGNET_ELECTRUM.purity],
     max_tip_age_seconds:age.defaultValue});
   let settings: SignetObservationSettings | undefined = defaults;
@@ -142,7 +149,7 @@ export function mountSignetObservationUI(loadVerifier: () => Promise<SignetVerif
     const sources = (field: HTMLTextAreaElement) => field.value.split("\n").map(value => value.trim()).filter(Boolean);
     try {
       const next = parseSignetObservationSettings({
-        version:"1", network:"signet", bitcoin_endpoints:sources(endpoints.bitcoin),
+        version:"1", network:publicNetwork, bitcoin_endpoints:sources(endpoints.bitcoin),
         purity_endpoints:sources(endpoints.purity), max_tip_age_seconds:age.value,
       });
       if (!usesElectrumPair(next)) throw Error("selected Electrum services required");
@@ -161,6 +168,12 @@ export function mountSignetObservationUI(loadVerifier: () => Promise<SignetVerif
     buttons();
   });
 
+  async function authenticatedHeights(signal: AbortSignal) {
+    const pair = await configuredReaders(settings!, signal);
+    const [bitcoin, purity] = await Promise.all(chains.map(async chain => (await pair[chain].getVerifiedSnapshot(signal)).height));
+    return {bitcoin, purity};
+  }
+
   async function verifyChains(): Promise<boolean> {
     if (!settings || dirty || active) return false;
     const read = new AbortController();
@@ -169,13 +182,13 @@ export function mountSignetObservationUI(loadVerifier: () => Promise<SignetVerif
     status.textContent = "Reading both Signet chain tips…";
     buttons();
     try {
-      const heights = await readElectrumTipHeights(read.signal);
+      const heights = mainnet ? await authenticatedHeights(read.signal) : await readElectrumTipHeights(read.signal);
       read.signal.throwIfAborted();
       for (const chain of chains) tips[chain].textContent = `Height ${heights[chain]}`;
       status.textContent = "Both Signet chain tips are ready.";
       return true;
-    } catch {
-      if (!read.signal.aborted) status.textContent = "Could not read Electrum chain tips. Try again.";
+    } catch (error) {
+      if (!read.signal.aborted) status.textContent = "Could not read Electrum chain tips. Try again." + staleTipHint(error);
       return false;
     } finally {
       active = undefined;

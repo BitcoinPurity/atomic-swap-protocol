@@ -1,6 +1,6 @@
 # Restore interface for original READY signature file v1
 
-REQ-006 / REQ-009 / TASK-010. [Original signature adopts SDK](signet-ready-signature-recovery-v1.md) SQUIs without changes to SDK, Native, old WAL and finance. Open funds extension, Phase8 - 9 Open, mainnet banned.
+REQ-006 / REQ-009 / TASK-010. [Original signature adopts SDK](signet-ready-signature-recovery-v1.md) SQUIs without changes to SDK, Native, old WAL and finance. Open funds extension, Phase8 - 9 Open.
 
 ## Original document and approval
 

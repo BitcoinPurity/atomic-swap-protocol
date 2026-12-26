@@ -1,6 +1,6 @@
 # Static Page Original Tucker TAKE Signature Retrieving Interface v1
 
-REQ-006 / REQ-009 / TASK-010. Access [The former TAKE independently adopted SDK](signet-take-signature-recovery-v1.md) Do not change SDK, Native, wre or old v1 verification. Mainnet is disabled and Signet funds are publicly released for delayed receipt.
+REQ-006 / REQ-009 / TASK-010. Access [The former TAKE independently adopted SDK](signet-take-signature-recovery-v1.md) Do not change SDK, Native, wre or old v1 verification. Signet funds are publicly released for delayed receipt.
 
 ## Source and reading of originals
 

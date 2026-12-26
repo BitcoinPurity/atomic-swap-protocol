@@ -1,6 +1,6 @@
 # Signet READY PRIVATE pre-sign intent v1
 
-REQ-006 / REQ-009 / TASK-010. Only local READY sealing records are involved, without changing the RAADY/PRIVATE wire format, Native encryption/signature or public `SignetPrivateReady` v1 shape. Open Signet Funds Relay, Phase8 – 9 Open, mainnet Access Disable.
+REQ-006 / REQ-009 / TASK-010. Only local READY sealing records are involved, without changing the RAADY/PRIVATE wire format, Native encryption/signature or public `SignetPrivateReady` v1 shape. Open Signet Funds Relay, Phase8 – 9 Open.
 
 ## Slots and Promises
 

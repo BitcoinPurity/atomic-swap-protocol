@@ -1,9 +1,10 @@
+use crate::network;
 use crate::swap::{integer, signed_agreement};
 use bitcoin::{
     absolute, consensus, hashes::Hash, secp256k1, transaction, Amount, OutPoint, PublicKey,
     ScriptBuf, Sequence, Transaction, TxIn, TxOut, Txid, Witness,
 };
-use purity_chain_backends::{ChainKind, SignetHeaderPath};
+use purity_chain_backends::{ChainKind, PublicNetwork};
 use purity_swap::{
     FundingIntent, FundingSignRequest, ObservedChainCapabilities, SignedAgreement, SpendIntent,
     ValidatedLeg,
@@ -444,29 +445,39 @@ pub(super) fn signet_market() -> Result<Value, JsValue> {
 }
 
 fn signet_market_with_ticker(ticker: &str, market: &str) -> Result<Value, JsValue> {
+    let network = network::selected();
     let mut profiles = json!({});
     let mut assets = json!({});
-    for (chain, ticker, raw) in [
+    for (chain, ticker, [signet, mainnet]) in [
         (
             ChainKind::Bitcoin,
             "BTC",
-            include_str!("../../../specs/chain-profiles/bitcoin-signet-v1.json"),
+            [
+                include_str!("../../../specs/chain-profiles/bitcoin-signet-v1.json"),
+                include_str!("../../../specs/chain-profiles/bitcoin-mainnet-v1.json"),
+            ],
         ),
         (
             ChainKind::Purity,
             ticker,
-            include_str!("../../../specs/chain-profiles/purity-signet-v1.json"),
+            [
+                include_str!("../../../specs/chain-profiles/purity-signet-v1.json"),
+                include_str!("../../../specs/chain-profiles/purity-mainnet-v1.json"),
+            ],
         ),
     ] {
-        let profile: Value = decode(raw)?;
+        let profile: Value = decode(match network {
+            PublicNetwork::Signet => signet,
+            PublicNetwork::Mainnet => mainnet,
+        })?;
         if profile["chain"] != chain.as_str()
-            || profile["network"] != "signet"
-            || profile["identity"]["anchor_hash"] != SignetHeaderPath::activation_block_hash(chain)
+            || profile["network"] != network.as_str()
+            || profile["identity"]["anchor_hash"] != network.activation_block_hash(chain)
             || integer(
                 profile["identity"]["anchor_height"]
                     .as_str()
                     .ok_or_else(invalid)?,
-            )? != SignetHeaderPath::CHECKPOINT_HEIGHT + 1
+            )? != network.activation_height()
         {
             return Err(invalid());
         }
@@ -687,7 +698,7 @@ fn signet_ready_body(
     let mut capabilities = Vec::new();
     for (leg, anchor) in anchors {
         let hash = bytes(&anchor.block_hash)?;
-        if integer(&anchor.height)? <= SignetHeaderPath::CHECKPOINT_HEIGHT
+        if integer(&anchor.height)? <= network::selected().checkpoint_height()
             || hash.len() != 32
             || hash.iter().all(|&byte| byte == 0)
         {
@@ -1566,7 +1577,7 @@ fn signet_funding_plan(
 }
 
 fn bind_signet_funding_result(output: &mut Value, chain: ChainKind, plan: &FundingPlan) {
-    output["network"] = json!("signet");
+    output["network"] = json!(network::name());
     output["chain"] = json!(chain.as_str());
     output["htlc_amount"] = json!(plan.tx.output[0].value.to_sat().to_string());
     output["change_vout"] = json!("1");
@@ -2071,7 +2082,7 @@ pub fn sign_signet_redeem(
     )
     .map_err(|_| invalid())?;
     result["format"] = json!("purity-signet-redeem-signature-v1");
-    result["network"] = json!("signet");
+    result["network"] = json!(network::name());
     result["chain"] = json!(chain);
     result["funding_notice_id"] = json!(notice_id);
     result["funding_txid"] = json!(spend.funding_txid);
@@ -2229,7 +2240,7 @@ pub fn assemble_signet_participant_redeem(
         )
         .map_err(|_| invalid())?;
     Ok(json!({
-        "format":"purity-signet-participant-redeem-v1","network":"signet","chain":ownership["first"]["chain"],
+        "format":"purity-signet-participant-redeem-v1","network":network::name(),"chain":ownership["first"]["chain"],
         "trade_id":terms.trade_id(),"agreement_id":terms.agreement_id(),
         "funding_notice_id":first_notice,"funding_txid":first_outpoint.txid.to_string(),"funding_wtxid":request.first_funding_wtxid,
         "observed_funding_notice_id":second_notice,"observed_funding_txid":second_outpoint.txid.to_string(),
@@ -2355,7 +2366,7 @@ pub fn assemble_signet_first_redeem(
             false,
         )
         .map_err(|_| invalid())?;
-    Ok(json!({"format":"purity-signet-first-redeem-v1","network":"signet","trade_id":terms.trade_id(),
+    Ok(json!({"format":"purity-signet-first-redeem-v1","network":network::name(),"trade_id":terms.trade_id(),
         "agreement_id":terms.agreement_id(),"chain":ownership["second"]["chain"],"funding_notice_id":notice_id,
         "funding_txid":prevout.txid.to_string(),"funding_wtxid":witness_id,"txid":txid,"wtxid":tx.compute_wtxid().to_string(),
         "vsize":tx.vsize().to_string(),"fee_sat":fee,"signed_tx_hex":hex::encode(consensus::serialize(&tx)),
@@ -2420,7 +2431,7 @@ pub fn verify_signet_refund_candidate(
         .map_err(|_| invalid())?;
     let terms = agreement.validated();
     Ok(json!({
-        "format":"purity-signet-verified-refund-v1","network":"signet","chain":chain,"leg":request.leg,
+        "format":"purity-signet-verified-refund-v1","network":network::name(),"chain":chain,"leg":request.leg,
         "trade_id":terms.trade_id(),"agreement_id":terms.agreement_id(),
         "funding_txid":funding["txid"],"funding_wtxid":funding["wtxid"],"funding_vout":"0",
         "refund_locktime":refund.lock_time.to_consensus_u32().to_string(),
@@ -2491,7 +2502,7 @@ pub fn sign_signet_refund(
         .verify_signed_spend(&refund, intent.prevout, &original.output[0], true)
         .map_err(|_| invalid())?;
     result["format"] = "purity-signet-refund-candidate-v1".into();
-    result["network"] = "signet".into();
+    result["network"] = network::name().into();
     result["chain"] = chain.into();
     result["funding_txid"] = funding["txid"].clone();
     result["funding_wtxid"] = funding["wtxid"].clone();

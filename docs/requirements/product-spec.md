@@ -1,6 +1,6 @@
 # Product specification
 
-Purity Atomic Swap lets peers agree on and execute a test-network exchange between Bitcoin Core (BTC) and Bitcoin Purity (BTC1). The system combines signed order negotiation, replaceable message transport, and a locally authorized two-chain HTLC workflow.
+Purity Atomic Swap lets peers agree on and execute an exchange between Bitcoin Core (BTC) and Bitcoin Purity (BTC1). The system combines signed order negotiation, replaceable message transport, and a locally authorized two-chain HTLC workflow.
 
 ## Supported environments
 
@@ -8,8 +8,9 @@ Purity Atomic Swap lets peers agree on and execute a test-network exchange betwe
 | --- | --- | --- |
 | Isolated Bitcoin Core and Bitcoin Purity regtest | Development, controlled funding and refund, and fault and recovery testing | Native runtime and browser workbench with configured Electrum services |
 | Public Bitcoin Core Signet and Bitcoin Purity Signet | Test-coin workflows and the fixed two-profile demonstration | Browser Signet wallets and a same-origin Electrum gateway |
+| Bitcoin Core and Bitcoin Purity mainnet | Swaps with real coins | Browser mainnet wallets and a same-origin gateway with the official Bitcoin Purity Electrum service and an operator-supplied Bitcoin Core service |
 
-Mainnet is disabled. Full project acceptance, an independent external security audit, and explicit release authorization are release gates. See [the specifications status](../../specs/status.json) and the [security policy](../security.md).
+Mainnet is enabled for the browser wallet. [TASK-019](../tasks/TASK-019.md) records its validation and limits. No independent external security audit has taken place. Public release requires explicit authorization. See [the specifications status](../../specs/status.json) and the [security policy](../security.md).
 
 ## Currency names and signed market
 
@@ -47,6 +48,18 @@ The app guides the operator through wallets, negotiation, preparation, funding, 
 
 The taker can use a preimage from the verified original Bitcoin Core mempool spend for the Bitcoin Purity leg. Both settlement thresholds still apply. A resumed demo continues under the original agreement. See the [two-profile Signet runbook](../signet-manual-acceptance.md).
 
+## Swaps on mainnet
+
+The user selects mainnet explicitly; the page opens on Signet otherwise. A mainnet wallet has its own keys, `bc1` addresses, browser database and backups, and it refuses orders, records and backups from another network. The interface shows the network at all times, names the chain next to every address, and states before funding that real funds are at risk and that the software has not been externally audited.
+
+Order forms on mainnet require the maker to choose confirmations, chain work and deadlines. The fixed demo is not available.
+
+Each user also sets a local minimum of added chain work before second funding, before the first redemption, and in settlement reviews. It can require the work of many mainnet blocks. The chain work in an order cannot, because one mainnet block already exceeds its largest value.
+
+The wallet uses one Electrum service per chain. The local gateway uses the official Bitcoin Purity service by default. The person who runs the gateway supplies the Bitcoin Core service and can replace the Bitcoin Purity service. The wallet verifies block headers from a fixed checkpoint and requires a Merkle proof for every confirmed transaction. A service can still withhold blocks or transactions.
+
+Bitcoin Core and Bitcoin Purity share their history up to height 961631 without replay protection. The wallet funds a swap only with coins that descend from a coinbase mined after Bitcoin Purity activation. A user whose coins lack such an ancestor first needs one qualifying coin to combine them with. See the [chain evidence specification](../../specs/local-wallet/mainnet-chain-evidence-v1.md).
+
 ## Message relays
 
 Signed public events and encrypted peer messages travel through public Nostr relays. Each Purity event is carried whole inside a Nostr event, and every client verifies it end to end. A relay can delay, drop or withhold messages, but it cannot forge, alter or decrypt them. The demo uses `wss://relay.bitcoinpurity.org` by default, and users can configure other relays. The project ships no relay of its own. See the [relay transport](../../specs/relay/v1/README.md).
@@ -61,15 +74,16 @@ The public Signet browser gateway uses one preset Electrum service per chain. Th
 | --- | --- |
 | [REQ-001](../../input/requirements.md#req-001-repository-and-ownership) | Private project and explicit release decisions |
 | [REQ-002](../../input/requirements.md#req-002-engineering-workflow) | Scoped changes, validation, and synchronized [task traceability](../tasks/README.md) |
-| [REQ-003](../../input/requirements.md#req-003-implementation-and-network-scope) | Independent layers, Rust/WASM and TypeScript, and test-network scope |
+| [REQ-003](../../input/requirements.md#req-003-implementation-and-network-scope) | Independent layers, Rust/WASM and TypeScript, and supported networks |
 | [REQ-004](../../input/requirements.md#req-004-orders-and-inventory) | Signed orders, fills, revisions, and inventory |
 | [REQ-005](../../input/requirements.md#req-005-htlcs-and-transaction-authority) | Two HTLCs and locally authorized funds movement |
 | [REQ-006](../../input/requirements.md#req-006-transport-infrastructure-and-recovery) | Replaceable infrastructure, including public Nostr relays that may negotiate WebSocket compression, private messages, and encrypted recovery |
 | [REQ-007](../../input/requirements.md#req-007-security-and-privacy) | Documented [threat model](../threat-model.md), evidence, and privacy assumptions |
-| [REQ-008](../../input/requirements.md#req-008-validation-and-release-gates) | [Validation suites](../testing.md), independent audit, and release gates |
+| [REQ-008](../../input/requirements.md#req-008-validation-and-release-gates) | [Validation suites](../testing.md) and release gates |
 | [REQ-009](../../input/requirements.md#req-009-experimental-implementation) | Experimental implementation and distinct acceptance decisions |
 | [REQ-010](../../input/requirements.md#req-010-reviewed-protocol-baseline) | Frozen draft-v3 baseline and recorded Phase 0 approval |
 | [REQ-011](../../input/requirements.md#req-011-browser-swaps-on-two-public-signets) | Public Signet browser trading and original-case recovery |
 | [REQ-012](../../input/requirements.md#req-012-live-signet-demo) | Fixed two-profile Signet live demo |
 | [REQ-013](../../input/requirements.md#req-013-electrum-chain-access) | Electrum online access and live demo trust boundary |
 | [REQ-014](../../input/requirements.md#req-014-currency-names-and-protocol-market) | Unified names, new signed market identities and historical evidence preservation |
+| [REQ-015](../../input/requirements.md#req-015-browser-swaps-on-mainnet) | Mainnet browser swaps with authenticated chain evidence |

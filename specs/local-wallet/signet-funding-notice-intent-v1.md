@@ -1,6 +1,6 @@
 # Signet FUNDING_NOTICE Enduring Intention Before Signing v1
 
-REQ-006 / REQ-009 / TASK-010. Maintain the result of the original Native, FUNDING_NOTICE/PRIVATE wire format and open publicpurity-signet-local-funding-notice- v1 to fill the break gap left after signing. Open Funds Acceptance Extension, Phase8 – 9 Open, mainnet Disable.
+REQ-006 / REQ-009 / TASK-010. Maintain the result of the original Native, FUNDING_NOTICE/PRIVATE wire format and open publicpurity-signet-local-funding-notice- v1 to fill the break gap left after signing. Open Funds Acceptance Extension, Phase8 – 9 Open.
 
 ## Source & Slot
 

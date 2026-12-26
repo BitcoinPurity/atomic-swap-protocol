@@ -1,6 +1,6 @@
 # Original Signet terminates signature file with independent PIVATE encapsulation interface v1
 
-REQ-006 / REQ-009 / TASK-010. [Internal acceptance](signet-terminal-signature-recovery-v1.md) and [Independent Envelope](signet-terminal-private-v1.md). The static page connection. SDK, Native, old WAL and finance doors are still closed. Open funds extension, Phase8 - 9 Open, mainnet banned.
+REQ-006 / REQ-009 / TASK-010. [Internal acceptance](signet-terminal-signature-recovery-v1.md) and [Independent Envelope](signet-terminal-private-v1.md). The static page connection. SDK, Native, old WAL and finance doors are still closed. Open funds extension, Phase8 - 9 Open.
 
 ## Original documents and local evidence approval
 

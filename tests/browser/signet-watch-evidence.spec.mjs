@@ -111,6 +111,29 @@ test('an older Signet watch stays indexed across observation, recheck and cold o
   expect(result.reopened).toEqual(result.latest);
 });
 
+test('hundreds of small payments to a contract script do not stop its Signet watch', async ({page}) => {
+  await installEvidenceWatch(page, {initialPurity: 327022});
+  const result = await page.evaluate(async () => {
+    const h = window.evidenceHarness, state = h.states.purity;
+    const leg = h.watch.ownership.first.chain === 'purity' ? 'first' : 'second', script = h.watch.ownership[leg].script_pubkey;
+    const digest = async data => new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+    state.height = 327023;
+    state.transactions = await Promise.all(Array.from({length: 300}, async (_, index) => {
+      const tx_hex = '0200000001' + index.toString(16).padStart(64, '0') + '0000000000ffffffff01' + '4a01000000000000' +
+        (script.length / 2).toString(16).padStart(2, '0') + script + '00000000';
+      const id = await digest(await digest(Uint8Array.from(tx_hex.match(/../g), byte => parseInt(byte, 16))));
+      return {txid: Array.from(id.reverse(), byte => byte.toString(16).padStart(2, '0')).join(''), tx_hex, height: 327023, block_hash: h.fixtures.purity.hashes[1]};
+    }));
+    const cycle = await h.wallet.observeSwapWatch(h.trade, h.readers), evidence = await h.wallet.getSwapWatchEvidence(h.trade);
+    const id = h.wallet.id; h.wallet.close();
+    const session = await h.Wallet.open(id, h.unlock, h.w);
+    let reopened;
+    try {reopened = await session.getSwapWatchEvidence(h.trade);} finally {session.close();}
+    return {outcome: cycle[leg].outcome, pause: cycle[leg].pause, outputs: cycle[leg].latest?.matches.length, unchanged: JSON.stringify(evidence) === JSON.stringify(reopened)};
+  });
+  expect(result).toEqual({outcome: 'observed', pause: null, outputs: 300, unchanged: true});
+});
+
 test('large indexed Signet transaction evidence deduplicates encrypted chunks and restores exactly', async ({page, browser}) => {
   const {trade} = await installEvidenceWatch(page, {initialPurity: 327022});
   const result = await page.evaluate(async () => {
@@ -185,17 +208,19 @@ test('Signet watch evidence explicitly preserves legacy gaps and never manufactu
  await installEvidenceWatch(page,{legacy:true});const result=await page.evaluate(async()=>{const h=window.evidenceHarness;await h.wallet.observeSwapWatch(h.trade,h.readers);const view=await h.wallet.getSwapWatchEvidence(h.trade);h.wallet.close();for(const r of Object.values(h.readers))r.close();return view;});for(const side of ['first','second']){expect(result[side].initial_evidence_missing).toBe(true);expect(result[side].captures).toEqual([]);expect(result[side].records.map(r=>r.phase)).toEqual(['installed','unproved']);expect(result[side].history_completeness_proved).toBe(false);}
 });
 
-for(const mode of ['abort-transaction','source-change','capacity'])test(`Signet watch evidence ${mode} rejects partial historical writes and observation advancement`,async({page})=>{
+for(const mode of ['abort-transaction','source-change','capacity'])test(`Signet watch evidence ${mode} ${mode==='capacity'?'still records the observation beyond the portable limit':'rejects partial historical writes and observation advancement'}`,async({page})=>{
  await installEvidenceWatch(page,{initialPurity:327022});const result=await page.evaluate(async mode=>{
   const h=window.evidenceHarness,before=await h.wallet.getSwapWatchEvidence(h.trade),rows=await h.journal(),watchRow=rows.find(([s])=>s.startsWith('watch/')),side=h.watch.ownership.first.chain==='purity'?'first':'second';h.states.purity.height=327023;
   const write=async(action)=>{const db=await new Promise(resolve=>{const r=indexedDB.open('purity-signet-wallet-v1',2);r.onsuccess=()=>resolve(r.result);});try{await new Promise((resolve,reject)=>{const tx=db.transaction('funding','readwrite',{durability:'strict'});action(tx.objectStore('funding'));tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});}finally{db.close();}};
   const originalPut=IDBObjectStore.prototype.put,capacity='capacity/'+h.wallet.id+'/'+'cc'.repeat(32);let injected=false;
   if(mode==='abort-transaction')IDBObjectStore.prototype.put=function(value,key){if(String(key).startsWith('watch-evidence-head/')&&String(key).endsWith('/'+side)){injected=true;throw Error('test strict transaction failure');}return originalPut.call(this,value,key);};
   if(mode==='source-change')h.states.purity.onBlock=async()=>{if(injected)return;injected=true;const r=watchRow[1],changed=r.ciphertext.slice(0);new Uint8Array(changed)[0]^=1;await write(s=>s.put({...r,ciphertext:changed},watchRow[0]));};
-  if(mode==='capacity'){await write(s=>s.put({iv:'00'.repeat(12),ciphertext:new ArrayBuffer(32*1024*1024)},capacity));injected=true;}
+  if(mode==='capacity'){await write(s=>s.put({iv:'00'.repeat(12),ciphertext:new ArrayBuffer(32*1024*1024)},capacity));injected=!(await h.wallet.getRecoveryCapacity()).exportable;}
   let failed=false;try{await h.wallet.observeSwapWatch(h.trade,h.readers);}catch{failed=true;}finally{IDBObjectStore.prototype.put=originalPut;if(mode==='source-change')await write(s=>s.put(watchRow[1],watchRow[0]));if(mode==='capacity')await write(s=>s.delete(capacity));}
   const after=await h.wallet.getSwapWatchEvidence(h.trade),stored=await h.wallet.getSwapWatchObservations(h.trade),blobCount=(await h.journal()).filter(([s])=>s.startsWith('watch-evidence/')).length;h.wallet.close();for(const r of Object.values(h.readers))r.close();return {failed,injected,unchanged:JSON.stringify(before[side])===JSON.stringify(after[side]),stored:stored[side],blobCount};
- },mode);expect(result).toEqual({failed:true,injected:true,unchanged:true,stored:null,blobCount:2});
+ },mode);
+ if(mode==='capacity')expect(result).toMatchObject({failed:false,injected:true,unchanged:false,stored:{outcome:'observed',pause:null,latest:{tip_height:'327023'}},blobCount:3});
+ else expect(result).toEqual({failed:true,injected:true,unchanged:true,stored:null,blobCount:2});
 });
 
 

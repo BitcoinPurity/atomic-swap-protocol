@@ -1,20 +1,54 @@
-use crate::{script_scan::BrowserSignetScriptScan, swap::integer};
-use bitcoin::{block::Header, BlockHash, OutPoint, Transaction, Txid};
+use crate::{
+    network::{self, MAX_HEADER_PAGE},
+    script_scan::BrowserSignetScriptScan,
+    swap::integer,
+};
+use bitcoin::{block::Header, BlockHash, OutPoint, Transaction, TxMerkleNode, Txid};
 use purity_chain_backends::{
-    ChainKind, RegtestHeaderPath, RegtestRuntimeProfile, SignetHeaderPath,
-    SignetIndexedIsolationRequest, SignetInputIsolation, VerifiedOutpointScan,
-    MAX_SIGNET_ANCESTRY_SPENDS,
+    ChainKind, InclusionProof, IsolationInclusion, PublicNetwork, RegtestHeaderPath,
+    RegtestRuntimeProfile, SignetHeaderPath, SignetIndexedIsolationRequest, SignetInputIsolation,
+    VerifiedOutpointScan, MAX_SIGNET_ANCESTRY_SPENDS,
 };
 use serde::Deserialize;
 use serde_json::json;
 use std::str::FromStr;
 use wasm_bindgen::prelude::*;
 
-fn public_signet_chain(chain: &str) -> Result<ChainKind, JsValue> {
+pub(super) fn public_signet_chain(chain: &str) -> Result<ChainKind, JsValue> {
     match chain {
         "bitcoin" => Ok(ChainKind::Bitcoin),
         "purity" => Ok(ChainKind::Purity),
         _ => Err(JsValue::from_str("unsupported Signet chain")),
+    }
+}
+
+/// The `merkle` object of a confirmed mainnet row.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ElectrumMerkle {
+    position: String,
+    branch: Vec<TxMerkleNode>,
+    coinbase: Option<ElectrumCoinbase>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ElectrumCoinbase {
+    tx_hex: String,
+    branch: Vec<TxMerkleNode>,
+}
+
+impl ElectrumMerkle {
+    pub(super) fn proof(&self) -> Result<InclusionProof, JsValue> {
+        let coinbase = self.coinbase.as_ref().map(|first| {
+            let transaction = crate::transactions::transaction(&first.tx_hex)?;
+            Ok::<_, JsValue>((transaction, first.branch.clone()))
+        });
+        Ok(InclusionProof {
+            position: isolation_vout(&self.position)?,
+            branch: self.branch.clone(),
+            coinbase: coinbase.transpose()?,
+        })
     }
 }
 
@@ -32,6 +66,8 @@ struct ElectrumIsolationInput {
     opposite_min_depth: String,
     intended_max_age_seconds: String,
     opposite_max_age_seconds: String,
+    intended_merkle: Option<ElectrumMerkle>,
+    opposite_merkle: Option<ElectrumMerkle>,
 }
 
 #[derive(Deserialize)]
@@ -42,6 +78,14 @@ struct ElectrumAncestrySpend {
     txid: String,
     tx_hex: String,
     next_vout: String,
+    merkle: Option<ElectrumMerkle>,
+}
+
+fn require_network(network: PublicNetwork) -> Result<(), JsValue> {
+    if network::selected() != network {
+        return Err(JsValue::from_str("evidence is for another public network"));
+    }
+    Ok(())
 }
 
 fn isolation_vout(text: &str) -> Result<u32, JsValue> {
@@ -66,10 +110,14 @@ fn verify_indexed_signet_isolation(
         return Err(invalid());
     }
     let mut steps = Vec::with_capacity(request.ancestry.len());
+    let mut proofs = Vec::new();
     for step in request.ancestry {
         let tx = crate::transactions::transaction(&step.tx_hex)?;
         if tx.compute_txid() != isolation_txid(&step.txid)? {
             return Err(invalid());
+        }
+        if let Some(merkle) = step.merkle {
+            proofs.push(merkle.proof()?);
         }
         steps.push((
             integer(&step.height)?,
@@ -82,6 +130,11 @@ fn verify_indexed_signet_isolation(
         .iter()
         .map(|(height, position, tx, next)| (*height, *position, tx, *next))
         .collect::<Vec<_>>();
+    let coinbases = match (request.intended_merkle, request.opposite_merkle) {
+        (None, None) if proofs.is_empty() => None,
+        (Some(intended), Some(opposite)) => Some((intended.proof()?, opposite.proof()?)),
+        _ => return Err(invalid()),
+    };
     let root_height = integer(&request.root_height)?;
     let proof = intended
         .verify_indexed_input_isolation(
@@ -103,6 +156,13 @@ fn verify_indexed_signet_isolation(
                     integer(&request.intended_max_age_seconds)?,
                     integer(&request.opposite_max_age_seconds)?,
                 ],
+                inclusion: coinbases
+                    .as_ref()
+                    .map(|(intended, opposite)| IsolationInclusion {
+                        intended,
+                        opposite,
+                        ancestry: &proofs,
+                    }),
             },
         )
         .map_err(|_| invalid())?;
@@ -117,7 +177,48 @@ pub struct BrowserSignetHeaderPath {
 
 #[wasm_bindgen]
 impl BrowserSignetHeaderPath {
+    /// Authenticates retained headers through `height` against the headers of this instance.
+    pub fn from_mainnet_window(
+        chain: &str,
+        height: &str,
+        headers_hex: &str,
+    ) -> Result<Self, JsValue> {
+        let chain = public_signet_chain(chain)?;
+        let raw = bytes(headers_hex, MAX_HEADER_PAGE * Header::SIZE)?;
+        let start = (integer(height)? + 1).checked_sub((raw.len() / Header::SIZE) as u64);
+        let path = start
+            .ok_or(())
+            .and_then(|start| {
+                network::with_mainnet_headers(chain, |known| known.with_headers(start, &raw))
+            })
+            .map_err(|_| JsValue::from_str("mainnet headers do not connect to the known chain"))?;
+        Ok(Self { chain, path })
+    }
+
+    /// Checks one confirmed row and returns its transaction ID.
+    pub fn verify_inclusion(
+        &self,
+        height: &str,
+        transaction_hex: &str,
+        merkle_json: Option<String>,
+    ) -> Result<String, JsValue> {
+        let invalid = || JsValue::from_str("invalid transaction inclusion proof");
+        let proof = merkle_json
+            .map(|raw| {
+                serde_json::from_str::<ElectrumMerkle>(&raw)
+                    .map_err(|_| invalid())?
+                    .proof()
+            })
+            .transpose()?;
+        let transaction = crate::transactions::transaction(transaction_hex)?;
+        self.path
+            .check_inclusion(integer(height)?, &transaction, proof.as_ref())
+            .map_err(|_| invalid())?;
+        Ok(transaction.compute_txid().to_string())
+    }
+
     pub fn from_electrum_headers(chain: &str, headers_hex: &str) -> Result<Self, JsValue> {
+        require_network(PublicNetwork::Signet)?;
         let chain = public_signet_chain(chain)?;
         let raw = bytes(headers_hex, SignetHeaderPath::MAX_ELECTRUM_HEADERS * 80)?;
         let path = SignetHeaderPath::from_electrum_headers(chain, &raw)
@@ -130,6 +231,7 @@ impl BrowserSignetHeaderPath {
         height: &str,
         headers_hex: &str,
     ) -> Result<Self, JsValue> {
+        require_network(PublicNetwork::Signet)?;
         let chain = public_signet_chain(chain)?;
         let raw = bytes(headers_hex, 12 * Header::SIZE)?;
         let path = SignetHeaderPath::from_electrum_window(chain, integer(height)?, &raw)
@@ -272,7 +374,7 @@ impl BrowserSignetHeaderPath {
             verify_indexed_signet_isolation(&self.path, &opposite.path, now_utc, request_json)?;
         Ok(json!({
             "format": "purity-signet-input-isolation-v1",
-            "network": "signet",
+            "network": self.path.network().as_str(),
             "intended_chain": self.chain.as_str(),
             "opposite_chain": opposite.chain.as_str(),
             "intended_tip": proof.intended_tip.to_string(),
@@ -313,9 +415,9 @@ impl BrowserSignetHeaderPath {
 
     pub fn tip(&self) -> String {
         json!({
-            "network": "signet",
+            "network": self.path.network().as_str(),
             "chain": self.chain.as_str(),
-            "checkpoint_height": SignetHeaderPath::CHECKPOINT_HEIGHT.to_string(),
+            "checkpoint_height": self.path.network().checkpoint_height().to_string(),
             "height": self.path.tip_height().to_string(),
             "tip_hash": self.path.tip_hash().to_string(),
             "mtp": self.path.tip_mtp().to_string(),

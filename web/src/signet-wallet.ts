@@ -1,3 +1,4 @@
+import {mainnet, publicNetwork, type PublicNetwork} from "./public-network.js";
 import type { NostrVerifier } from "./nostr-relay.js";
 import type { BrowserSignetReader, BrowserSignetScriptDiscovery, SignetVerifier, SignetConfirmedSpendProof, SignetHistoryProof, SignetFundingIsolationReviewHandle } from "./signet-reader.js";
 
@@ -13,14 +14,14 @@ type WalletKey = Readonly<{
 
 export type SignetWalletPublic = Pair<WalletKey> & Readonly<{
   format: "purity-signet-wallet-public-v1";
-  network: "signet";
+  network: PublicNetwork;
   funds_authorized: false;
   signing_authorized: false;
   broadcast_authorized: false;
 }>;
 
 export type SignetWalletObservation = Pair<BrowserSignetScriptDiscovery> & Readonly<{
-  network: "signet";
+  network: PublicNetwork;
   funds_authorized: false;
 }>;
 
@@ -41,8 +42,13 @@ export type SignetIsolatedSettlementHandle = SignetSettlementReviewHandle & {
 };
 
 export type SignetWalletVerifier = NostrVerifier & {
+  seal_wallet_slot(key: Uint8Array, slot: string): string;
+  open_wallet_slot(key: Uint8Array, name: string): string;
   BrowserSignetHeaderPath?: SignetVerifier["BrowserSignetHeaderPath"];
   inspect_electrum_script_history?: SignetVerifier["inspect_electrum_script_history"];
+  mainnet_header_height?: SignetVerifier["mainnet_header_height"];
+  add_mainnet_headers?: SignetVerifier["add_mainnet_headers"];
+  mainnet_header_window?: SignetVerifier["mainnet_header_window"];
   BrowserSignetFundingIsolationReview?: SignetVerifier["BrowserSignetFundingIsolationReview"];
   BrowserSignetSettlementReview?: new (request: string, first: SignetConfirmedSpendProof, second: SignetConfirmedSpendProof,
     firstHistory: SignetHistoryProof, secondHistory: SignetHistoryProof, now: string) => SignetSettlementReviewHandle;
@@ -133,12 +139,14 @@ export type SignetWalletVerifier = NostrVerifier & {
 type Reader = Pick<BrowserSignetReader, "getVerifiedSnapshot" | "discoverConfirmedScript"> &
   Partial<Pick<BrowserSignetReader, "getWatchSnapshot">>;
 
+const addressPattern = mainnet ? /^bc1q[0-9a-z]{38}$/ : /^tb1q[0-9a-z]{38}$/;
+
 function walletPublic(value: unknown): SignetWalletPublic {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
       Object.keys(value).sort().join() !== "bitcoin,broadcast_authorized,format,funds_authorized,network,purity,signing_authorized")
     throw Error("invalid Signet wallet identity");
   const wallet = value as SignetWalletPublic;
-  if (wallet.format !== "purity-signet-wallet-public-v1" || wallet.network !== "signet" ||
+  if (wallet.format !== "purity-signet-wallet-public-v1" || wallet.network !== publicNetwork ||
       wallet.funds_authorized !== false || wallet.signing_authorized !== false || wallet.broadcast_authorized !== false)
     throw Error("invalid Signet wallet identity");
   for (const chain of chains) {
@@ -146,7 +154,7 @@ function walletPublic(value: unknown): SignetWalletPublic {
     if (!key || typeof key !== "object" || Object.keys(key).sort().join() !== "activation_block_hash,address,pubkey,script_pubkey" ||
         typeof key.activation_block_hash !== "string" || !/^[0-9a-f]{64}$/.test(key.activation_block_hash) ||
         typeof key.pubkey !== "string" || !/^(02|03)[0-9a-f]{64}$/.test(key.pubkey) ||
-        typeof key.address !== "string" || !/^tb1q[0-9a-z]{38}$/.test(key.address) ||
+        typeof key.address !== "string" || !addressPattern.test(key.address) ||
         typeof key.script_pubkey !== "string" || !/^0014[0-9a-f]{40}$/.test(key.script_pubkey))
       throw Error("invalid Signet wallet chain identity");
   }
@@ -212,7 +220,7 @@ export async function observeSignetWallet(
   const snapshots = await both("chain tip read", async chain => {
     const reader = readers[chain];
     const snapshot = await (reader.getWatchSnapshot ? reader.getWatchSnapshot(starts[chain], stop) : reader.getVerifiedSnapshot(stop));
-    if (snapshot.chain !== chain || snapshot.network !== "signet" || snapshot.funds_authorized !== false ||
+    if (snapshot.chain !== chain || snapshot.network !== publicNetwork || snapshot.funds_authorized !== false ||
         snapshot.activation_block_hash !== keys[chain].activation_block_hash)
       throw Error("Signet wallet chain identity mismatch");
     return snapshot;
@@ -220,7 +228,7 @@ export async function observeSignetWallet(
   const observations = await both("script history read", async chain => {
     const snapshot = snapshots[chain], script = keys[chain].script_pubkey;
     const found = await readers[chain].discoverConfirmedScript(snapshot, script, starts[chain], stop);
-    if (found.chain !== chain || found.network !== "signet" ||
+    if (found.chain !== chain || found.network !== publicNetwork ||
         found.tip_hash !== snapshot.tip_hash || found.tip_height !== snapshot.height ||
         found.script_pubkey !== script || found.start_height !== starts[chain] ||
         found.funds_authorized !== false || found.utxo_status !== "unknown" || found.mempool_status !== "unknown" ||
@@ -228,5 +236,5 @@ export async function observeSignetWallet(
       throw Error("Signet wallet observation binding mismatch");
     return found;
   });
-  return Object.freeze({network: "signet", ...observations, funds_authorized: false});
+  return Object.freeze({network: publicNetwork, ...observations, funds_authorized: false});
 }

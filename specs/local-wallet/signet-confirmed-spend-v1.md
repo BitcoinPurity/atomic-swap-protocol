@@ -42,4 +42,4 @@ proof. Read-only summaries do not grant any action privileges. Do not write wall
 Include consensus certification that the entire UTXO chain is not being implemented, and do not check HTLC branch/signature, engagement payment, fees,
 Secret life cycle, double-chain risk, record history or reorganization recovery. Follow-up Native double-chain review MUST independent validation
 These facts and the two-chain financial segregation, which allows local inventory changes only after rigorous clearance/sustainable coordination. No substitute for a normal JSON summary.
-Transparent certificate. Publicization of double Signet HTLC success/refund/relaunch, A10 – A12 and independent audit not completed, mainnet disabled.
+Transparent certificate. Publicization of double Signet HTLC success/refund/relaunch, A10 – A12 and independent audit not completed.

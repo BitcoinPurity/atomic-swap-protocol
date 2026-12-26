@@ -52,8 +52,8 @@ const invalid = () => Error("invalid Signet order transport history");
 function fields(value: object, expected: string): void {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).sort().join() !== expected) throw invalid();
 }
-export function transportUint(value: string): bigint {
-  if (typeof value !== "string" || !/^(0|[1-9][0-9]{0,19})$/.test(value) || BigInt(value) > 18446744073709551615n) throw invalid();
+export function transportUint(value: string, bits = 64n): bigint {
+  if (typeof value !== "string" || !/^(0|[1-9][0-9]{0,38})$/.test(value) || BigInt(value) >= 1n << bits) throw invalid();
   return BigInt(value);
 }
 export function transportRelays(values: readonly string[]): readonly string[] {

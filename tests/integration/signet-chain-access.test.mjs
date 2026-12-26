@@ -48,11 +48,13 @@ script = '23'*32
 pending = '44'*32
 
 @contextmanager
-def fixture_call(chain, *, position_history=False):
+def fixture_call(chain, network='signet', *, position_history=False):
     rows = [activation[chain], *successors[chain]['successors']]
     moved = False
-    def call(method, params):
+    def call(method, params, batch=False):
         nonlocal moved
+        if batch:
+            return [call(method, arguments) for arguments in params]
         if method == 'blockchain.headers.subscribe':
             assert params == []
             n = 1 if moved else 2

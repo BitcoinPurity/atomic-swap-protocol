@@ -1,6 +1,6 @@
 # Signet Private Receipt Proposal Transportation and Enduring Receipts v1
 
-REQ-006 / REQ-009 / TASK-010. Continue [Local private proposal signed](signet-receipt-proposal-v1.md)* The original RECEIPT_PROPOSE and PRIVATE, without adding wirre messages, signature fields, money transactions or inventory resolutions. Add to this item a comparison of independent dispatch approvals, posting logs, each other ' s authentication receipts and current receipt for the individual. Not public TRADE_RECEIPT signing/publicating or privacy interface. Publicly renew the receipt and inspection of Signet funds, no independent audit arrangements, mainnet ban.
+REQ-006 / REQ-009 / TASK-010. Continue [Local private proposal signed](signet-receipt-proposal-v1.md)* The original RECEIPT_PROPOSE and PRIVATE, without adding wirre messages, signature fields, money transactions or inventory resolutions. Add to this item a comparison of independent dispatch approvals, posting logs, each other ' s authentication receipts and current receipt for the individual. Not public TRADE_RECEIPT signing/publicating or privacy interface. Publicly renew the receipt and inspection of Signet funds, no independent audit arrangements.
 
 ## SDK
 

@@ -203,9 +203,11 @@ pub(super) fn observe_electrum_recovery_contract(
         start,
         tip.height,
         &proof.history.transactions.to_string(),
-        |height, hash| {
-            path.block_hash_at(height)
-                .is_none_or(|expected| expected == hash)
+        |height, hash, _, merkle| {
+            merkle.is_none()
+                && path
+                    .block_hash_at(height)
+                    .is_none_or(|expected| expected == hash)
         },
     )?;
     let found = matches.iter().find(|value| value.outpoint == bound.point);

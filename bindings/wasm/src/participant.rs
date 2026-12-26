@@ -2,7 +2,7 @@ use crate::{
     chain::BrowserOutpointScan,
     funding::{validate_frozen_browser_funding, validate_frozen_browser_spend},
     mempool::validate_browser_mempool_preimage,
-    risk::{chain_input, notice_binding, LocalChainRisk},
+    risk::{chain_input, chainwork, notice_binding, LocalChainRisk},
     swap::integer,
     transactions::{build_swap_spend, decode, transaction, verify_swap_spend_signature, Context},
 };
@@ -228,7 +228,7 @@ fn plan_body(
         || creation > height
         || confirms != height - creation + 1
         || confirms < u64::from(policy.min_confirmations)
-        || integer(&t.chainwork_delta)? < policy.min_chainwork_delta
+        || chainwork(&t.chainwork_delta).is_none_or(|work| work < policy.min_chainwork_delta)
         || integer(&t.amount_sat)? != target_leg.amount
         || t.script_pubkey != hex::encode(target_leg.htlc.script_pubkey().as_bytes())
         || integer(&t.refund_locktime)? != lock

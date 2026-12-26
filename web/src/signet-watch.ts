@@ -1,5 +1,6 @@
 import type { ChainScriptMatch } from "./chain-backend.js";
 import type { SignetFundingMempoolHint } from "./signet-reader.js";
+import { maxScriptRows } from "./signet-electrum.js";
 
 type Chain = "bitcoin" | "purity";
 type WatchMatch = Omit<ChainScriptMatch, "spend"> & Readonly<{wtxid?: string;
@@ -116,7 +117,7 @@ export function advanceSignetWatchLeg(
           observed_tip_hash: observation.tip_hash, observed_tip_height: observation.tip_height},
       } : base);
     }
-    if (entries.size > 256) fault = "history_limit";
+    if (entries.size > maxScriptRows) fault = "history_limit";
     else {
       history = [...entries.values()];
       latest = observation;

@@ -1,6 +1,6 @@
 # Independent acceptance of the Native check and wallet for original RJECT signature v1
 
-REQ-006 / REQ-009 / TASK-010. Only restore the exact event of my original prepared REJECT. RJECT doesn't change inventory. This instruction shall not be used for rolling back to follow-up ACCEPT, control or final accounting. Wire, old v1 Validator, original duration and database version maintained. Mainnet is disabled, and the public funds acceptance is delayed.
+REQ-006 / REQ-009 / TASK-010. Only restore the exact event of my original prepared REJECT. RJECT doesn't change inventory. This instruction shall not be used for rolling back to follow-up ACCEPT, control or final accounting. Wire, old v1 Validator, original duration and database version maintained. The public funds acceptance is delayed.
 
 ## Native
 

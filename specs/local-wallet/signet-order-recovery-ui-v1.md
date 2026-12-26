@@ -1,6 +1,6 @@
 # Static page original marker ORDER signature retrieve interface v1
 
-REQ-006 / REQ-009 / TASK-010. Access [The former ORDER independently adopted SDK](signet-order-signature-recovery-v1.md). Do not change SDK, Native, wre or old v1 verification. Mainnet is disabled, and the public funds acceptance is delayed.
+REQ-006 / REQ-009 / TASK-010. Access [The former ORDER independently adopted SDK](signet-order-signature-recovery-v1.md). Do not change SDK, Native, wre or old v1 verification. The public funds acceptance is delayed.
 
 ## Source and original document
 

@@ -1,3 +1,4 @@
+import {forkHeight} from "./public-network.js";
 import type {SignetIsolationLocator} from "./signet-reader.js";
 
 export type IsolationPoint = Readonly<{txid: string; vout: string}>;
@@ -11,7 +12,6 @@ export type SignedIsolationTransfer = Readonly<{raw: string; txid: string; wtxid
 
 const maxInputs = 32;
 const maxAncestry = 128;
-const forkHeight = 327022n;
 
 export async function findIsolationLocator(
   point: IsolationPoint, height: string, oppositeHeight: string, minDepth: string, oppositeDepth: string,
@@ -26,7 +26,7 @@ export async function findIsolationLocator(
     if (visited.has(key)) continue;
     visited.add(key);
     const tx = await lookup(current, ancestry[0]?.height);
-    if (!tx || BigInt(tx.height) <= forkHeight) continue;
+    if (!tx || Number(tx.height) <= forkHeight) continue;
     if (tx.coinbase) {
       const root = BigInt(tx.height);
       if (BigInt(height) - root + 1n < 100n || BigInt(height) - root + 1n < BigInt(minDepth) ||
